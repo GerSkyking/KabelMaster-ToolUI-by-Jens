@@ -1,6 +1,8 @@
 """Längen-Prognose für noch offene Kabel.
 
 Grundannahme: Kabel mit demselben Querschnitt und denselben Zielen (Ziel 1 / Ziel 2) sind gleich lang.
+Standardmäßig zählt dabei nur der Schrank (``=E05+SC15-X130:5`` -> ``=E05+SC15``), Klemmleiste und Klemme
+spielen keine Rolle; mit ``route_mode="exact"`` muss der Zieltext genau übereinstimmen.
 Je Gruppe wird der Durchschnitt der ersten gezogenen Kabel (Standard: 1-3) als Prognose für die noch offenen
 Kabel dieser Gruppe verwendet. Gibt es für ein Kabel keine solche Gruppe, wird ersatzweise das Verhältnis
 gezogene / veranschlagte Länge der ersten gezogenen Kabel desselben Querschnitts auf die Soll-Länge angewendet;
@@ -10,6 +12,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any
+
+import re
 
 import pandas as pd
 
@@ -23,11 +27,16 @@ BASIS_ROUTE = "route"
 BASIS_RATIO = "ratio"
 BASIS_SOLL = "soll"
 
+ROUTE_CABINET = "cabinet"
+ROUTE_EXACT = "exact"
+ROUTE_MODES = (ROUTE_CABINET, ROUTE_EXACT)
+
 
 @dataclass
 class RowForecast:
     length: float | None
     basis: str
+    route: str = ""  # Strecke, nach der verglichen wurde (z. B. "+SC15 ↔ +SC20")
 
 
 @dataclass
@@ -68,8 +77,25 @@ def _text(value: object) -> str:
     return "" if value is None or (isinstance(value, float) and pd.isna(value)) else str(value).strip()
 
 
-def _route(first: object, second: object) -> tuple[str, str] | None:
-    a, b = _text(first).lower(), _text(second).lower()
+_SPACES = re.compile(r"\s+")
+
+
+def cabinet_of(value: object) -> str:
+    """Schrank eines Ziels ohne Klemmleiste/Klemme: ``=E05+SC15-X130:5`` -> ``=E05+SC15``,
+    ``+SC15-X1`` -> ``+SC15``, ``SC15-X1:3`` -> ``SC15``, ``-SC15-X1`` -> ``SC15``. Großschreibung, ohne Leerzeichen."""
+    text = _SPACES.sub("", _text(value)).upper()
+    if not text:
+        return ""
+    if "+" in text:
+        head, _, tail = text.rpartition("+")
+        return f"{head}+{re.split(r'[-:]', tail, maxsplit=1)[0]}"
+    text = text.lstrip("-")
+    return re.split(r"[-:]", text, maxsplit=1)[0] or text
+
+
+def _route(first: object, second: object, mode: str = ROUTE_CABINET) -> tuple[str, str] | None:
+    key = cabinet_of if mode == ROUTE_CABINET else (lambda v: _text(v).lower())
+    a, b = key(first), key(second)
     if not a and not b:
         return None
     return (a, b) if a <= b else (b, a)  # A->B und B->A sind dieselbe Strecke
@@ -87,6 +113,7 @@ def forecast(
     min_length: float = 0.0,
     ignore_no_target: bool = False,
     sample_size: int = SAMPLE_SIZE,
+    route_mode: str = ROUTE_CABINET,
 ) -> ForecastResult:
     col = lambda key: mapping.get(key) or ""  # noqa: E731
     has = lambda key: bool(mapping.get(key)) and mapping[key] in dataframe.columns  # noqa: E731
@@ -103,7 +130,7 @@ def forecast(
             "index": index, "order": position, "label": label or NO_CROSS_SECTION_LABEL,
             "soll": parse_number(target) or 0.0, "pulled": pulled if pulled > 0 else None, "when": when,
             "route": _route(row[col("target1")] if has("target1") else None,
-                            row[col("target2")] if has("target2") else None),
+                            row[col("target2")] if has("target2") else None, route_mode),
         })
 
     # Referenzen: die ersten gezogenen Kabel je Gruppe (nach Datum, dann Listenreihenfolge)
@@ -130,7 +157,7 @@ def forecast(
             guess, basis = round(e["soll"] * sum(ratios) / len(ratios), 2), BASIS_RATIO
         else:
             guess, basis = (e["soll"] or None), BASIS_SOLL
-        result.rows[e["index"]] = RowForecast(guess, basis)
+        result.rows[e["index"]] = RowForecast(guess, basis, " ↔ ".join(p for p in e["route"] if p) if e["route"] else "")
         for bucket in (section, result.total):
             bucket.total += 1
             bucket.planned_m += e["soll"]

@@ -18,6 +18,7 @@ from wtserver.config import get_settings
 from wtserver.db import SessionLocal, engine
 from wtserver.logging_setup import request_id_var, setup_logging
 from wtserver import backup
+from wtserver.security import session_needs_refresh
 from wtserver.routers import account, auth, backups, board, conflicts, datasets, exceltools, history, notes, overview, projects, schedule, share, shop, templates, tools, translate, worklog
 
 log = logging.getLogger("wtserver")
@@ -36,6 +37,9 @@ async def lifespan(_: FastAPI):
     scheduler = backup.BackupScheduler(SessionLocal, settings)
     if settings.backup_enabled:
         scheduler.start()
+    if settings.session_hours < 24 * 7:
+        log.warning("SESSION_HOURS=%s: Anmeldungen laufen schon nach %s Stunden ohne Nutzung ab. "
+                    "Für 30 Tage SESSION_HOURS=720 in .env setzen.", settings.session_hours, settings.session_hours)
     log.info("UW Kabel-Master Server gestartet", extra={"env": settings.environment,
              "ldap": settings.ldap_enabled, "oidc": settings.oidc_enabled, "oauth2": settings.oauth2_enabled})
     yield
@@ -67,6 +71,9 @@ async def request_middleware(request: Request, call_next):
     if request.url.path != "/api/health/live":
         log.info("request", extra={"method": request.method, "path": request.url.path, "status": response.status_code,
                                    "ms": elapsed, "user": user.username if user else "-"})
+    # Gleitende Sitzung: wer die App benutzt, bleibt angemeldet (Cookie wird höchstens stündlich neu ausgestellt)
+    if response.status_code < 400 and session_needs_refresh(request) and not getattr(request.state, "session_refreshed", False):
+        auth.set_session_cookie(response, request.state.user, settings)
     response.headers["X-Request-ID"] = request_id
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"

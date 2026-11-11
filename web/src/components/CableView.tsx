@@ -76,6 +76,7 @@ export function CableView({ backend, actions }: { backend: Backend; actions?: Re
     ignoreShort: !!state?.settings.ignore_short,
     minLength: state?.settings.min_length ?? 2,
     ignoreNoTarget: !!state?.settings.ignore_no_target,
+    routeMode: state?.settings.forecast_route ?? "cabinet",
   };
   const autoDate = !!state?.settings.auto_date;
   const canEdit = !!state?.canEdit;

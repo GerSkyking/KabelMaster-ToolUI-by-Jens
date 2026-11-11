@@ -145,6 +145,11 @@ def apply_ops(
             result["row"] = row_out(row)
             continue
 
+        if row.deleted:  # inzwischen von jemand anderem gelöscht: melden statt still in die gelöschte Zeile schreiben
+            result.update(status="error", error=f"Zeile {row.id} wurde inzwischen gelöscht, Änderung verworfen.",
+                          row=row_out(row))
+            continue
+
         stale = op.base_rev != row.rev
         applied: dict[str, Any] = {}
         for field, value in op.patch.items():

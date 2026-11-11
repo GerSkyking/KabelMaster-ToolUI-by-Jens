@@ -16,6 +16,7 @@ from sqlalchemy import insert, select
 from sqlalchemy.orm import Session
 
 from core.cable.cable_analysis import CableColumns, analyze
+from core.cable.forecast import ROUTE_MODES
 from core.io.excel_reader import ExcelImportError
 from wtserver import audit, backup as backup_engine, tabular
 from wtserver.config import Settings, get_settings
@@ -28,7 +29,7 @@ from wtserver.sync import SyncRequest, apply_ops, row_out, rows_since
 
 router = APIRouter(prefix="/api", tags=["datasets"])
 
-_SETTING_KEYS = {"mapping", "ignore_short", "min_length", "auto_date", "ignore_no_target", "table_layout"}
+_SETTING_KEYS = {"mapping", "ignore_short", "min_length", "auto_date", "ignore_no_target", "table_layout", "forecast_route"}
 
 
 def _valid_layout(value: object) -> bool:
@@ -149,6 +150,8 @@ def update_dataset(
         accepted = {k: v for k, v in body.settings.items() if k in _SETTING_KEYS}
         if "table_layout" in accepted and accepted["table_layout"] is not None and not _valid_layout(accepted["table_layout"]):
             del accepted["table_layout"]
+        if "forecast_route" in accepted and accepted["forecast_route"] not in ROUTE_MODES:
+            del accepted["forecast_route"]
         merged = {**dataset.settings, **accepted}
         dataset.settings = merged
     new = [c.strip() for c in body.add_columns if c.strip() and c.strip() not in dataset.columns]

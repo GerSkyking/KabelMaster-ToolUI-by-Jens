@@ -114,6 +114,8 @@ def test_sync_create_delete_and_unknown_column(admin, dataset):
     assert new_id not in [r["id"] for r in rows(admin, dataset["id"])["rows"]]
     tomb = rows(admin, dataset["id"], since=dataset["seq"])["rows"]
     assert any(r["id"] == new_id and r["deleted"] for r in tomb)
+    late = admin.post(url, json={"ops": [{"id": new_id, "base_rev": 1, "patch": {"Länge": 9}}]}).json()["results"][0]
+    assert late["status"] == "error" and late["row"]["deleted"] and late["row"]["data"]["Länge"] == 7
 
 
 def test_analysis_and_export(admin, dataset):
@@ -325,3 +327,18 @@ def test_update_only_selected_columns(admin, dataset):
     assert done["updated"] == 1 and done["new_columns"] == []  # "Neu" nicht ausgewählt
     data = {r["data"]["Kabel"]: r["data"] for r in rows(admin, did)["rows"]}
     assert data["W1"]["Länge"] == 77 and data["W1"]["Querschnitt"] == "3x1,5"  # Querschnitt blieb
+
+
+def test_login_username_case_insensitive(client):
+    r = client.post("/api/auth/login", json={"username": "ADMIN", "password": "admin-password-123"})
+    assert r.status_code == 200 and r.json()["username"] == "admin"
+    assert client.post("/api/admin/users", json={"username": "Admin", "password": "irgendwas-langes", "role": "user"}).status_code == 409
+
+
+def test_session_cookie_is_renewed_on_use(admin, monkeypatch):
+    from wtserver import security
+
+    assert "wt_session" not in admin.get("/api/projects").headers.get("set-cookie", "")
+    monkeypatch.setattr(security, "SESSION_REFRESH_S", -1)
+    r = admin.get("/api/projects")
+    assert r.status_code == 200 and "wt_session=" in r.headers.get("set-cookie", "")

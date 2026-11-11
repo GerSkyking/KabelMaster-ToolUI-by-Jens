@@ -105,10 +105,12 @@ export function DatasetPage() {
 
   useEffect(() => {
     let alive = true;
+    let fast = 0;
     const refresh = async () => {
       const db = await getDb();
       const state = await db.get("datasets", backend.key);
       if (alive && state) setMeta(state);
+      if (state && fast) { window.clearInterval(fast); fast = 0; } // Liste ist da: schnelles Nachsehen beenden
       try {
         const list = await api<unknown[]>(`/api/datasets/${datasetId}/conflicts`);
         if (alive) setConflicts(list.length);
@@ -117,7 +119,7 @@ export function DatasetPage() {
       }
     };
     void refresh();
-    const fast = window.setInterval(() => void refresh(), 400); // bis die Liste zum ersten Mal geladen ist
+    fast = window.setInterval(() => void refresh(), 400); // bis die Liste zum ersten Mal geladen ist
     const timer = window.setInterval(() => void refresh(), 5000);
     const stopFast = window.setTimeout(() => window.clearInterval(fast), 15000);
     return () => { alive = false; window.clearInterval(timer); window.clearInterval(fast); window.clearTimeout(stopFast); };

@@ -1,6 +1,9 @@
 // Übersicht: gezogene/fehlende Kabel je Querschnitt, Prognose, Tagesbericht, Konflikte.
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText, fetchGet, saveBlob } from "../api";
+import type { RouteMode } from "../cable";
+import { ReportCalendar } from "../components/ReportCalendar";
+import { getDb } from "../db";
 import { syncDataset } from "../sync";
 import type { ToolProps } from "./types";
 
@@ -11,7 +14,7 @@ export interface Section {
 }
 export interface DatasetOverview {
   id: number; name: string; ready: boolean; conflicts: number; sections?: Section[]; total?: Section;
-  has_routes?: boolean; labeled?: { "1": number; "2": number; rows: number };
+  has_routes?: boolean; route_mode?: RouteMode; labeled?: { "1": number; "2": number; rows: number };
 }
 
 const fmt = (n: number, digits = 1) => n.toLocaleString("de-DE", { maximumFractionDigits: digits });
@@ -52,6 +55,7 @@ export function OverviewTable({ overview }: { overview: DatasetOverview }) {
 }
 
 export function OverviewTab({ backend, datasetId, hasRoutes }: ToolProps & { hasRoutes: boolean }) {
+  const [canEdit, setCanEdit] = useState(false);
   const [overview, setOverview] = useState<DatasetOverview | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -63,6 +67,7 @@ export function OverviewTab({ backend, datasetId, hasRoutes }: ToolProps & { has
     try {
       await syncDataset(backend);
       setOverview(await api<DatasetOverview>(`/api/datasets/${datasetId}/overview`));
+      setCanEdit(!!(await (await getDb()).get("datasets", backend.key))?.canEdit);
     } catch (e) {
       setError(errorText(e));
     }
@@ -76,6 +81,27 @@ export function OverviewTab({ backend, datasetId, hasRoutes }: ToolProps & { has
       setMessage(`${r.changed} Prognosewerte in die Spalte „${r.column}“ geschrieben.`);
       await syncDataset(backend);
       await load();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+  const setRouteMode = async (mode: RouteMode) => {
+    setError("");
+    try {
+      const db = await getDb();
+      const state = await db.get("datasets", backend.key);
+      if (!state) return;
+      await db.put("datasets", { ...state, settings: { ...state.settings, forecast_route: mode }, settingsDirty: true });
+      await load();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+  const exportForecast = async () => {
+    setError("");
+    try {
+      await syncDataset(backend);
+      saveBlob(await fetchGet(`/api/datasets/${datasetId}/forecast.xlsx`, "Prognose.xlsx"));
     } catch (e) {
       setError(errorText(e));
     }
@@ -98,19 +124,33 @@ export function OverviewTab({ backend, datasetId, hasRoutes }: ToolProps & { has
         <h3>Kabel je Querschnitt</h3>
         {overview ? <OverviewTable overview={overview} /> : <p className="muted">Lade …</p>}
         {!hasRoutes && <p className="muted">Hinweis: Ohne zugeordnete Spalten „Ziel 1/Ziel 2“ (Reiter Kabelzug → Spalten) nutzt die Prognose nur das Verhältnis Ist/Soll je Querschnitt.</p>}
-        <p className="muted">Prognose: Kabel mit gleichem Querschnitt und gleichen Zielen sind gleich lang – Grundlage sind die ersten bis zu 3 gezogenen Kabel dieser Strecke.</p>
+        <p className="muted">
+          Prognose: Kabel mit gleichem Querschnitt und gleicher Strecke sind gleich lang – Grundlage sind die ersten bis zu 3 gezogenen Kabel dieser Strecke.{" "}
+          {(overview?.route_mode ?? "cabinet") === "cabinet"
+            ? <>Verglichen wird <b>von Schrank zu Schrank</b>; Klemmleiste und Klemme spielen keine Rolle (z. B. „=E05+SC15-X130:5“ zählt als „=E05+SC15“).</>
+            : <>Verglichen wird der <b>exakte Zieltext</b> inklusive Klemmleiste.</>}
+        </p>
+        {hasRoutes && (
+          <div className="filters">
+            <span>Strecke vergleichen:</span>
+            {([["cabinet", "Schrank zu Schrank"], ["exact", "Exakter Zieltext"]] as [RouteMode, string][]).map(([m, label]) => (
+              <button key={m} disabled={!canEdit} className={(overview?.route_mode ?? "cabinet") === m ? "active" : ""} onClick={() => void setRouteMode(m)}>{label}</button>
+            ))}
+          </div>
+        )}
         {overview?.labeled && <p>Beschriftet: Ziel 1 {overview.labeled["1"] ?? 0} von {overview.labeled.rows}, Ziel 2 {overview.labeled["2"] ?? 0} von {overview.labeled.rows}</p>}
         <div className="inline-form">
           <button onClick={() => void load()}>Aktualisieren</button>
-          <button onClick={() => void writeForecast()} disabled={!overview?.ready}>Prognose in Liste schreiben</button>
+          <button onClick={() => void exportForecast()} disabled={!overview?.ready}>Prognose als Excel</button>
+          {canEdit && <button onClick={() => void writeForecast()} disabled={!overview?.ready}>Prognose in Liste schreiben</button>}
         </div>
       </section>
       <section className="card">
         <h3>Tagesbericht (TXT)</h3>
-        <p className="muted">Pro Tag: gezogene Kabel und Meter, aufgeschlüsselt nach Querschnitt.</p>
+        <p className="muted">Pro Tag: gezogene Kabel und Meter je Querschnitt, darunter jedes Kabel mit seiner Länge. Tag im Kalender antippen (markierte Tage: Anzahl gezogener Kabel).</p>
+        <ReportCalendar daysUrl={`/api/datasets/${datasetId}/report/days`} start={start} end={end} reloadKey={overview}
+          onChange={(a, b) => { setStart(a); setEnd(b); }} />
         <div className="inline-form">
-          <label>von<input type="date" value={start} onChange={(e) => setStart(e.target.value)} /></label>
-          <label>bis<input type="date" value={end} onChange={(e) => setEnd(e.target.value)} /></label>
           <button className="primary" onClick={() => void report()} disabled={!overview?.ready}>Bericht herunterladen</button>
         </div>
       </section>

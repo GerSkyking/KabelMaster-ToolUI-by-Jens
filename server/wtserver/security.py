@@ -10,7 +10,7 @@ import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 from fastapi import Depends, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from wtserver.config import Settings, get_settings
@@ -49,10 +49,43 @@ def create_session_token(user: User, settings: Settings) -> str:
 
 
 def decode_session_token(token: str, settings: Settings) -> int | None:
+    return (decode_session(token, settings) or (None, 0))[0]
+
+
+def decode_session(token: str, settings: Settings) -> tuple[int, float] | None:
+    """(Benutzer-ID, Ausstellungszeitpunkt als Unix-Zeit) oder None, wenn ungültig/abgelaufen."""
     try:
-        return int(jwt.decode(token, settings.secret_key, algorithms=["HS256"])["sub"])
-    except (jwt.PyJWTError, KeyError, ValueError):
+        payload = jwt.decode(token, settings.secret_key, algorithms=["HS256"])
+        return int(payload["sub"]), float(payload.get("iat") or 0)
+    except (jwt.PyJWTError, KeyError, ValueError, TypeError):
         return None
+
+
+# Gleitende Sitzung: ein Cookie, das älter als das ist, wird bei der nächsten Anfrage neu ausgestellt
+SESSION_REFRESH_S = 3600
+
+
+def session_needs_refresh(request: Request) -> bool:
+    if getattr(request.state, "auth_method", "") != "session" or getattr(request.state, "user", None) is None:
+        return False
+    return time.time() - getattr(request.state, "session_iat", 0) > SESSION_REFRESH_S
+
+
+def find_user_by_name(db: Session, username: str, provider: str | None = None) -> User | None:
+    """Benutzername ohne Beachtung von Groß-/Kleinschreibung; bei Altbeständen mit mehreren Treffern gewinnt
+    die exakte Schreibweise."""
+    name = username.strip()
+    if not name:
+        return None
+    stmt = select(User).where(func.lower(User.username) == name.lower())
+    if provider:
+        stmt = stmt.where(User.provider == provider)
+    found = list(db.scalars(stmt.order_by(User.id)))
+    return next((u for u in found if u.username == name), found[0] if found else None)
+
+
+def username_taken(db: Session, username: str) -> bool:
+    return db.scalar(select(User.id).where(func.lower(User.username) == username.strip().lower()).limit(1)) is not None
 
 
 def new_api_key() -> tuple[str, str, str]:
@@ -97,9 +130,10 @@ def current_user(
         request.state.auth_method = "api_key"
     else:
         token = bearer or request.cookies.get(COOKIE_NAME, "")
-        user_id = decode_session_token(token, settings) if token else None
-        user = db.get(User, user_id) if user_id else None
+        session = decode_session(token, settings) if token else None
+        user = db.get(User, session[0]) if session else None
         request.state.auth_method = "session"
+        request.state.session_iat = session[1] if session else 0
     if user is None or not user.is_active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Nicht angemeldet.")
     request.state.user = user

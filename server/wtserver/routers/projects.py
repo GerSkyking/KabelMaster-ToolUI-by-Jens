@@ -16,7 +16,7 @@ from wtserver import audit, tabular
 from wtserver.config import Settings, get_settings
 from wtserver.db import get_db
 from wtserver.models import BoardNote, CalendarFeed, Dataset, Project, ProjectMember, ScheduleEvent, ShopRequest, User, WorkLog, purge_datasets
-from wtserver.security import PROJECT_RANK, current_user, get_project, project_role
+from wtserver.security import PROJECT_RANK, current_user, find_user_by_name, get_project, project_role
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -150,7 +150,7 @@ def set_member(
     user: User = Depends(current_user), db: Session = Depends(get_db),
 ) -> dict:
     project = get_project(db, user, project_id, "owner")
-    target = db.scalar(select(User).where(User.username == body.username.strip()))
+    target = find_user_by_name(db, body.username)
     if target is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Benutzer nicht gefunden.")
     member = next((m for m in project.members if m.user_id == target.id), None)

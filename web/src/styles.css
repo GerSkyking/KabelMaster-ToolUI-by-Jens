@@ -261,3 +261,17 @@ table.data th.sortable { cursor: pointer; }
 
 .column-pick summary { cursor: pointer; padding: 6px 0; }
 .column-pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 2px 12px; max-height: 240px; overflow: auto; margin: 6px 0; }
+
+/* Kalender im Tagesbericht */
+.report-calendar .cal { max-width: 22rem; margin: .5rem 0; }
+.report-calendar .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .25rem; }
+.report-calendar .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.report-calendar .cal-wd { text-align: center; font-size: .75rem; color: var(--muted); }
+.report-calendar .cal-day { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 2.6rem; padding: .1rem; line-height: 1.1; }
+.report-calendar .cal-day small { font-size: .7rem; color: var(--accent); font-weight: 600; }
+.report-calendar .cal-day.other { opacity: .4; }
+.report-calendar .cal-day.has { border-color: var(--accent); }
+.report-calendar .cal-day.today span { text-decoration: underline; }
+.report-calendar .cal-day.sel { background: var(--accent); color: var(--accent-text); }
+.report-calendar .cal-day.sel small { color: var(--accent-text); }
+.report-calendar .cal-day.pending { box-shadow: inset 0 0 0 2px var(--warn); }

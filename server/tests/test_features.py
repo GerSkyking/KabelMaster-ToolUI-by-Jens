@@ -222,7 +222,7 @@ def test_overview_forecast_and_report(admin, dataset):
     assert sections["3x1,5"]["done"] == 1 and sections["3x1,5"]["open"] == 1
     # W2 liegt auf derselben Strecke wie W1 (gedreht) -> Prognose 12 m
     f = admin.get(f"/api/datasets/{dataset['id']}/forecast").json()["rows"]
-    assert f[str(row_id(admin, dataset["id"], "W2"))] == {"length": 12.0, "basis": "route"}
+    assert f[str(row_id(admin, dataset["id"], "W2"))] == {"length": 12.0, "basis": "route", "route": "A ↔ B"}
     w = admin.post(f"/api/datasets/{dataset['id']}/forecast/write", json={}).json()
     assert w["column"] == "prognostizierte Länge" and w["changed"] == 2
     assert next(r for r in rows(admin, dataset["id"])["rows"] if r["data"]["Kabel"] == "W2")["data"]["prognostizierte Länge"] == 12.0
@@ -232,6 +232,36 @@ def test_overview_forecast_and_report(admin, dataset):
     assert "Tagesbericht" in txt.headers["content-disposition"]
     assert admin.get(f"/api/projects/{dataset['project_id']}/report.txt").status_code == 200
     assert admin.get(f"/api/datasets/{dataset['id']}/report.txt", params={"start": "bad"}).status_code == 422
+    assert "W1" in body  # jedes gezogene Kabel mit Länge
+    days = admin.get(f"/api/datasets/{dataset['id']}/report/days").json()
+    assert {"day": "2026-10-21", "count": 1, "meters": 12.0} in days
+    assert admin.get(f"/api/projects/{dataset['project_id']}/report/days").json() == days
+
+
+def test_forecast_xlsx_export(admin, dataset):
+    import io
+
+    from openpyxl import load_workbook
+
+    fill(admin, dataset)
+    for url in (f"/api/datasets/{dataset['id']}/forecast.xlsx", f"/api/projects/{dataset['project_id']}/forecast.xlsx"):
+        r = admin.get(url)
+        assert r.status_code == 200 and "Prognose_" in r.headers["content-disposition"]
+        wb = load_workbook(io.BytesIO(r.content))
+        assert wb.sheetnames == ["Übersicht", "Kabel"]
+        cables = [[c.value for c in row] for row in wb["Kabel"].iter_rows()]
+        head = cables[0]
+        w2 = next(row for row in cables if "W2" in row)
+        assert w2[head.index("Prognose (m)")] == 12 and w2[head.index("Grundlage")] == "gleiche Strecke"
+
+
+def test_forecast_route_setting(admin, dataset):
+    fill(admin, dataset)
+    assert admin.get(f"/api/datasets/{dataset['id']}/overview").json()["route_mode"] == "cabinet"
+    admin.patch(f"/api/datasets/{dataset['id']}", json={"settings": {"forecast_route": "exact"}})
+    assert admin.get(f"/api/datasets/{dataset['id']}/overview").json()["route_mode"] == "exact"
+    admin.patch(f"/api/datasets/{dataset['id']}", json={"settings": {"forecast_route": "unsinn"}})
+    assert admin.get(f"/api/datasets/{dataset['id']}/overview").json()["route_mode"] == "exact"
 
 
 # ---- Notizen, Löschen ----

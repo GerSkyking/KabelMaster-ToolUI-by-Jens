@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyze, plausibility, computeLength, excelLetter, formatNumber, parseNumber, shortDate } from "./cable";
+import { analyze, cabinetOf, routeGroup, plausibility, computeLength, excelLetter, formatNumber, parseNumber, shortDate } from "./cable";
 
 const mapping = {
   cable_id: "Kabel", cross_section: "QS", target_length: "Soll", start: "Von", end: "Bis", pulled_length: "Ist",
@@ -22,6 +22,15 @@ describe("cable", () => {
   it("formats the date as TT.MM.JJ", () => {
     expect(shortDate(new Date(2026, 11, 30))).toBe("30.12.26");
     expect(shortDate(new Date(2027, 0, 5))).toBe("05.01.27");
+  });
+
+  it("groups routes by cabinet, ignoring terminal strips", () => {
+    expect(cabinetOf("=E05+SC15-X130:5")).toBe("=E05+SC15");
+    expect(cabinetOf("+sc15 -X1")).toBe("+SC15");
+    expect(cabinetOf("SC15-X1:3")).toBe("SC15");
+    const m = { target1: "Z1", target2: "Z2" };
+    expect(routeGroup({ Z1: "+S2-X9:3", Z2: "+S1-X2" }, m)).toBe(routeGroup({ Z1: "+S1-X1", Z2: "+S2-X5" }, m));
+    expect(routeGroup({ Z1: "+S2-X9", Z2: "+S1-X2" }, m, "exact")).toBe("+S1-X2 ↔ +S2-X9");
   });
 
   it("names excel columns", () => {

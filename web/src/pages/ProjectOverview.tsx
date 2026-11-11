@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, errorText, fetchGet, saveBlob } from "../api";
+import { ReportCalendar } from "../components/ReportCalendar";
 import { ConflictItem, ConflictList } from "../tools/ConflictsTab";
 import { DatasetOverview, OverviewTable } from "../tools/OverviewTab";
 
@@ -30,6 +31,13 @@ export function ProjectOverview({ projectId, canEdit }: { projectId: number; can
       setError(errorText(e));
     }
   };
+  const exportForecast = async () => {
+    try {
+      saveBlob(await fetchGet(`/api/projects/${projectId}/forecast.xlsx`, "Prognose.xlsx"));
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
   const report = async () => {
     try {
       const query = new URLSearchParams({ ...(start ? { start } : {}), ...(end ? { end } : {}) }).toString();
@@ -51,11 +59,19 @@ export function ProjectOverview({ projectId, canEdit }: { projectId: number; can
         </div>
       ))}
       {!data.datasets.length && <p className="muted">Noch keine Liste importiert.</p>}
-      <div className="inline-form">
-        <label>Tagesbericht von<input type="date" value={start} onChange={(e) => setStart(e.target.value)} /></label>
-        <label>bis<input type="date" value={end} onChange={(e) => setEnd(e.target.value)} /></label>
-        <button onClick={() => void report()}>TXT-Bericht (alle Listen)</button>
-      </div>
+      {data.datasets.some((d) => d.ready) && (
+        <>
+          <div className="inline-form">
+            <button onClick={() => void exportForecast()}>Prognose als Excel (alle Listen)</button>
+          </div>
+          <h3>Tagesbericht</h3>
+          <ReportCalendar daysUrl={`/api/projects/${projectId}/report/days`} start={start} end={end} reloadKey={data}
+            onChange={(a, b) => { setStart(a); setEnd(b); }} />
+          <div className="inline-form">
+            <button className="primary" onClick={() => void report()}>TXT-Bericht (alle Listen)</button>
+          </div>
+        </>
+      )}
       {conflicts.length > 0 && (
         <>
           <h3>Offene Konflikte ({conflicts.length})</h3>

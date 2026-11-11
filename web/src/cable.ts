@@ -75,10 +75,14 @@ export function excelLetter(index: number): string {
   return letters;
 }
 
+export type RouteMode = "cabinet" | "exact";
+
 export interface CableOptions {
   ignoreShort: boolean;
   minLength: number;
   ignoreNoTarget?: boolean;
+  /** Strecke nach Schrank (Standard, Klemmleiste egal) oder exaktem Zieltext - wie die Prognose */
+  routeMode?: RouteMode;
 }
 
 export type RowState = "open" | "done" | "ignored";
@@ -99,9 +103,20 @@ export function sectionLabel(row: Row, mapping: Mapping): string {
 
 export const NO_ROUTE = "(ohne Ziele)";
 
+/** Schrank eines Ziels ohne Klemmleiste/Klemme (wie core/cable/forecast.py cabinet_of):
+ * "=E05+SC15-X130:5" -> "=E05+SC15", "+SC15-X1" -> "+SC15", "SC15-X1:3" -> "SC15". */
+export function cabinetOf(value: unknown): string {
+  const text = display(value).replace(/\s+/g, "").toUpperCase();
+  if (!text) return "";
+  const plus = text.lastIndexOf("+");
+  if (plus >= 0) return `${text.slice(0, plus)}+${text.slice(plus + 1).split(/[-:]/)[0]}`;
+  const rest = text.replace(/^-+/, "");
+  return rest.split(/[-:]/)[0] || rest;
+}
+
 /** Strecke eines Kabels; A -> B und B -> A sind dieselbe Strecke (wie in der Prognose). */
-export function routeGroup(row: Row, mapping: Mapping): string {
-  const t = (key?: string) => (key ? display(row[key]).trim() : "");
+export function routeGroup(row: Row, mapping: Mapping, mode: RouteMode = "cabinet"): string {
+  const t = (key?: string) => (key ? (mode === "cabinet" ? cabinetOf(row[key]) : display(row[key]).trim()) : "");
   const [a, b] = [t(mapping.target1), t(mapping.target2)].sort((x, y) => x.localeCompare(y, "de", { numeric: true }));
   if (!a && !b) return NO_ROUTE;
   return a && b ? `${a} ↔ ${b}` : a || b;
@@ -175,7 +190,7 @@ export function analyze(rows: Row[], mapping: Mapping, opts: CableOptions, by: G
       ignored += 1;
       continue;
     }
-    const label = by === "route" ? routeGroup(row, mapping) : sectionLabel(row, mapping);
+    const label = by === "route" ? routeGroup(row, mapping, opts.routeMode) : sectionLabel(row, mapping);
     let group = groups.get(label);
     if (!group) groups.set(label, (group = { label, total: 0, done: 0, metersTotal: 0, metersDone: 0 }));
     const meters = (mapping.target_length ? parseNumber(row[mapping.target_length]) : null) ?? 0;

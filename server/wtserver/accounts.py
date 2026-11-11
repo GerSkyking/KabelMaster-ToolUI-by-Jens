@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 import re
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from wtserver.config import Settings
@@ -22,7 +22,7 @@ def _slugify_username(raw: str) -> str:
 def unique_username(db: Session, wanted: str) -> str:
     base = _slugify_username(wanted)
     name, counter = base, 2
-    while db.scalar(select(User.id).where(User.username == name)) is not None:
+    while db.scalar(select(User.id).where(func.lower(User.username) == name.lower())) is not None:
         name, counter = f"{base}{counter}", counter + 1
     return name
 

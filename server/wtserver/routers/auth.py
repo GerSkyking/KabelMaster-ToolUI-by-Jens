@@ -7,7 +7,6 @@ from authlib.integrations.starlette_client import OAuth, OAuthError
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from wtserver import audit, ldap_auth
@@ -19,6 +18,7 @@ from wtserver.security import (
     COOKIE_NAME,
     create_session_token,
     current_user,
+    find_user_by_name,
     hash_password,
     throttle,
     verify_password,
@@ -112,7 +112,7 @@ def login(
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Zu viele Fehlversuche. Bitte später erneut versuchen.")
 
     user: User | None = None
-    local = db.scalar(select(User).where(User.username == username, User.provider == "local"))
+    local = find_user_by_name(db, username, "local")  # Groß-/Kleinschreibung egal
     if local is not None and settings.local_login_enabled and verify_password(body.password, local.password_hash):
         user = local
     elif local is None and settings.ldap_enabled:
@@ -147,7 +147,8 @@ def logout(response: Response) -> dict:
 def me(request: Request, response: Response, user: User = Depends(current_user),
        settings: Settings = Depends(get_settings)) -> dict:
     if getattr(request.state, "auth_method", "") == "session":
-        set_session_cookie(response, user, settings)  # gleitende Sitzung: wer die App nutzt, bleibt angemeldet
+        set_session_cookie(response, user, settings)  # beim App-Start immer frisch ausstellen
+        request.state.session_refreshed = True
     return user_payload(user)
 
 

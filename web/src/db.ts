@@ -1,6 +1,6 @@
 // Lokaler Speicher (IndexedDB): Datensätze, Zeilen und die Warteschlange noch nicht übertragener Änderungen.
 import { DBSchema, IDBPDatabase, openDB } from "idb";
-import type { Mapping } from "./cable";
+import type { Mapping, RouteMode } from "./cable";
 
 export interface DatasetState {
   key: string; // "ds:<id>" oder "share:<token>"
@@ -9,7 +9,8 @@ export interface DatasetState {
   name: string;
   columns: string[];
   settings: { mapping?: Mapping; ignore_short?: boolean; min_length?: number; ignore_no_target?: boolean;
-    table_layout?: { order: string[]; hidden: string[]; widths: Record<string, number> } | null; auto_date?: boolean };
+    table_layout?: { order: string[]; hidden: string[]; widths: Record<string, number> } | null; auto_date?: boolean;
+    forecast_route?: RouteMode };
   canEdit: boolean;
   seq: number; // bis hierhin ist der Server-Stand lokal vorhanden
   pendingColumns: string[];

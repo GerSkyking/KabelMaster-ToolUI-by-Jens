@@ -27,7 +27,7 @@ export function HelpPage() {
           <li><b>Schrank-Erkennung</b> – Schränke aus den Texten erkennen und je Schrank exportieren.</li>
           <li><b>Übersetzer</b> – Werte aus einer zweiten Tabelle über eine Schlüsselspalte (z. B. W-Nummer) eintragen.
             Vorher siehst du jede Änderung, danach kannst du den Lauf rückgängig machen.</li>
-          <li><b>Übersicht</b> – Fortschritt je Querschnitt, Prognose, Tagesbericht.</li>
+          <li><b>Übersicht</b> – Fortschritt je Querschnitt, Prognose (Schrank zu Schrank, als Excel exportierbar), Tagesbericht mit Kalender und jedem gezogenen Kabel.</li>
           <li><b>Konflikte</b> – wenn zwei Personen dasselbe Feld unterschiedlich geändert haben, entscheidest du hier.</li>
           <li><b>Verlauf</b> – wer hat wann was geändert; einzelne Werte oder ganze Läufe zurücksetzen.</li>
         </ul>

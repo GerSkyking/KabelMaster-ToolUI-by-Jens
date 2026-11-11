@@ -5,13 +5,13 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from wtserver import audit
 from wtserver.db import get_db
 from wtserver.models import ApiKey, AuditLog, User, utcnow
-from wtserver.security import current_user, hash_password, new_api_key, require_admin
+from wtserver.security import current_user, hash_password, new_api_key, require_admin, username_taken
 
 router = APIRouter(prefix="/api", tags=["account"])
 
@@ -79,7 +79,7 @@ def lookup_users(q: str, user: User = Depends(current_user), db: Session = Depen
     if len(q.strip()) < 2:
         return []
     like = f"%{q.strip().lower()}%"
-    found = db.scalars(select(User).where(User.is_active.is_(True), User.username.like(like)).limit(10))
+    found = db.scalars(select(User).where(User.is_active.is_(True), func.lower(User.username).like(like)).limit(10))
     return [{"username": u.username, "display_name": u.display_name} for u in found]
 
 
@@ -96,9 +96,9 @@ def admin_list_users(_: User = Depends(require_admin), db: Session = Depends(get
 def admin_create_user(
     body: UserIn, request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)
 ) -> dict:
-    if db.scalar(select(User.id).where(User.username == body.username)):
+    if username_taken(db, body.username):
         raise HTTPException(status.HTTP_409_CONFLICT, "Benutzername bereits vergeben.")
-    user = User(username=body.username, email=body.email, display_name=body.display_name, role=body.role,
+    user = User(username=body.username.strip(), email=body.email, display_name=body.display_name, role=body.role,
                 password_hash=hash_password(body.password), provider="local")
     db.add(user)
     db.flush()

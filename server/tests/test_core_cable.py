@@ -2,7 +2,7 @@ from datetime import date, datetime
 
 import pandas as pd
 
-from core.cable.forecast import BASIS_RATIO, BASIS_ROUTE, BASIS_SOLL, forecast
+from core.cable.forecast import BASIS_RATIO, BASIS_ROUTE, BASIS_SOLL, cabinet_of, forecast
 from core.cable.report import daily_report_text, parse_date
 
 MAP = {"cable_id": "Kabel", "cross_section": "QS", "target_length": "Soll", "pulled_length": "Ist",
@@ -69,3 +69,28 @@ def test_daily_report():
     assert text.index("== 21.10.26") < text.index("== 22.10.26") < text.index("== Summe ==")
     ranged = daily_report_text(frame(), MAP, start=date(2026, 10, 22), generated=datetime(2026, 10, 22))
     assert "== 21.10.26" not in ranged and "5x2,5: 1 Kabel, 6 m" in ranged
+
+
+def test_cabinet_of_ignores_terminal_strip():
+    assert cabinet_of("=E05+SC15-X130:5") == "=E05+SC15"
+    assert cabinet_of("+sc15 -X1") == "+SC15"
+    assert cabinet_of("SC15-X1:3") == "SC15" and cabinet_of("-SC15-X2") == "SC15"
+    assert cabinet_of("") == "" and cabinet_of(None) == ""
+
+
+def test_forecast_groups_by_cabinet_not_terminal_strip():
+    rows = pd.DataFrame([
+        {"Kabel": "a", "QS": "q", "Soll": 10, "Ist": 14, "Datum": "01.10.26", "Z1": "+S1-X1", "Z2": "+S2-X5"},
+        {"Kabel": "b", "QS": "q", "Soll": 10, "Ist": None, "Datum": None, "Z1": "+S2-X9:3", "Z2": "+S1-X2"},
+    ])
+    row = list(forecast(rows, MAP).rows.values())[1]
+    assert (row.basis, row.length, row.route) == (BASIS_ROUTE, 14.0, "+S1 ↔ +S2")
+    exact = list(forecast(rows, MAP, route_mode="exact").rows.values())[1]
+    assert exact.basis == BASIS_RATIO
+
+
+def test_daily_report_lists_each_cable():
+    text = daily_report_text(frame(), MAP, generated=datetime(2026, 10, 22))
+    lines = text.splitlines()
+    i = lines.index("  3x1,5: 2 Kabel, 22 m")
+    assert lines[i + 1].split() == ["a", "10", "m"] and lines[i + 2].split() == ["b", "12", "m"]
