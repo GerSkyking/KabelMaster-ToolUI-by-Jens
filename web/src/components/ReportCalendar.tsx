@@ -14,8 +14,10 @@ const fmtDay = (s: string) => (s ? new Date(`${s}T00:00:00`).toLocaleDateString(
 const fmtM = (n: number) => n.toLocaleString("de-DE", { maximumFractionDigits: 1 });
 
 interface Props {
-  /** Endpunkt, der die Tage mit gezogenen Kabeln liefert */
-  daysUrl: string;
+  /** Endpunkt, der die Tage mit gezogenen Kabeln liefert (entfällt, wenn `localDays` übergeben wird) */
+  daysUrl?: string;
+  /** Tage direkt aus den lokalen Daten (funktioniert offline) */
+  localDays?: DayTotal[];
   start: string;
   end: string;
   onChange: (start: string, end: string) => void;
@@ -23,7 +25,7 @@ interface Props {
   reloadKey?: unknown;
 }
 
-export function ReportCalendar({ daysUrl, start, end, onChange, reloadKey }: Props) {
+export function ReportCalendar({ daysUrl, localDays, start, end, onChange, reloadKey }: Props) {
   const [days, setDays] = useState<DayTotal[]>([]);
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [range, setRange] = useState(false);
@@ -31,7 +33,7 @@ export function ReportCalendar({ daysUrl, start, end, onChange, reloadKey }: Pro
 
   useEffect(() => {
     let alive = true;
-    api<DayTotal[]>(daysUrl).then((list) => {
+    (localDays ? Promise.resolve(localDays) : api<DayTotal[]>(daysUrl ?? "")).then((list) => {
       if (!alive) return;
       setDays(list);
       // beim ersten Laden auf den Monat des letzten Arbeitstags springen
@@ -42,7 +44,7 @@ export function ReportCalendar({ daysUrl, start, end, onChange, reloadKey }: Pro
     }).catch(() => undefined);
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [daysUrl, reloadKey]);
+  }, [daysUrl, localDays, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const byDay = useMemo(() => new Map(days.map((d) => [d.day, d])), [days]);
   const cells = useMemo(() => {

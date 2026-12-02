@@ -1,4 +1,4 @@
-import react from "@vitejs/plugin-react";
+﻿import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 import { VitePWA } from "vite-plugin-pwa";
 
@@ -17,8 +17,8 @@ export default defineConfig({
         scope: "/",
         display: "standalone",
         orientation: "any",
-        background_color: "#0f1720",
-        theme_color: "#0f1720",
+        background_color: "#f5f5f7",
+        theme_color: "#0071e3",
         icons: [
           { src: "icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "icon-512.png", sizes: "512x512", type: "image/png" },
@@ -26,7 +26,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // App-Shell offline verfügbar; API-Aufrufe laufen nie über den Cache (Offline-Daten liegen in IndexedDB)
+        // App-Shell offline verfÃ¼gbar; API-Aufrufe laufen nie Ã¼ber den Cache (Offline-Daten liegen in IndexedDB)
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ["**/*.{js,css,html,svg,png,webmanifest}"],
@@ -36,3 +36,4 @@ export default defineConfig({
   server: { proxy: { "/api": "http://localhost:8000" } },
   test: { environment: "node", include: ["src/**/*.test.ts"] },
 });
+

@@ -1,0 +1,3959 @@
+{
+ "columns": [
+  "Kabel",
+  "Name",
+  "Querschnitt",
+  "Von",
+  "Bis",
+  "Länge"
+ ],
+ "rows": [
+  {
+   "id": 1,
+   "data": {
+    "Kabel": "W10",
+    "Name": "Res",
+    "Querschnitt": "3x1,5",
+    "Von": "=E05+SC15-X130",
+    "Bis": "=E05+SC16-X1",
+    "Länge": 10
+   }
+  },
+  {
+   "id": 2,
+   "data": {
+    "Kabel": "W2",
+    "Name": "ResMS",
+    "Querschnitt": "3x1,5",
+    "Von": "=E05+SC15-X131",
+    "Bis": "-SC17",
+    "Länge": 12.5
+   }
+  },
+  {
+   "id": 3,
+   "data": {
+    "Kabel": "W1",
+    "Name": "Res ResMS",
+    "Querschnitt": "5x2,5",
+    "Von": "E00+SC3",
+    "Bis": "=J02+SC15-K1",
+    "Länge": null
+   }
+  },
+  {
+   "id": 4,
+   "data": {
+    "Kabel": "W11",
+    "Name": "x",
+    "Querschnitt": "5x2,5",
+    "Von": null,
+    "Bis": "+AB4",
+    "Länge": 7
+   }
+  },
+  {
+   "id": 5,
+   "data": {
+    "Kabel": "W3",
+    "Name": "Res",
+    "Querschnitt": "3x1,5",
+    "Von": "=E05+SC2-X5",
+    "Bis": "=E05+SC2-X6",
+    "Länge": 9
+   }
+  },
+  {
+   "id": 6,
+   "data": {
+    "Kabel": "W3",
+    "Name": "Res",
+    "Querschnitt": "3x1,5",
+    "Von": "=E05+SC2-X5",
+    "Bis": "=E05+SC2-X6",
+    "Länge": 9
+   }
+  },
+  {
+   "id": 7,
+   "data": {
+    "Kabel": "W9",
+    "Name": "Rés ä&<",
+    "Querschnitt": "5x2,5",
+    "Von": "'=Text",
+    "Bis": "=H01+K10-A1",
+    "Länge": 3
+   }
+  }
+ ],
+ "config": {
+  "columns": [
+   {
+    "name": "Kabel",
+    "search_enabled": true,
+    "output_enabled": true,
+    "output_order": 0,
+    "width_px": 120
+   },
+   {
+    "name": "Name",
+    "search_enabled": true,
+    "output_enabled": true,
+    "output_order": 1,
+    "width_px": 120
+   },
+   {
+    "name": "Querschnitt",
+    "search_enabled": true,
+    "output_enabled": true,
+    "output_order": 2,
+    "width_px": 120
+   },
+   {
+    "name": "Von",
+    "search_enabled": true,
+    "output_enabled": true,
+    "output_order": 3,
+    "width_px": 120
+   },
+   {
+    "name": "Bis",
+    "search_enabled": true,
+    "output_enabled": true,
+    "output_order": 4,
+    "width_px": 120
+   },
+   {
+    "name": "Länge",
+    "search_enabled": false,
+    "output_enabled": true,
+    "output_order": 5,
+    "width_px": 120
+   }
+  ],
+  "sort": {
+   "column": "Querschnitt",
+   "ascending": false
+  },
+  "separator": {
+   "enabled": true,
+   "column": "Querschnitt",
+   "height_px": 10
+  },
+  "display": {
+   "font_size": 10,
+   "alternate_row_colors": true,
+   "landscape": false,
+   "row_height_px": 20,
+   "header_font_size": 10,
+   "header_row_height_px": 20,
+   "word_wrap": true,
+   "min_font_size": 5
+  },
+  "exact_match": false,
+  "batch_search_terms": [
+   {
+    "term": "Res",
+    "enabled": true
+   },
+   {
+    "term": "ResMS",
+    "enabled": true
+   },
+   {
+    "term": "W3",
+    "enabled": true
+   }
+  ],
+  "batch": {
+   "result_column_enabled": true,
+   "result_column_name": "Ergebnis",
+   "separator": "*"
+  },
+  "colors": [
+   {
+    "id": 1,
+    "name": "Gelb",
+    "color_hex": "#FFFF00",
+    "alpha": 30,
+    "column_id": 1
+   },
+   {
+    "id": 2,
+    "name": "Rot",
+    "color_hex": "#FF0000",
+    "alpha": 50,
+    "column_id": null
+   },
+   {
+    "id": 3,
+    "name": "Grün",
+    "color_hex": "#00FF00",
+    "alpha": 25,
+    "column_id": 1
+   }
+  ],
+  "color_columns": [
+   {
+    "id": 1,
+    "name": "Farbe",
+    "width_px": 100
+   }
+  ],
+  "color_search_terms": [
+   {
+    "term": "Res",
+    "enabled": true,
+    "color_id": 1
+   },
+   {
+    "term": "ResMS",
+    "enabled": true,
+    "color_id": 2
+   },
+   {
+    "term": "SC15",
+    "enabled": true,
+    "color_id": 3
+   },
+   {
+    "term": "E05",
+    "enabled": true,
+    "color_id": 3
+   }
+  ],
+  "color_min_matches": 2,
+  "kmk_config": {
+   "kmk_type": {
+    "name": "KMK-2",
+    "height_mm": 8,
+    "width_mm": 29
+   },
+   "font_size_pt": 6,
+   "frame_enabled": true,
+   "frame_width_pt": 0.5,
+   "frame_color": "#000000",
+   "frame_padding_pt": 2,
+   "header_mode": "first_field",
+   "seamless": true,
+   "include_reste": true,
+   "auto_shrink": true,
+   "min_font_size_pt": 3,
+   "label_content": {
+    "order": [
+     "Kabel",
+     "Name"
+    ],
+    "enabled": {
+     "Kabel": true,
+     "Name": true
+    }
+   }
+  },
+  "cabinet_config": {
+   "formats": [
+    {
+     "pattern": "+XX",
+     "enabled": true,
+     "with_field": false
+    },
+    {
+     "pattern": "xx+XX",
+     "enabled": true,
+     "with_field": true
+    },
+    {
+     "pattern": "xx-XX",
+     "enabled": false,
+     "with_field": true
+    },
+    {
+     "pattern": "-XX",
+     "enabled": true,
+     "with_field": false
+    }
+   ],
+   "cabinet_column": true,
+   "fields": {
+    "E": true,
+    "J": false,
+    "H": false
+   },
+   "custom_fields": "K, E00"
+  }
+ },
+ "globals": {
+  "date": {
+   "value": "2026-12-01",
+   "enabled": true
+  },
+  "creator": {
+   "value": "Jens",
+   "enabled": true
+  },
+  "company": {
+   "value": "UW",
+   "enabled": true
+  },
+  "project": {
+   "value": "Proj",
+   "enabled": false
+  },
+  "location": {
+   "value": "Musterstadt",
+   "enabled": true
+  }
+ },
+ "original": "Kabelliste",
+ "expected": {
+  "search": {
+   "term": "Res",
+   "table": {
+    "columns": [
+     {
+      "name": "Kabel",
+      "width": 120
+     },
+     {
+      "name": "Name",
+      "width": 120
+     },
+     {
+      "name": "Querschnitt",
+      "width": 120
+     },
+     {
+      "name": "Von",
+      "width": 120
+     },
+     {
+      "name": "Bis",
+      "width": 120
+     },
+     {
+      "name": "Länge",
+      "width": 120
+     }
+    ],
+    "rows": [
+     {
+      "values": [
+       "W1",
+       "Res ResMS",
+       "5x2,5",
+       "E00+SC3",
+       "=J02+SC15-K1",
+       ""
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     },
+     {
+      "values": [
+       "",
+       "",
+       "",
+       "",
+       "",
+       ""
+      ],
+      "separator": true,
+      "color": null,
+      "cells": []
+     },
+     {
+      "values": [
+       "W10",
+       "Res",
+       "3x1,5",
+       "=E05+SC15-X130",
+       "=E05+SC16-X1",
+       "10"
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     },
+     {
+      "values": [
+       "W2",
+       "ResMS",
+       "3x1,5",
+       "=E05+SC15-X131",
+       "-SC17",
+       "12.5"
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     },
+     {
+      "values": [
+       "W3",
+       "Res",
+       "3x1,5",
+       "=E05+SC2-X5",
+       "=E05+SC2-X6",
+       "9"
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     },
+     {
+      "values": [
+       "W3",
+       "Res",
+       "3x1,5",
+       "=E05+SC2-X5",
+       "=E05+SC2-X6",
+       "9"
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     }
+    ],
+    "total": 5,
+    "truncated": false,
+    "header": {
+     "left": [
+      "Jens",
+      "UW"
+     ],
+     "center": [
+      "Musterstadt",
+      "Res"
+     ],
+     "right": [
+      "2026-12-01"
+     ]
+    },
+    "landscape": false
+   }
+  },
+  "batch": {
+   "Res": {
+    "columns": [
+     {
+      "name": "Kabel",
+      "width": 120
+     },
+     {
+      "name": "Name",
+      "width": 120
+     },
+     {
+      "name": "Querschnitt",
+      "width": 120
+     },
+     {
+      "name": "Von",
+      "width": 120
+     },
+     {
+      "name": "Bis",
+      "width": 120
+     },
+     {
+      "name": "Länge",
+      "width": 120
+     },
+     {
+      "name": "Ergebnis",
+      "width": 140
+     }
+    ],
+    "rows": [
+     {
+      "values": [
+       "W1",
+       "Res ResMS",
+       "5x2,5",
+       "E00+SC3",
+       "=J02+SC15-K1",
+       "",
+       "Res ResMS"
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     },
+     {
+      "values": [
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       ""
+      ],
+      "separator": true,
+      "color": null,
+      "cells": []
+     },
+     {
+      "values": [
+       "W10",
+       "Res",
+       "3x1,5",
+       "=E05+SC15-X130",
+       "=E05+SC16-X1",
+       "10",
+       "Res"
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     },
+     {
+      "values": [
+       "W3",
+       "Res",
+       "3x1,5",
+       "=E05+SC2-X5",
+       "=E05+SC2-X6",
+       "9",
+       "Res"
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     },
+     {
+      "values": [
+       "W3",
+       "Res",
+       "3x1,5",
+       "=E05+SC2-X5",
+       "=E05+SC2-X6",
+       "9",
+       "Res"
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     }
+    ],
+    "total": 4,
+    "truncated": false,
+    "header": {
+     "left": [
+      "Jens",
+      "UW"
+     ],
+     "center": [
+      "Musterstadt",
+      "Res"
+     ],
+     "right": [
+      "2026-12-01"
+     ]
+    },
+    "landscape": false
+   },
+   "ResMS": {
+    "columns": [
+     {
+      "name": "Kabel",
+      "width": 120
+     },
+     {
+      "name": "Name",
+      "width": 120
+     },
+     {
+      "name": "Querschnitt",
+      "width": 120
+     },
+     {
+      "name": "Von",
+      "width": 120
+     },
+     {
+      "name": "Bis",
+      "width": 120
+     },
+     {
+      "name": "Länge",
+      "width": 120
+     },
+     {
+      "name": "Ergebnis",
+      "width": 140
+     }
+    ],
+    "rows": [
+     {
+      "values": [
+       "W1",
+       "Res ResMS",
+       "5x2,5",
+       "E00+SC3",
+       "=J02+SC15-K1",
+       "",
+       "Res ResMS"
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     },
+     {
+      "values": [
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       ""
+      ],
+      "separator": true,
+      "color": null,
+      "cells": []
+     },
+     {
+      "values": [
+       "W2",
+       "ResMS",
+       "3x1,5",
+       "=E05+SC15-X131",
+       "-SC17",
+       "12.5",
+       "ResMS"
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     }
+    ],
+    "total": 2,
+    "truncated": false,
+    "header": {
+     "left": [
+      "Jens",
+      "UW"
+     ],
+     "center": [
+      "Musterstadt",
+      "ResMS"
+     ],
+     "right": [
+      "2026-12-01"
+     ]
+    },
+    "landscape": false
+   },
+   "W3": {
+    "columns": [
+     {
+      "name": "Kabel",
+      "width": 120
+     },
+     {
+      "name": "Name",
+      "width": 120
+     },
+     {
+      "name": "Querschnitt",
+      "width": 120
+     },
+     {
+      "name": "Von",
+      "width": 120
+     },
+     {
+      "name": "Bis",
+      "width": 120
+     },
+     {
+      "name": "Länge",
+      "width": 120
+     },
+     {
+      "name": "Ergebnis",
+      "width": 140
+     }
+    ],
+    "rows": [
+     {
+      "values": [
+       "W3",
+       "Res",
+       "3x1,5",
+       "=E05+SC2-X5",
+       "=E05+SC2-X6",
+       "9",
+       "W3"
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     },
+     {
+      "values": [
+       "W3",
+       "Res",
+       "3x1,5",
+       "=E05+SC2-X5",
+       "=E05+SC2-X6",
+       "9",
+       "W3"
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     }
+    ],
+    "total": 2,
+    "truncated": false,
+    "header": {
+     "left": [
+      "Jens",
+      "UW"
+     ],
+     "center": [
+      "Musterstadt",
+      "W3"
+     ],
+     "right": [
+      "2026-12-01"
+     ]
+    },
+    "landscape": false
+   }
+  },
+  "highlight": {
+   "columns": [
+    {
+     "name": "Kabel",
+     "width": 120
+    },
+    {
+     "name": "Name",
+     "width": 120
+    },
+    {
+     "name": "Querschnitt",
+     "width": 120
+    },
+    {
+     "name": "Von",
+     "width": 120
+    },
+    {
+     "name": "Bis",
+     "width": 120
+    },
+    {
+     "name": "Länge",
+     "width": 120
+    },
+    {
+     "name": "Farbe",
+     "width": 100
+    }
+   ],
+   "rows": [
+    {
+     "values": [
+      "W1",
+      "Res ResMS",
+      "5x2,5",
+      "E00+SC3",
+      "=J02+SC15-K1",
+      "",
+      "Grün"
+     ],
+     "separator": false,
+     "color": null,
+     "cells": [
+      null,
+      "#FF8080",
+      null,
+      null,
+      "#40FF40",
+      null,
+      null
+     ]
+    },
+    {
+     "values": [
+      "W11",
+      "x",
+      "5x2,5",
+      "",
+      "+AB4",
+      "7",
+      ""
+     ],
+     "separator": false,
+     "color": null,
+     "cells": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    },
+    {
+     "values": [
+      "W9",
+      "Rés ä&<",
+      "5x2,5",
+      "'=Text",
+      "=H01+K10-A1",
+      "3",
+      ""
+     ],
+     "separator": false,
+     "color": null,
+     "cells": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    },
+    {
+     "values": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+     ],
+     "separator": true,
+     "color": null,
+     "cells": []
+    },
+    {
+     "values": [
+      "W10",
+      "Res",
+      "3x1,5",
+      "=E05+SC15-X130",
+      "=E05+SC16-X1",
+      "10",
+      "Grün"
+     ],
+     "separator": false,
+     "color": "#40FF40",
+     "cells": []
+    },
+    {
+     "values": [
+      "W2",
+      "ResMS",
+      "3x1,5",
+      "=E05+SC15-X131",
+      "-SC17",
+      "12.5",
+      "Grün"
+     ],
+     "separator": false,
+     "color": null,
+     "cells": [
+      null,
+      "#FF8080",
+      null,
+      "#40FF40",
+      null,
+      null,
+      null
+     ]
+    },
+    {
+     "values": [
+      "W3",
+      "Res",
+      "3x1,5",
+      "=E05+SC2-X5",
+      "=E05+SC2-X6",
+      "9",
+      "Grün"
+     ],
+     "separator": false,
+     "color": "#40FF40",
+     "cells": []
+    },
+    {
+     "values": [
+      "W3",
+      "Res",
+      "3x1,5",
+      "=E05+SC2-X5",
+      "=E05+SC2-X6",
+      "9",
+      "Grün"
+     ],
+     "separator": false,
+     "color": "#40FF40",
+     "cells": []
+    }
+   ],
+   "total": 7,
+   "truncated": false,
+   "header": {
+    "left": [
+     "Jens",
+     "UW"
+    ],
+    "center": [
+     "Musterstadt",
+     "Kabelliste"
+    ],
+    "right": [
+     "2026-12-01"
+    ]
+   },
+   "landscape": false
+  },
+  "cabinets": {
+   "AB4": [
+    4
+   ],
+   "E00+SC3": [
+    3
+   ],
+   "E05+SC2": [
+    5,
+    6
+   ],
+   "E05+SC15": [
+    1,
+    2
+   ],
+   "E05+SC16": [
+    1
+   ],
+   "H01+K10": [
+    7
+   ],
+   "J02+SC15": [
+    3
+   ],
+   "K10": [
+    7
+   ],
+   "SC2": [
+    5,
+    6
+   ],
+   "SC3": [
+    3
+   ],
+   "SC15": [
+    1,
+    2,
+    3
+   ],
+   "SC16": [
+    1
+   ],
+   "SC17": [
+    2
+   ]
+  },
+  "cabinetTables": {
+   "AB4": {
+    "columns": [
+     {
+      "name": "Kabel",
+      "width": 120
+     },
+     {
+      "name": "Name",
+      "width": 120
+     },
+     {
+      "name": "Querschnitt",
+      "width": 120
+     },
+     {
+      "name": "Von",
+      "width": 120
+     },
+     {
+      "name": "Bis",
+      "width": 120
+     },
+     {
+      "name": "Länge",
+      "width": 120
+     },
+     {
+      "name": "Schrank",
+      "width": 80
+     },
+     {
+      "name": "E-Feld",
+      "width": 70
+     },
+     {
+      "name": "K-Feld",
+      "width": 70
+     },
+     {
+      "name": "E00-Feld",
+      "width": 70
+     }
+    ],
+    "rows": [
+     {
+      "values": [
+       "W11",
+       "x",
+       "5x2,5",
+       "",
+       "+AB4",
+       "7",
+       "AB4",
+       "",
+       "",
+       ""
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     }
+    ],
+    "total": 1,
+    "truncated": false,
+    "header": {
+     "left": [
+      "Jens",
+      "UW"
+     ],
+     "center": [
+      "Musterstadt",
+      "Schrank AB4"
+     ],
+     "right": [
+      "2026-12-01"
+     ]
+    },
+    "landscape": false
+   },
+   "E00+SC3": {
+    "columns": [
+     {
+      "name": "Kabel",
+      "width": 120
+     },
+     {
+      "name": "Name",
+      "width": 120
+     },
+     {
+      "name": "Querschnitt",
+      "width": 120
+     },
+     {
+      "name": "Von",
+      "width": 120
+     },
+     {
+      "name": "Bis",
+      "width": 120
+     },
+     {
+      "name": "Länge",
+      "width": 120
+     },
+     {
+      "name": "Schrank",
+      "width": 80
+     },
+     {
+      "name": "E-Feld",
+      "width": 70
+     },
+     {
+      "name": "K-Feld",
+      "width": 70
+     },
+     {
+      "name": "E00-Feld",
+      "width": 70
+     }
+    ],
+    "rows": [
+     {
+      "values": [
+       "W1",
+       "Res ResMS",
+       "5x2,5",
+       "E00+SC3",
+       "=J02+SC15-K1",
+       "",
+       "E00+SC3",
+       "",
+       "",
+       ""
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     }
+    ],
+    "total": 1,
+    "truncated": false,
+    "header": {
+     "left": [
+      "Jens",
+      "UW"
+     ],
+     "center": [
+      "Musterstadt",
+      "Schrank E00+SC3"
+     ],
+     "right": [
+      "2026-12-01"
+     ]
+    },
+    "landscape": false
+   },
+   "E05+SC2": {
+    "columns": [
+     {
+      "name": "Kabel",
+      "width": 120
+     },
+     {
+      "name": "Name",
+      "width": 120
+     },
+     {
+      "name": "Querschnitt",
+      "width": 120
+     },
+     {
+      "name": "Von",
+      "width": 120
+     },
+     {
+      "name": "Bis",
+      "width": 120
+     },
+     {
+      "name": "Länge",
+      "width": 120
+     },
+     {
+      "name": "Schrank",
+      "width": 80
+     },
+     {
+      "name": "E-Feld",
+      "width": 70
+     },
+     {
+      "name": "K-Feld",
+      "width": 70
+     },
+     {
+      "name": "E00-Feld",
+      "width": 70
+     }
+    ],
+    "rows": [
+     {
+      "values": [
+       "W3",
+       "Res",
+       "3x1,5",
+       "=E05+SC2-X5",
+       "=E05+SC2-X6",
+       "9",
+       "E05+SC2",
+       "E05",
+       "",
+       ""
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     },
+     {
+      "values": [
+       "W3",
+       "Res",
+       "3x1,5",
+       "=E05+SC2-X5",
+       "=E05+SC2-X6",
+       "9",
+       "E05+SC2",
+       "E05",
+       "",
+       ""
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     }
+    ],
+    "total": 2,
+    "truncated": false,
+    "header": {
+     "left": [
+      "Jens",
+      "UW"
+     ],
+     "center": [
+      "Musterstadt",
+      "Schrank E05+SC2"
+     ],
+     "right": [
+      "2026-12-01"
+     ]
+    },
+    "landscape": false
+   },
+   "E05+SC15": {
+    "columns": [
+     {
+      "name": "Kabel",
+      "width": 120
+     },
+     {
+      "name": "Name",
+      "width": 120
+     },
+     {
+      "name": "Querschnitt",
+      "width": 120
+     },
+     {
+      "name": "Von",
+      "width": 120
+     },
+     {
+      "name": "Bis",
+      "width": 120
+     },
+     {
+      "name": "Länge",
+      "width": 120
+     },
+     {
+      "name": "Schrank",
+      "width": 80
+     },
+     {
+      "name": "E-Feld",
+      "width": 70
+     },
+     {
+      "name": "K-Feld",
+      "width": 70
+     },
+     {
+      "name": "E00-Feld",
+      "width": 70
+     }
+    ],
+    "rows": [
+     {
+      "values": [
+       "W10",
+       "Res",
+       "3x1,5",
+       "=E05+SC15-X130",
+       "=E05+SC16-X1",
+       "10",
+       "E05+SC15",
+       "E05",
+       "",
+       ""
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     },
+     {
+      "values": [
+       "W2",
+       "ResMS",
+       "3x1,5",
+       "=E05+SC15-X131",
+       "-SC17",
+       "12.5",
+       "E05+SC15",
+       "E05",
+       "",
+       ""
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     }
+    ],
+    "total": 2,
+    "truncated": false,
+    "header": {
+     "left": [
+      "Jens",
+      "UW"
+     ],
+     "center": [
+      "Musterstadt",
+      "Schrank E05+SC15"
+     ],
+     "right": [
+      "2026-12-01"
+     ]
+    },
+    "landscape": false
+   },
+   "E05+SC16": {
+    "columns": [
+     {
+      "name": "Kabel",
+      "width": 120
+     },
+     {
+      "name": "Name",
+      "width": 120
+     },
+     {
+      "name": "Querschnitt",
+      "width": 120
+     },
+     {
+      "name": "Von",
+      "width": 120
+     },
+     {
+      "name": "Bis",
+      "width": 120
+     },
+     {
+      "name": "Länge",
+      "width": 120
+     },
+     {
+      "name": "Schrank",
+      "width": 80
+     },
+     {
+      "name": "E-Feld",
+      "width": 70
+     },
+     {
+      "name": "K-Feld",
+      "width": 70
+     },
+     {
+      "name": "E00-Feld",
+      "width": 70
+     }
+    ],
+    "rows": [
+     {
+      "values": [
+       "W10",
+       "Res",
+       "3x1,5",
+       "=E05+SC15-X130",
+       "=E05+SC16-X1",
+       "10",
+       "E05+SC16",
+       "E05",
+       "",
+       ""
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     }
+    ],
+    "total": 1,
+    "truncated": false,
+    "header": {
+     "left": [
+      "Jens",
+      "UW"
+     ],
+     "center": [
+      "Musterstadt",
+      "Schrank E05+SC16"
+     ],
+     "right": [
+      "2026-12-01"
+     ]
+    },
+    "landscape": false
+   },
+   "H01+K10": {
+    "columns": [
+     {
+      "name": "Kabel",
+      "width": 120
+     },
+     {
+      "name": "Name",
+      "width": 120
+     },
+     {
+      "name": "Querschnitt",
+      "width": 120
+     },
+     {
+      "name": "Von",
+      "width": 120
+     },
+     {
+      "name": "Bis",
+      "width": 120
+     },
+     {
+      "name": "Länge",
+      "width": 120
+     },
+     {
+      "name": "Schrank",
+      "width": 80
+     },
+     {
+      "name": "E-Feld",
+      "width": 70
+     },
+     {
+      "name": "K-Feld",
+      "width": 70
+     },
+     {
+      "name": "E00-Feld",
+      "width": 70
+     }
+    ],
+    "rows": [
+     {
+      "values": [
+       "W9",
+       "Rés ä&<",
+       "5x2,5",
+       "'=Text",
+       "=H01+K10-A1",
+       "3",
+       "H01+K10",
+       "",
+       "",
+       ""
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     }
+    ],
+    "total": 1,
+    "truncated": false,
+    "header": {
+     "left": [
+      "Jens",
+      "UW"
+     ],
+     "center": [
+      "Musterstadt",
+      "Schrank H01+K10"
+     ],
+     "right": [
+      "2026-12-01"
+     ]
+    },
+    "landscape": false
+   },
+   "J02+SC15": {
+    "columns": [
+     {
+      "name": "Kabel",
+      "width": 120
+     },
+     {
+      "name": "Name",
+      "width": 120
+     },
+     {
+      "name": "Querschnitt",
+      "width": 120
+     },
+     {
+      "name": "Von",
+      "width": 120
+     },
+     {
+      "name": "Bis",
+      "width": 120
+     },
+     {
+      "name": "Länge",
+      "width": 120
+     },
+     {
+      "name": "Schrank",
+      "width": 80
+     },
+     {
+      "name": "E-Feld",
+      "width": 70
+     },
+     {
+      "name": "K-Feld",
+      "width": 70
+     },
+     {
+      "name": "E00-Feld",
+      "width": 70
+     }
+    ],
+    "rows": [
+     {
+      "values": [
+       "W1",
+       "Res ResMS",
+       "5x2,5",
+       "E00+SC3",
+       "=J02+SC15-K1",
+       "",
+       "J02+SC15",
+       "",
+       "",
+       ""
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     }
+    ],
+    "total": 1,
+    "truncated": false,
+    "header": {
+     "left": [
+      "Jens",
+      "UW"
+     ],
+     "center": [
+      "Musterstadt",
+      "Schrank J02+SC15"
+     ],
+     "right": [
+      "2026-12-01"
+     ]
+    },
+    "landscape": false
+   },
+   "K10": {
+    "columns": [
+     {
+      "name": "Kabel",
+      "width": 120
+     },
+     {
+      "name": "Name",
+      "width": 120
+     },
+     {
+      "name": "Querschnitt",
+      "width": 120
+     },
+     {
+      "name": "Von",
+      "width": 120
+     },
+     {
+      "name": "Bis",
+      "width": 120
+     },
+     {
+      "name": "Länge",
+      "width": 120
+     },
+     {
+      "name": "Schrank",
+      "width": 80
+     },
+     {
+      "name": "E-Feld",
+      "width": 70
+     },
+     {
+      "name": "K-Feld",
+      "width": 70
+     },
+     {
+      "name": "E00-Feld",
+      "width": 70
+     }
+    ],
+    "rows": [
+     {
+      "values": [
+       "W9",
+       "Rés ä&<",
+       "5x2,5",
+       "'=Text",
+       "=H01+K10-A1",
+       "3",
+       "K10",
+       "",
+       "",
+       ""
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     }
+    ],
+    "total": 1,
+    "truncated": false,
+    "header": {
+     "left": [
+      "Jens",
+      "UW"
+     ],
+     "center": [
+      "Musterstadt",
+      "Schrank K10"
+     ],
+     "right": [
+      "2026-12-01"
+     ]
+    },
+    "landscape": false
+   },
+   "SC2": {
+    "columns": [
+     {
+      "name": "Kabel",
+      "width": 120
+     },
+     {
+      "name": "Name",
+      "width": 120
+     },
+     {
+      "name": "Querschnitt",
+      "width": 120
+     },
+     {
+      "name": "Von",
+      "width": 120
+     },
+     {
+      "name": "Bis",
+      "width": 120
+     },
+     {
+      "name": "Länge",
+      "width": 120
+     },
+     {
+      "name": "Schrank",
+      "width": 80
+     },
+     {
+      "name": "E-Feld",
+      "width": 70
+     },
+     {
+      "name": "K-Feld",
+      "width": 70
+     },
+     {
+      "name": "E00-Feld",
+      "width": 70
+     }
+    ],
+    "rows": [
+     {
+      "values": [
+       "W3",
+       "Res",
+       "3x1,5",
+       "=E05+SC2-X5",
+       "=E05+SC2-X6",
+       "9",
+       "SC2",
+       "E05",
+       "",
+       ""
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     },
+     {
+      "values": [
+       "W3",
+       "Res",
+       "3x1,5",
+       "=E05+SC2-X5",
+       "=E05+SC2-X6",
+       "9",
+       "SC2",
+       "E05",
+       "",
+       ""
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     }
+    ],
+    "total": 2,
+    "truncated": false,
+    "header": {
+     "left": [
+      "Jens",
+      "UW"
+     ],
+     "center": [
+      "Musterstadt",
+      "Schrank SC2"
+     ],
+     "right": [
+      "2026-12-01"
+     ]
+    },
+    "landscape": false
+   },
+   "SC3": {
+    "columns": [
+     {
+      "name": "Kabel",
+      "width": 120
+     },
+     {
+      "name": "Name",
+      "width": 120
+     },
+     {
+      "name": "Querschnitt",
+      "width": 120
+     },
+     {
+      "name": "Von",
+      "width": 120
+     },
+     {
+      "name": "Bis",
+      "width": 120
+     },
+     {
+      "name": "Länge",
+      "width": 120
+     },
+     {
+      "name": "Schrank",
+      "width": 80
+     },
+     {
+      "name": "E-Feld",
+      "width": 70
+     },
+     {
+      "name": "K-Feld",
+      "width": 70
+     },
+     {
+      "name": "E00-Feld",
+      "width": 70
+     }
+    ],
+    "rows": [
+     {
+      "values": [
+       "W1",
+       "Res ResMS",
+       "5x2,5",
+       "E00+SC3",
+       "=J02+SC15-K1",
+       "",
+       "SC3",
+       "",
+       "",
+       ""
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     }
+    ],
+    "total": 1,
+    "truncated": false,
+    "header": {
+     "left": [
+      "Jens",
+      "UW"
+     ],
+     "center": [
+      "Musterstadt",
+      "Schrank SC3"
+     ],
+     "right": [
+      "2026-12-01"
+     ]
+    },
+    "landscape": false
+   },
+   "SC15": {
+    "columns": [
+     {
+      "name": "Kabel",
+      "width": 120
+     },
+     {
+      "name": "Name",
+      "width": 120
+     },
+     {
+      "name": "Querschnitt",
+      "width": 120
+     },
+     {
+      "name": "Von",
+      "width": 120
+     },
+     {
+      "name": "Bis",
+      "width": 120
+     },
+     {
+      "name": "Länge",
+      "width": 120
+     },
+     {
+      "name": "Schrank",
+      "width": 80
+     },
+     {
+      "name": "E-Feld",
+      "width": 70
+     },
+     {
+      "name": "K-Feld",
+      "width": 70
+     },
+     {
+      "name": "E00-Feld",
+      "width": 70
+     }
+    ],
+    "rows": [
+     {
+      "values": [
+       "W1",
+       "Res ResMS",
+       "5x2,5",
+       "E00+SC3",
+       "=J02+SC15-K1",
+       "",
+       "SC15",
+       "",
+       "",
+       ""
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     },
+     {
+      "values": [
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       "",
+       ""
+      ],
+      "separator": true,
+      "color": null,
+      "cells": []
+     },
+     {
+      "values": [
+       "W10",
+       "Res",
+       "3x1,5",
+       "=E05+SC15-X130",
+       "=E05+SC16-X1",
+       "10",
+       "SC15",
+       "E05",
+       "",
+       ""
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     },
+     {
+      "values": [
+       "W2",
+       "ResMS",
+       "3x1,5",
+       "=E05+SC15-X131",
+       "-SC17",
+       "12.5",
+       "SC15",
+       "E05",
+       "",
+       ""
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     }
+    ],
+    "total": 3,
+    "truncated": false,
+    "header": {
+     "left": [
+      "Jens",
+      "UW"
+     ],
+     "center": [
+      "Musterstadt",
+      "Schrank SC15"
+     ],
+     "right": [
+      "2026-12-01"
+     ]
+    },
+    "landscape": false
+   },
+   "SC16": {
+    "columns": [
+     {
+      "name": "Kabel",
+      "width": 120
+     },
+     {
+      "name": "Name",
+      "width": 120
+     },
+     {
+      "name": "Querschnitt",
+      "width": 120
+     },
+     {
+      "name": "Von",
+      "width": 120
+     },
+     {
+      "name": "Bis",
+      "width": 120
+     },
+     {
+      "name": "Länge",
+      "width": 120
+     },
+     {
+      "name": "Schrank",
+      "width": 80
+     },
+     {
+      "name": "E-Feld",
+      "width": 70
+     },
+     {
+      "name": "K-Feld",
+      "width": 70
+     },
+     {
+      "name": "E00-Feld",
+      "width": 70
+     }
+    ],
+    "rows": [
+     {
+      "values": [
+       "W10",
+       "Res",
+       "3x1,5",
+       "=E05+SC15-X130",
+       "=E05+SC16-X1",
+       "10",
+       "SC16",
+       "E05",
+       "",
+       ""
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     }
+    ],
+    "total": 1,
+    "truncated": false,
+    "header": {
+     "left": [
+      "Jens",
+      "UW"
+     ],
+     "center": [
+      "Musterstadt",
+      "Schrank SC16"
+     ],
+     "right": [
+      "2026-12-01"
+     ]
+    },
+    "landscape": false
+   },
+   "SC17": {
+    "columns": [
+     {
+      "name": "Kabel",
+      "width": 120
+     },
+     {
+      "name": "Name",
+      "width": 120
+     },
+     {
+      "name": "Querschnitt",
+      "width": 120
+     },
+     {
+      "name": "Von",
+      "width": 120
+     },
+     {
+      "name": "Bis",
+      "width": 120
+     },
+     {
+      "name": "Länge",
+      "width": 120
+     },
+     {
+      "name": "Schrank",
+      "width": 80
+     },
+     {
+      "name": "E-Feld",
+      "width": 70
+     },
+     {
+      "name": "K-Feld",
+      "width": 70
+     },
+     {
+      "name": "E00-Feld",
+      "width": 70
+     }
+    ],
+    "rows": [
+     {
+      "values": [
+       "W2",
+       "ResMS",
+       "3x1,5",
+       "=E05+SC15-X131",
+       "-SC17",
+       "12.5",
+       "SC17",
+       "E05",
+       "",
+       ""
+      ],
+      "separator": false,
+      "color": null,
+      "cells": []
+     }
+    ],
+    "total": 1,
+    "truncated": false,
+    "header": {
+     "left": [
+      "Jens",
+      "UW"
+     ],
+     "center": [
+      "Musterstadt",
+      "Schrank SC17"
+     ],
+     "right": [
+      "2026-12-01"
+     ]
+    },
+    "landscape": false
+   }
+  },
+  "kmk": [
+   {
+    "title": "Res",
+    "labels": [
+     {
+      "lines": [
+       "W10",
+       "Res"
+      ],
+      "row": 1
+     },
+     {
+      "lines": [
+       "W1",
+       "Res ResMS"
+      ],
+      "row": 3
+     },
+     {
+      "lines": [
+       "W3",
+       "Res"
+      ],
+      "row": 5
+     },
+     {
+      "lines": [
+       "W3",
+       "Res"
+      ],
+      "row": 6
+     }
+    ]
+   },
+   {
+    "title": "ResMS",
+    "labels": [
+     {
+      "lines": [
+       "W2",
+       "ResMS"
+      ],
+      "row": 2
+     },
+     {
+      "lines": [
+       "W1",
+       "Res ResMS"
+      ],
+      "row": 3
+     }
+    ]
+   },
+   {
+    "title": "W3",
+    "labels": [
+     {
+      "lines": [
+       "W3",
+       "Res"
+      ],
+      "row": 5
+     },
+     {
+      "lines": [
+       "W3",
+       "Res"
+      ],
+      "row": 6
+     }
+    ]
+   },
+   {
+    "title": "RESTE",
+    "labels": [
+     {
+      "lines": [
+       "W10",
+       "Res"
+      ],
+      "row": 1
+     },
+     {
+      "lines": [
+       "W2",
+       "ResMS"
+      ],
+      "row": 2
+     }
+    ]
+   }
+  ],
+  "kmkDup": [],
+  "stem": {
+   "single": "UW_2026-12-01_Kabelliste",
+   "batch": "UW_2026-12-01_Res_Kabelliste"
+  }
+ },
+ "cable": {
+  "columns": [
+   "Kabel",
+   "Querschnitt",
+   "Soll",
+   "Von",
+   "Bis",
+   "Gezogen",
+   "Datum",
+   "Ziel1",
+   "Ziel2",
+   "beschriftet Ziel 1"
+  ],
+  "rows": [
+   {
+    "id": 1,
+    "data": {
+     "Kabel": "W1",
+     "Querschnitt": "3x1,5",
+     "Soll": 100,
+     "Von": 0,
+     "Bis": 98,
+     "Gezogen": 98,
+     "Datum": "01.12.26",
+     "Ziel1": "=E05+SC15-X130",
+     "Ziel2": "=E05+SC20-X1",
+     "beschriftet Ziel 1": "10.12.26"
+    }
+   },
+   {
+    "id": 2,
+    "data": {
+     "Kabel": "W2",
+     "Querschnitt": "3x1,5",
+     "Soll": 100,
+     "Von": null,
+     "Bis": null,
+     "Gezogen": null,
+     "Datum": null,
+     "Ziel1": "=E05+SC15-X131:2",
+     "Ziel2": "=E05+SC20-X7",
+     "beschriftet Ziel 1": ""
+    }
+   },
+   {
+    "id": 3,
+    "data": {
+     "Kabel": "W3",
+     "Querschnitt": "3x1,5",
+     "Soll": 90,
+     "Von": 5,
+     "Bis": 100,
+     "Gezogen": 95,
+     "Datum": "2026-11-30",
+     "Ziel1": "=E05+SC20-X2",
+     "Ziel2": "=E05+SC15-X5",
+     "beschriftet Ziel 1": ""
+    }
+   },
+   {
+    "id": 4,
+    "data": {
+     "Kabel": "W4",
+     "Querschnitt": "3x1,5",
+     "Soll": 80,
+     "Von": null,
+     "Bis": null,
+     "Gezogen": null,
+     "Datum": null,
+     "Ziel1": "=E05+SC99-X1",
+     "Ziel2": "=E05+SC15-X1",
+     "beschriftet Ziel 1": ""
+    }
+   },
+   {
+    "id": 5,
+    "data": {
+     "Kabel": "W5",
+     "Querschnitt": "5x2,5",
+     "Soll": 50,
+     "Von": 10,
+     "Bis": 70,
+     "Gezogen": 60,
+     "Datum": "01.12.26",
+     "Ziel1": "+SC1-X1",
+     "Ziel2": "+SC2-X1",
+     "beschriftet Ziel 1": ""
+    }
+   },
+   {
+    "id": 6,
+    "data": {
+     "Kabel": "W6",
+     "Querschnitt": "5x2,5",
+     "Soll": 55,
+     "Von": null,
+     "Bis": null,
+     "Gezogen": null,
+     "Datum": null,
+     "Ziel1": "+SC1-X9",
+     "Ziel2": "+SC2-X3",
+     "beschriftet Ziel 1": ""
+    }
+   },
+   {
+    "id": 7,
+    "data": {
+     "Kabel": "W7",
+     "Querschnitt": "5x2,5",
+     "Soll": 1.5,
+     "Von": null,
+     "Bis": null,
+     "Gezogen": null,
+     "Datum": null,
+     "Ziel1": "+SC1-X9",
+     "Ziel2": "+SC2-X3",
+     "beschriftet Ziel 1": ""
+    }
+   },
+   {
+    "id": 8,
+    "data": {
+     "Kabel": "W10",
+     "Querschnitt": "5x2,5",
+     "Soll": 0,
+     "Von": null,
+     "Bis": null,
+     "Gezogen": null,
+     "Datum": null,
+     "Ziel1": null,
+     "Ziel2": null,
+     "beschriftet Ziel 1": ""
+    }
+   },
+   {
+    "id": 9,
+    "data": {
+     "Kabel": "W20",
+     "Querschnitt": "",
+     "Soll": 40,
+     "Von": null,
+     "Bis": null,
+     "Gezogen": 41.5,
+     "Datum": "kein Datum",
+     "Ziel1": null,
+     "Ziel2": "SC5",
+     "beschriftet Ziel 1": ""
+    }
+   },
+   {
+    "id": 10,
+    "data": {
+     "Kabel": "W21",
+     "Querschnitt": "10",
+     "Soll": 30,
+     "Von": null,
+     "Bis": null,
+     "Gezogen": null,
+     "Datum": null,
+     "Ziel1": "SC5",
+     "Ziel2": null,
+     "beschriftet Ziel 1": ""
+    }
+   },
+   {
+    "id": 11,
+    "data": {
+     "Kabel": "W3",
+     "Querschnitt": "3x1,5",
+     "Soll": 20,
+     "Von": null,
+     "Bis": null,
+     "Gezogen": "12,5 m",
+     "Datum": "31.12.25",
+     "Ziel1": "x",
+     "Ziel2": "y",
+     "beschriftet Ziel 1": "x"
+    }
+   }
+  ],
+  "mapping": {
+   "cable_id": "Kabel",
+   "cross_section": "Querschnitt",
+   "target_length": "Soll",
+   "start": "Von",
+   "end": "Bis",
+   "pulled_length": "Gezogen",
+   "date": "Datum",
+   "target1": "Ziel1",
+   "target2": "Ziel2",
+   "labeled1": "beschriftet Ziel 1"
+  },
+  "expected": {
+   "a": {
+    "sections": [
+     {
+      "label": "3x1,5",
+      "total": 5,
+      "done": 3,
+      "open": 2,
+      "percent": 60.0,
+      "planned_m": 390.0,
+      "done_m": 205.5,
+      "predicted_open_m": 167.45,
+      "forecast_m": 372.95,
+      "delta_m": -17.05,
+      "delta_percent": -4.4,
+      "basis": {
+       "route": 1,
+       "ratio": 1,
+       "soll": 0
+      }
+     },
+     {
+      "label": "5x2,5",
+      "total": 2,
+      "done": 1,
+      "open": 1,
+      "percent": 50.0,
+      "planned_m": 105.0,
+      "done_m": 60.0,
+      "predicted_open_m": 60.0,
+      "forecast_m": 120.0,
+      "delta_m": 15.0,
+      "delta_percent": 14.3,
+      "basis": {
+       "route": 1,
+       "ratio": 0,
+       "soll": 0
+      }
+     },
+     {
+      "label": "10",
+      "total": 1,
+      "done": 0,
+      "open": 1,
+      "percent": 0.0,
+      "planned_m": 30.0,
+      "done_m": 0.0,
+      "predicted_open_m": 30.0,
+      "forecast_m": 30.0,
+      "delta_m": 0.0,
+      "delta_percent": 0.0,
+      "basis": {
+       "route": 0,
+       "ratio": 0,
+       "soll": 1
+      }
+     },
+     {
+      "label": "(ohne Querschnitt)",
+      "total": 1,
+      "done": 1,
+      "open": 0,
+      "percent": 100.0,
+      "planned_m": 40.0,
+      "done_m": 41.5,
+      "predicted_open_m": 0.0,
+      "forecast_m": 41.5,
+      "delta_m": 1.5,
+      "delta_percent": 3.8,
+      "basis": {
+       "route": 0,
+       "ratio": 0,
+       "soll": 0
+      }
+     }
+    ],
+    "total": {
+     "label": "Gesamt",
+     "total": 9,
+     "done": 5,
+     "open": 4,
+     "percent": 55.6,
+     "planned_m": 565.0,
+     "done_m": 307.0,
+     "predicted_open_m": 257.45,
+     "forecast_m": 564.45,
+     "delta_m": -0.55,
+     "delta_percent": -0.1,
+     "basis": {
+      "route": 2,
+      "ratio": 1,
+      "soll": 1
+     }
+    },
+    "rows": {
+     "1": {
+      "length": 98.0,
+      "basis": "done",
+      "route": "=E05+SC15 ↔ =E05+SC20"
+     },
+     "2": {
+      "length": 96.5,
+      "basis": "route",
+      "route": "=E05+SC15 ↔ =E05+SC20"
+     },
+     "3": {
+      "length": 95.0,
+      "basis": "done",
+      "route": "=E05+SC15 ↔ =E05+SC20"
+     },
+     "4": {
+      "length": 70.95,
+      "basis": "ratio",
+      "route": "=E05+SC15 ↔ =E05+SC99"
+     },
+     "5": {
+      "length": 60.0,
+      "basis": "done",
+      "route": "+SC1 ↔ +SC2"
+     },
+     "6": {
+      "length": 60.0,
+      "basis": "route",
+      "route": "+SC1 ↔ +SC2"
+     },
+     "9": {
+      "length": 41.5,
+      "basis": "done",
+      "route": "SC5"
+     },
+     "10": {
+      "length": 30.0,
+      "basis": "soll",
+      "route": "SC5"
+     },
+     "11": {
+      "length": 12.5,
+      "basis": "done",
+      "route": "X ↔ Y"
+     }
+    },
+    "summaryRows": [
+     [
+      "3x1,5",
+      5,
+      3,
+      2,
+      60.0,
+      390.0,
+      205.5,
+      167.45,
+      372.95,
+      -17.05,
+      -4.4
+     ],
+     [
+      "5x2,5",
+      2,
+      1,
+      1,
+      50.0,
+      105.0,
+      60.0,
+      60.0,
+      120.0,
+      15.0,
+      14.3
+     ],
+     [
+      "10",
+      1,
+      0,
+      1,
+      0.0,
+      30.0,
+      0.0,
+      30.0,
+      30.0,
+      0.0,
+      0.0
+     ],
+     [
+      "(ohne Querschnitt)",
+      1,
+      1,
+      0,
+      100.0,
+      40.0,
+      41.5,
+      0.0,
+      41.5,
+      1.5,
+      3.8
+     ],
+     [
+      "Gesamt",
+      9,
+      5,
+      4,
+      55.6,
+      565.0,
+      307.0,
+      257.45,
+      564.45,
+      -0.55,
+      -0.1
+     ]
+    ],
+    "cableRows": [
+     [
+      "W1",
+      "3x1,5",
+      "=E05+SC15-X130",
+      "=E05+SC20-X1",
+      "=E05+SC15 ↔ =E05+SC20",
+      100.0,
+      98.0,
+      98.0,
+      -2.0,
+      "gezogen",
+      "01.12.26"
+     ],
+     [
+      "W2",
+      "3x1,5",
+      "=E05+SC15-X131:2",
+      "=E05+SC20-X7",
+      "=E05+SC15 ↔ =E05+SC20",
+      100.0,
+      null,
+      96.5,
+      -3.5,
+      "gleiche Strecke",
+      null
+     ],
+     [
+      "W3",
+      "3x1,5",
+      "=E05+SC20-X2",
+      "=E05+SC15-X5",
+      "=E05+SC15 ↔ =E05+SC20",
+      90.0,
+      95.0,
+      95.0,
+      5.0,
+      "gezogen",
+      "2026-11-30"
+     ],
+     [
+      "W4",
+      "3x1,5",
+      "=E05+SC99-X1",
+      "=E05+SC15-X1",
+      "=E05+SC15 ↔ =E05+SC99",
+      80.0,
+      null,
+      70.95,
+      -9.05,
+      "Verhältnis Ist/Soll",
+      null
+     ],
+     [
+      "W5",
+      "5x2,5",
+      "+SC1-X1",
+      "+SC2-X1",
+      "+SC1 ↔ +SC2",
+      50.0,
+      60.0,
+      60.0,
+      10.0,
+      "gezogen",
+      "01.12.26"
+     ],
+     [
+      "W6",
+      "5x2,5",
+      "+SC1-X9",
+      "+SC2-X3",
+      "+SC1 ↔ +SC2",
+      55.0,
+      null,
+      60.0,
+      5.0,
+      "gleiche Strecke",
+      null
+     ],
+     [
+      "W20",
+      "",
+      null,
+      "SC5",
+      "SC5",
+      40.0,
+      41.5,
+      41.5,
+      1.5,
+      "gezogen",
+      "kein Datum"
+     ],
+     [
+      "W21",
+      "10",
+      "SC5",
+      null,
+      "SC5",
+      30.0,
+      null,
+      30.0,
+      0.0,
+      "Soll-Länge",
+      null
+     ],
+     [
+      "W3",
+      "3x1,5",
+      "x",
+      "y",
+      "X ↔ Y",
+      20.0,
+      12.5,
+      12.5,
+      -7.5,
+      "gezogen",
+      "31.12.25"
+     ]
+    ]
+   },
+   "b": {
+    "sections": [
+     {
+      "label": "3x1,5",
+      "total": 5,
+      "done": 3,
+      "open": 2,
+      "percent": 60.0,
+      "planned_m": 390.0,
+      "done_m": 205.5,
+      "predicted_open_m": 159.64,
+      "forecast_m": 365.14,
+      "delta_m": -24.86,
+      "delta_percent": -6.4,
+      "basis": {
+       "route": 0,
+       "ratio": 2,
+       "soll": 0
+      }
+     },
+     {
+      "label": "5x2,5",
+      "total": 4,
+      "done": 1,
+      "open": 3,
+      "percent": 25.0,
+      "planned_m": 106.5,
+      "done_m": 60.0,
+      "predicted_open_m": 67.8,
+      "forecast_m": 127.8,
+      "delta_m": 21.3,
+      "delta_percent": 20.0,
+      "basis": {
+       "route": 0,
+       "ratio": 2,
+       "soll": 1
+      }
+     },
+     {
+      "label": "10",
+      "total": 1,
+      "done": 0,
+      "open": 1,
+      "percent": 0.0,
+      "planned_m": 30.0,
+      "done_m": 0.0,
+      "predicted_open_m": 30.0,
+      "forecast_m": 30.0,
+      "delta_m": 0.0,
+      "delta_percent": 0.0,
+      "basis": {
+       "route": 0,
+       "ratio": 0,
+       "soll": 1
+      }
+     },
+     {
+      "label": "(ohne Querschnitt)",
+      "total": 1,
+      "done": 1,
+      "open": 0,
+      "percent": 100.0,
+      "planned_m": 40.0,
+      "done_m": 41.5,
+      "predicted_open_m": 0.0,
+      "forecast_m": 41.5,
+      "delta_m": 1.5,
+      "delta_percent": 3.8,
+      "basis": {
+       "route": 0,
+       "ratio": 0,
+       "soll": 0
+      }
+     }
+    ],
+    "total": {
+     "label": "Gesamt",
+     "total": 11,
+     "done": 5,
+     "open": 6,
+     "percent": 45.5,
+     "planned_m": 566.5,
+     "done_m": 307.0,
+     "predicted_open_m": 257.44,
+     "forecast_m": 564.44,
+     "delta_m": -2.06,
+     "delta_percent": -0.4,
+     "basis": {
+      "route": 0,
+      "ratio": 4,
+      "soll": 2
+     }
+    },
+    "rows": {
+     "1": {
+      "length": 98.0,
+      "basis": "done",
+      "route": "=e05+sc15-x130 ↔ =e05+sc20-x1"
+     },
+     "2": {
+      "length": 88.69,
+      "basis": "ratio",
+      "route": "=e05+sc15-x131:2 ↔ =e05+sc20-x7"
+     },
+     "3": {
+      "length": 95.0,
+      "basis": "done",
+      "route": "=e05+sc15-x5 ↔ =e05+sc20-x2"
+     },
+     "4": {
+      "length": 70.95,
+      "basis": "ratio",
+      "route": "=e05+sc15-x1 ↔ =e05+sc99-x1"
+     },
+     "5": {
+      "length": 60.0,
+      "basis": "done",
+      "route": "+sc1-x1 ↔ +sc2-x1"
+     },
+     "6": {
+      "length": 66.0,
+      "basis": "ratio",
+      "route": "+sc1-x9 ↔ +sc2-x3"
+     },
+     "7": {
+      "length": 1.8,
+      "basis": "ratio",
+      "route": "+sc1-x9 ↔ +sc2-x3"
+     },
+     "8": {
+      "length": null,
+      "basis": "soll",
+      "route": ""
+     },
+     "9": {
+      "length": 41.5,
+      "basis": "done",
+      "route": "sc5"
+     },
+     "10": {
+      "length": 30.0,
+      "basis": "soll",
+      "route": "sc5"
+     },
+     "11": {
+      "length": 12.5,
+      "basis": "done",
+      "route": "x ↔ y"
+     }
+    },
+    "summaryRows": [
+     [
+      "3x1,5",
+      5,
+      3,
+      2,
+      60.0,
+      390.0,
+      205.5,
+      159.64,
+      365.14,
+      -24.86,
+      -6.4
+     ],
+     [
+      "5x2,5",
+      4,
+      1,
+      3,
+      25.0,
+      106.5,
+      60.0,
+      67.8,
+      127.8,
+      21.3,
+      20.0
+     ],
+     [
+      "10",
+      1,
+      0,
+      1,
+      0.0,
+      30.0,
+      0.0,
+      30.0,
+      30.0,
+      0.0,
+      0.0
+     ],
+     [
+      "(ohne Querschnitt)",
+      1,
+      1,
+      0,
+      100.0,
+      40.0,
+      41.5,
+      0.0,
+      41.5,
+      1.5,
+      3.8
+     ],
+     [
+      "Gesamt",
+      11,
+      5,
+      6,
+      45.5,
+      566.5,
+      307.0,
+      257.44,
+      564.44,
+      -2.06,
+      -0.4
+     ]
+    ],
+    "cableRows": [
+     [
+      "W1",
+      "3x1,5",
+      "=E05+SC15-X130",
+      "=E05+SC20-X1",
+      "=e05+sc15-x130 ↔ =e05+sc20-x1",
+      100.0,
+      98.0,
+      98.0,
+      -2.0,
+      "gezogen",
+      "01.12.26"
+     ],
+     [
+      "W2",
+      "3x1,5",
+      "=E05+SC15-X131:2",
+      "=E05+SC20-X7",
+      "=e05+sc15-x131:2 ↔ =e05+sc20-x7",
+      100.0,
+      null,
+      88.69,
+      -11.31,
+      "Verhältnis Ist/Soll",
+      null
+     ],
+     [
+      "W3",
+      "3x1,5",
+      "=E05+SC20-X2",
+      "=E05+SC15-X5",
+      "=e05+sc15-x5 ↔ =e05+sc20-x2",
+      90.0,
+      95.0,
+      95.0,
+      5.0,
+      "gezogen",
+      "2026-11-30"
+     ],
+     [
+      "W4",
+      "3x1,5",
+      "=E05+SC99-X1",
+      "=E05+SC15-X1",
+      "=e05+sc15-x1 ↔ =e05+sc99-x1",
+      80.0,
+      null,
+      70.95,
+      -9.05,
+      "Verhältnis Ist/Soll",
+      null
+     ],
+     [
+      "W5",
+      "5x2,5",
+      "+SC1-X1",
+      "+SC2-X1",
+      "+sc1-x1 ↔ +sc2-x1",
+      50.0,
+      60.0,
+      60.0,
+      10.0,
+      "gezogen",
+      "01.12.26"
+     ],
+     [
+      "W6",
+      "5x2,5",
+      "+SC1-X9",
+      "+SC2-X3",
+      "+sc1-x9 ↔ +sc2-x3",
+      55.0,
+      null,
+      66.0,
+      11.0,
+      "Verhältnis Ist/Soll",
+      null
+     ],
+     [
+      "W7",
+      "5x2,5",
+      "+SC1-X9",
+      "+SC2-X3",
+      "+sc1-x9 ↔ +sc2-x3",
+      1.5,
+      null,
+      1.8,
+      0.3,
+      "Verhältnis Ist/Soll",
+      null
+     ],
+     [
+      "W10",
+      "5x2,5",
+      null,
+      null,
+      "",
+      0.0,
+      null,
+      null,
+      null,
+      "Soll-Länge",
+      null
+     ],
+     [
+      "W20",
+      "",
+      null,
+      "SC5",
+      "sc5",
+      40.0,
+      41.5,
+      41.5,
+      1.5,
+      "gezogen",
+      "kein Datum"
+     ],
+     [
+      "W21",
+      "10",
+      "SC5",
+      null,
+      "sc5",
+      30.0,
+      null,
+      30.0,
+      0.0,
+      "Soll-Länge",
+      null
+     ],
+     [
+      "W3",
+      "3x1,5",
+      "x",
+      "y",
+      "x ↔ y",
+      20.0,
+      12.5,
+      12.5,
+      -7.5,
+      "gezogen",
+      "31.12.25"
+     ]
+    ]
+   },
+   "report": "UW Kabel-Master ToolUI by Jens - Tagesbericht Kabelzug\nKabelliste\nErstellt: 01.12.26 10:30\n\n== 31.12.25 ==\nGesamt: 1 Kabel, 12,5 m\n  3x1,5: 1 Kabel, 12,5 m\n      W3      12,5 m\n\n== 30.11.26 ==\nGesamt: 1 Kabel, 95 m\n  3x1,5: 1 Kabel, 95 m\n      W3        95 m\n\n== 01.12.26 ==\nGesamt: 2 Kabel, 158 m\n  3x1,5: 1 Kabel, 98 m\n      W1        98 m\n  5x2,5: 1 Kabel, 60 m\n      W5        60 m\n\n== ohne Datum ==\nGesamt: 1 Kabel, 41,5 m\n  (ohne Querschnitt): 1 Kabel, 41,5 m\n      W20      41,5 m\n\n== Summe ==\nGesamt: 5 Kabel, 307 m\n  3x1,5: 3 Kabel, 205,5 m\n  5x2,5: 1 Kabel, 60 m\n  (ohne Querschnitt): 1 Kabel, 41,5 m\n",
+   "reportRange": "UW Kabel-Master ToolUI by Jens - Tagesbericht Kabelzug\nZeitraum: 01.12.26 - 31.12.26\nErstellt: 01.12.26 10:30\n\n== 01.12.26 ==\nGesamt: 2 Kabel, 158 m\n  3x1,5: 1 Kabel, 98 m\n      W1        98 m\n  5x2,5: 1 Kabel, 60 m\n      W5        60 m\n\n== Summe ==\nGesamt: 2 Kabel, 158 m\n  3x1,5: 1 Kabel, 98 m\n  5x2,5: 1 Kabel, 60 m\n",
+   "days": [
+    {
+     "day": "2025-12-31",
+     "count": 1,
+     "meters": 12.5
+    },
+    {
+     "day": "2026-11-30",
+     "count": 1,
+     "meters": 95.0
+    },
+    {
+     "day": "2026-12-01",
+     "count": 2,
+     "meters": 158.0
+    }
+   ],
+   "labeled": 2
+  },
+  "settings": {
+   "a": {
+    "ignore_short": true,
+    "min_length": 2,
+    "ignore_no_target": true,
+    "forecast_route": "cabinet"
+   },
+   "b": {
+    "ignore_short": false,
+    "min_length": 0,
+    "ignore_no_target": false,
+    "forecast_route": "exact"
+   }
+  }
+ },
+ "translate": {
+  "columnsA": [
+   "W-Nummer",
+   "Name",
+   "Länge",
+   "Notiz"
+  ],
+  "rowsA": [
+   {
+    "id": 1,
+    "data": {
+     "W-Nummer": "W 10",
+     "Name": "alt",
+     "Länge": null,
+     "Notiz": "behalten"
+    }
+   },
+   {
+    "id": 2,
+    "data": {
+     "W-Nummer": "w-11",
+     "Name": "",
+     "Länge": 5,
+     "Notiz": null
+    }
+   },
+   {
+    "id": 3,
+    "data": {
+     "W-Nummer": "STRASSE.1",
+     "Name": "x",
+     "Länge": null,
+     "Notiz": null
+    }
+   },
+   {
+    "id": 4,
+    "data": {
+     "W-Nummer": null,
+     "Name": "leer",
+     "Länge": 1,
+     "Notiz": null
+    }
+   },
+   {
+    "id": 5,
+    "data": {
+     "W-Nummer": "W99",
+     "Name": "kein",
+     "Länge": 2,
+     "Notiz": null
+    }
+   },
+   {
+    "id": 6,
+    "data": {
+     "W-Nummer": "dup",
+     "Name": null,
+     "Länge": null,
+     "Notiz": null
+    }
+   },
+   {
+    "id": 7,
+    "data": {
+     "W-Nummer": "W12",
+     "Name": "gleich",
+     "Länge": 7,
+     "Notiz": null
+    }
+   }
+  ],
+  "columnsB": [
+   "Nr",
+   "Bezeichnung",
+   "Meter",
+   "Bemerkung"
+  ],
+  "rowsB": [
+   {
+    "Nr": "W10",
+    "Bezeichnung": "Pumpe",
+    "Meter": 12.5,
+    "Bemerkung": "neu"
+   },
+   {
+    "Nr": "W11",
+    "Bezeichnung": "Lüfter",
+    "Meter": null,
+    "Bemerkung": ""
+   },
+   {
+    "Nr": "straße.1",
+    "Bezeichnung": "Sonder",
+    "Meter": 3,
+    "Bemerkung": "ß"
+   },
+   {
+    "Nr": "dup",
+    "Bezeichnung": "erste",
+    "Meter": 1,
+    "Bemerkung": "a"
+   },
+   {
+    "Nr": "DUP",
+    "Bezeichnung": "zweite",
+    "Meter": 2,
+    "Bemerkung": "b"
+   },
+   {
+    "Nr": "W12",
+    "Bezeichnung": "gleich",
+    "Meter": 7,
+    "Bemerkung": null
+   }
+  ],
+  "cases": {
+   "overwrite_first": {
+    "options": {
+     "key_a": "W-Nummer",
+     "key_b": "Nr",
+     "ignore_case": true,
+     "ignore_separators": true,
+     "duplicates": "first",
+     "mappings": [
+      {
+       "source": "Bezeichnung",
+       "target": "Name",
+       "mode": "overwrite"
+      },
+      {
+       "source": "Meter",
+       "target": "Länge",
+       "mode": "overwrite"
+      },
+      {
+       "source": "Bemerkung",
+       "target": "Notiz",
+       "mode": "overwrite"
+      }
+     ]
+    },
+    "plan": {
+     "stats": {
+      "rows": 7,
+      "matched": 5,
+      "unmatched": 1,
+      "empty_key": 1,
+      "ambiguous": 0,
+      "changed_rows": 4,
+      "changed_cells": 10,
+      "duplicate_keys": 1,
+      "source_rows": 6
+     },
+     "changes": {
+      "1": {
+       "Name": "Pumpe",
+       "Länge": 12.5,
+       "Notiz": "neu"
+      },
+      "2": {
+       "Name": "Lüfter"
+      },
+      "3": {
+       "Name": "Sonder",
+       "Länge": 3,
+       "Notiz": "ß"
+      },
+      "6": {
+       "Name": "erste",
+       "Länge": 1,
+       "Notiz": "a"
+      }
+     },
+     "new_columns": [],
+     "sample": [
+      {
+       "row": 1,
+       "key": "W 10",
+       "status": "match",
+       "cells": [
+        {
+         "target": "Name",
+         "old": "alt",
+         "new": "Pumpe",
+         "changed": true
+        },
+        {
+         "target": "Länge",
+         "old": null,
+         "new": 12.5,
+         "changed": true
+        },
+        {
+         "target": "Notiz",
+         "old": "behalten",
+         "new": "neu",
+         "changed": true
+        }
+       ]
+      },
+      {
+       "row": 2,
+       "key": "w-11",
+       "status": "match",
+       "cells": [
+        {
+         "target": "Name",
+         "old": "",
+         "new": "Lüfter",
+         "changed": true
+        },
+        {
+         "target": "Länge",
+         "old": 5,
+         "new": null,
+         "changed": false
+        },
+        {
+         "target": "Notiz",
+         "old": null,
+         "new": null,
+         "changed": false
+        }
+       ]
+      },
+      {
+       "row": 3,
+       "key": "STRASSE.1",
+       "status": "match",
+       "cells": [
+        {
+         "target": "Name",
+         "old": "x",
+         "new": "Sonder",
+         "changed": true
+        },
+        {
+         "target": "Länge",
+         "old": null,
+         "new": 3,
+         "changed": true
+        },
+        {
+         "target": "Notiz",
+         "old": null,
+         "new": "ß",
+         "changed": true
+        }
+       ]
+      },
+      {
+       "row": 4,
+       "key": null,
+       "status": "empty_key",
+       "cells": [
+        {
+         "target": "Name",
+         "old": "leer",
+         "new": null,
+         "changed": false
+        },
+        {
+         "target": "Länge",
+         "old": 1,
+         "new": null,
+         "changed": false
+        },
+        {
+         "target": "Notiz",
+         "old": null,
+         "new": null,
+         "changed": false
+        }
+       ]
+      },
+      {
+       "row": 5,
+       "key": "W99",
+       "status": "none",
+       "cells": [
+        {
+         "target": "Name",
+         "old": "kein",
+         "new": null,
+         "changed": false
+        },
+        {
+         "target": "Länge",
+         "old": 2,
+         "new": null,
+         "changed": false
+        },
+        {
+         "target": "Notiz",
+         "old": null,
+         "new": null,
+         "changed": false
+        }
+       ]
+      },
+      {
+       "row": 6,
+       "key": "dup",
+       "status": "match",
+       "cells": [
+        {
+         "target": "Name",
+         "old": null,
+         "new": "erste",
+         "changed": true
+        },
+        {
+         "target": "Länge",
+         "old": null,
+         "new": 1,
+         "changed": true
+        },
+        {
+         "target": "Notiz",
+         "old": null,
+         "new": "a",
+         "changed": true
+        }
+       ]
+      },
+      {
+       "row": 7,
+       "key": "W12",
+       "status": "match",
+       "cells": [
+        {
+         "target": "Name",
+         "old": "gleich",
+         "new": "gleich",
+         "changed": false
+        },
+        {
+         "target": "Länge",
+         "old": 7,
+         "new": 7,
+         "changed": false
+        },
+        {
+         "target": "Notiz",
+         "old": null,
+         "new": null,
+         "changed": false
+        }
+       ]
+      }
+     ],
+     "unmatched_keys": [
+      "W99"
+     ]
+    },
+    "applied": {
+     "columns": [
+      "W-Nummer",
+      "Name",
+      "Länge",
+      "Notiz"
+     ],
+     "rows": [
+      {
+       "W-Nummer": "W 10",
+       "Name": "Pumpe",
+       "Länge": 12.5,
+       "Notiz": "neu"
+      },
+      {
+       "W-Nummer": "w-11",
+       "Name": "Lüfter",
+       "Länge": 5,
+       "Notiz": null
+      },
+      {
+       "W-Nummer": "STRASSE.1",
+       "Name": "Sonder",
+       "Länge": 3,
+       "Notiz": "ß"
+      },
+      {
+       "W-Nummer": null,
+       "Name": "leer",
+       "Länge": 1,
+       "Notiz": null
+      },
+      {
+       "W-Nummer": "W99",
+       "Name": "kein",
+       "Länge": 2,
+       "Notiz": null
+      },
+      {
+       "W-Nummer": "dup",
+       "Name": "erste",
+       "Länge": 1,
+       "Notiz": "a"
+      },
+      {
+       "W-Nummer": "W12",
+       "Name": "gleich",
+       "Länge": 7,
+       "Notiz": null
+      }
+     ]
+    }
+   },
+   "empty_last": {
+    "options": {
+     "key_a": "W-Nummer",
+     "key_b": "Nr",
+     "ignore_case": true,
+     "ignore_separators": true,
+     "duplicates": "last",
+     "mappings": [
+      {
+       "source": "Bezeichnung",
+       "target": "Name",
+       "mode": "empty"
+      },
+      {
+       "source": "Bemerkung",
+       "target": "Neue Spalte",
+       "mode": "overwrite"
+      }
+     ]
+    },
+    "plan": {
+     "stats": {
+      "rows": 7,
+      "matched": 5,
+      "unmatched": 1,
+      "empty_key": 1,
+      "ambiguous": 0,
+      "changed_rows": 4,
+      "changed_cells": 5,
+      "duplicate_keys": 1,
+      "source_rows": 6
+     },
+     "changes": {
+      "1": {
+       "Neue Spalte": "neu"
+      },
+      "2": {
+       "Name": "Lüfter"
+      },
+      "3": {
+       "Neue Spalte": "ß"
+      },
+      "6": {
+       "Name": "zweite",
+       "Neue Spalte": "b"
+      }
+     },
+     "new_columns": [
+      "Neue Spalte"
+     ],
+     "sample": [
+      {
+       "row": 1,
+       "key": "W 10",
+       "status": "match",
+       "cells": [
+        {
+         "target": "Name",
+         "old": "alt",
+         "new": null,
+         "changed": false
+        },
+        {
+         "target": "Neue Spalte",
+         "old": null,
+         "new": "neu",
+         "changed": true
+        }
+       ]
+      },
+      {
+       "row": 2,
+       "key": "w-11",
+       "status": "match",
+       "cells": [
+        {
+         "target": "Name",
+         "old": "",
+         "new": "Lüfter",
+         "changed": true
+        },
+        {
+         "target": "Neue Spalte",
+         "old": null,
+         "new": null,
+         "changed": false
+        }
+       ]
+      },
+      {
+       "row": 3,
+       "key": "STRASSE.1",
+       "status": "match",
+       "cells": [
+        {
+         "target": "Name",
+         "old": "x",
+         "new": null,
+         "changed": false
+        },
+        {
+         "target": "Neue Spalte",
+         "old": null,
+         "new": "ß",
+         "changed": true
+        }
+       ]
+      },
+      {
+       "row": 4,
+       "key": null,
+       "status": "empty_key",
+       "cells": [
+        {
+         "target": "Name",
+         "old": "leer",
+         "new": null,
+         "changed": false
+        },
+        {
+         "target": "Neue Spalte",
+         "old": null,
+         "new": null,
+         "changed": false
+        }
+       ]
+      },
+      {
+       "row": 5,
+       "key": "W99",
+       "status": "none",
+       "cells": [
+        {
+         "target": "Name",
+         "old": "kein",
+         "new": null,
+         "changed": false
+        },
+        {
+         "target": "Neue Spalte",
+         "old": null,
+         "new": null,
+         "changed": false
+        }
+       ]
+      },
+      {
+       "row": 6,
+       "key": "dup",
+       "status": "match",
+       "cells": [
+        {
+         "target": "Name",
+         "old": null,
+         "new": "zweite",
+         "changed": true
+        },
+        {
+         "target": "Neue Spalte",
+         "old": null,
+         "new": "b",
+         "changed": true
+        }
+       ]
+      },
+      {
+       "row": 7,
+       "key": "W12",
+       "status": "match",
+       "cells": [
+        {
+         "target": "Name",
+         "old": "gleich",
+         "new": null,
+         "changed": false
+        },
+        {
+         "target": "Neue Spalte",
+         "old": null,
+         "new": null,
+         "changed": false
+        }
+       ]
+      }
+     ],
+     "unmatched_keys": [
+      "W99"
+     ]
+    },
+    "applied": {
+     "columns": [
+      "W-Nummer",
+      "Name",
+      "Länge",
+      "Notiz",
+      "Neue Spalte"
+     ],
+     "rows": [
+      {
+       "W-Nummer": "W 10",
+       "Name": "alt",
+       "Länge": null,
+       "Notiz": "behalten",
+       "Neue Spalte": "neu"
+      },
+      {
+       "W-Nummer": "w-11",
+       "Name": "Lüfter",
+       "Länge": 5,
+       "Notiz": null
+      },
+      {
+       "W-Nummer": "STRASSE.1",
+       "Name": "x",
+       "Länge": null,
+       "Notiz": null,
+       "Neue Spalte": "ß"
+      },
+      {
+       "W-Nummer": null,
+       "Name": "leer",
+       "Länge": 1,
+       "Notiz": null
+      },
+      {
+       "W-Nummer": "W99",
+       "Name": "kein",
+       "Länge": 2,
+       "Notiz": null
+      },
+      {
+       "W-Nummer": "dup",
+       "Name": "zweite",
+       "Länge": null,
+       "Notiz": null,
+       "Neue Spalte": "b"
+      },
+      {
+       "W-Nummer": "W12",
+       "Name": "gleich",
+       "Länge": 7,
+       "Notiz": null
+      }
+     ]
+    }
+   },
+   "skip_exact": {
+    "options": {
+     "key_a": "W-Nummer",
+     "key_b": "Nr",
+     "ignore_case": false,
+     "ignore_separators": false,
+     "duplicates": "skip",
+     "mappings": [
+      {
+       "source": "Bezeichnung",
+       "target": "Name",
+       "mode": "overwrite"
+      }
+     ]
+    },
+    "plan": {
+     "stats": {
+      "rows": 7,
+      "matched": 2,
+      "unmatched": 4,
+      "empty_key": 1,
+      "ambiguous": 0,
+      "changed_rows": 1,
+      "changed_cells": 1,
+      "duplicate_keys": 0,
+      "source_rows": 6
+     },
+     "changes": {
+      "6": {
+       "Name": "erste"
+      }
+     },
+     "new_columns": [],
+     "sample": [
+      {
+       "row": 1,
+       "key": "W 10",
+       "status": "none",
+       "cells": [
+        {
+         "target": "Name",
+         "old": "alt",
+         "new": null,
+         "changed": false
+        }
+       ]
+      },
+      {
+       "row": 2,
+       "key": "w-11",
+       "status": "none",
+       "cells": [
+        {
+         "target": "Name",
+         "old": "",
+         "new": null,
+         "changed": false
+        }
+       ]
+      },
+      {
+       "row": 3,
+       "key": "STRASSE.1",
+       "status": "none",
+       "cells": [
+        {
+         "target": "Name",
+         "old": "x",
+         "new": null,
+         "changed": false
+        }
+       ]
+      },
+      {
+       "row": 4,
+       "key": null,
+       "status": "empty_key",
+       "cells": [
+        {
+         "target": "Name",
+         "old": "leer",
+         "new": null,
+         "changed": false
+        }
+       ]
+      },
+      {
+       "row": 5,
+       "key": "W99",
+       "status": "none",
+       "cells": [
+        {
+         "target": "Name",
+         "old": "kein",
+         "new": null,
+         "changed": false
+        }
+       ]
+      },
+      {
+       "row": 6,
+       "key": "dup",
+       "status": "match",
+       "cells": [
+        {
+         "target": "Name",
+         "old": null,
+         "new": "erste",
+         "changed": true
+        }
+       ]
+      },
+      {
+       "row": 7,
+       "key": "W12",
+       "status": "match",
+       "cells": [
+        {
+         "target": "Name",
+         "old": "gleich",
+         "new": "gleich",
+         "changed": false
+        }
+       ]
+      }
+     ],
+     "unmatched_keys": [
+      "W 10",
+      "w-11",
+      "STRASSE.1",
+      "W99"
+     ]
+    },
+    "applied": {
+     "columns": [
+      "W-Nummer",
+      "Name",
+      "Länge",
+      "Notiz"
+     ],
+     "rows": [
+      {
+       "W-Nummer": "W 10",
+       "Name": "alt",
+       "Länge": null,
+       "Notiz": "behalten"
+      },
+      {
+       "W-Nummer": "w-11",
+       "Name": "",
+       "Länge": 5,
+       "Notiz": null
+      },
+      {
+       "W-Nummer": "STRASSE.1",
+       "Name": "x",
+       "Länge": null,
+       "Notiz": null
+      },
+      {
+       "W-Nummer": null,
+       "Name": "leer",
+       "Länge": 1,
+       "Notiz": null
+      },
+      {
+       "W-Nummer": "W99",
+       "Name": "kein",
+       "Länge": 2,
+       "Notiz": null
+      },
+      {
+       "W-Nummer": "dup",
+       "Name": "erste",
+       "Länge": null,
+       "Notiz": null
+      },
+      {
+       "W-Nummer": "W12",
+       "Name": "gleich",
+       "Länge": 7,
+       "Notiz": null
+      }
+     ]
+    }
+   }
+  }
+ }
+}

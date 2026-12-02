@@ -358,6 +358,9 @@ def test_translate_preview_apply_and_export(admin, tmp_path):
     assert pre["new_columns"] == ["Standort"] and pre["unmatched_keys"] == ["W-003"]
     assert stats["changed_cells"] == 3  # Standort K1 und K2, Notiz K2 (war leer; K1 hat "alt" und bleibt)
 
+    full = admin.post(f"/api/datasets/{ds}/translate/source/full", json={"kind": "file", "file": "quelle.xlsx"}).json()
+    assert full["columns"] == ["Nummer", "Ort", "Prio"] and len(full["rows"]) == 4  # komplette Quelle für den Offline-Zwischenspeicher
+
     excel = admin.post(f"/api/datasets/{ds}/translate/export", json=_body(duplicates="last"))
     assert excel.status_code == 200 and excel.content[:2] == b"PK"
     assert admin.get(f"/api/datasets/{ds}").json()["columns"] == ["Kabel", "W-Nr", "Notiz"]  # Export ändert nichts

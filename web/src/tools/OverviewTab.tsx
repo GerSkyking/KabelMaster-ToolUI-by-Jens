@@ -1,10 +1,13 @@
 // Übersicht: gezogene/fehlende Kabel je Querschnitt, Prognose, Tagesbericht, Konflikte.
-import { useCallback, useEffect, useState } from "react";
-import { api, errorText, fetchGet, saveBlob } from "../api";
-import type { RouteMode } from "../cable";
+import { useEffect, useMemo, useState } from "react";
+import { errorText, saveBlob } from "../api";
+import type { Mapping } from "../cable";
 import { ReportCalendar } from "../components/ReportCalendar";
-import { getDb } from "../db";
+import { editRow, getDb } from "../db";
+import { FORECAST_COLUMN, RouteMode, dailyReportText, dayTotals, forecastPatch, forecastSheets, overview as computeOverview } from "../overview";
 import { syncDataset } from "../sync";
+import { useLocalRows } from "../useLocalRows";
+import { xlsxBlob } from "../xlsx";
 import type { ToolProps } from "./types";
 
 export interface Section {
@@ -53,34 +56,46 @@ export function OverviewTable({ overview }: { overview: DatasetOverview }) {
     </div>
   );
 }
+const isoDay = (s: string) => { const [y, m, d] = s.split("-").map(Number); return y ? { y, m, d } : null; };
+const today = () => new Date().toISOString().slice(0, 10);
 
-export function OverviewTab({ backend, datasetId, hasRoutes }: ToolProps & { hasRoutes: boolean }) {
+export function OverviewTab({ backend, datasetId, name, columns, mapping, settings, hasRoutes }: ToolProps & { hasRoutes: boolean }) {
   const [canEdit, setCanEdit] = useState(false);
-  const [overview, setOverview] = useState<DatasetOverview | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
+  const { rows } = useLocalRows(backend);
+  const map = mapping as Mapping;
+  const cs = (settings ?? {}) as Record<string, number | boolean | string>;
 
-  const load = useCallback(async () => {
-    setError("");
-    try {
-      await syncDataset(backend);
-      setOverview(await api<DatasetOverview>(`/api/datasets/${datasetId}/overview`));
-      setCanEdit(!!(await (await getDb()).get("datasets", backend.key))?.canEdit);
-    } catch (e) {
-      setError(errorText(e));
-    }
-  }, [backend, datasetId]);
-  useEffect(() => void load(), [load]);
+  // Alles rechnet im Gerät (offline-fähig): Zahlen, Prognose, Excel und Bericht
+  const overview = useMemo<DatasetOverview>(
+    () => ({ id: datasetId, conflicts: 0, ...computeOverview(name, rows, columns, map, cs) }),
+    [datasetId, name, rows, columns, map, settings]); // eslint-disable-line react-hooks/exhaustive-deps
+  const days = useMemo(() => dayTotals(rows, map), [rows, map]);
+  useEffect(() => { void getDb().then((db) => db.get("datasets", backend.key)).then((s) => setCanEdit(!!s?.canEdit)); }, [backend.key]);
 
   const writeForecast = async () => {
     setMessage("");
     try {
-      const r = await api<{ changed: number; column: string }>(`/api/datasets/${datasetId}/forecast/write`, { method: "POST", body: { only_empty: false } });
-      setMessage(`${r.changed} Prognosewerte in die Spalte „${r.column}“ geschrieben.`);
-      await syncDataset(backend);
-      await load();
+      const db = await getDb();
+      const state = await db.get("datasets", backend.key);
+      if (!state) return;
+      let column = state.settings.mapping?.forecast;
+      if (!column || !state.columns.includes(column)) {
+        column = FORECAST_COLUMN;
+        await db.put("datasets", {
+          ...state,
+          columns: state.columns.includes(column) ? state.columns : [...state.columns, column],
+          pendingColumns: state.columns.includes(column) ? state.pendingColumns : [...state.pendingColumns, column],
+          settings: { ...state.settings, mapping: { ...state.settings.mapping, forecast: column } }, settingsDirty: true,
+        });
+      }
+      const patch = forecastPatch(rows, map, cs, column, false);
+      for (const [id, length] of patch) await editRow(backend.key, id, { [column]: length });
+      setMessage(`${patch.size} Prognosewerte in die Spalte „${column}“ geschrieben.`);
+      await syncDataset(backend).catch(() => undefined); // offline: bleibt vorgemerkt und wird später übertragen
     } catch (e) {
       setError(errorText(e));
     }
@@ -92,28 +107,18 @@ export function OverviewTab({ backend, datasetId, hasRoutes }: ToolProps & { has
       const state = await db.get("datasets", backend.key);
       if (!state) return;
       await db.put("datasets", { ...state, settings: { ...state.settings, forecast_route: mode }, settingsDirty: true });
-      await load();
     } catch (e) {
       setError(errorText(e));
     }
   };
-  const exportForecast = async () => {
+  const exportForecast = () => {
     setError("");
-    try {
-      await syncDataset(backend);
-      saveBlob(await fetchGet(`/api/datasets/${datasetId}/forecast.xlsx`, "Prognose.xlsx"));
-    } catch (e) {
-      setError(errorText(e));
-    }
+    saveBlob({ blob: xlsxBlob(forecastSheets(rows, map, cs)), filename: `Prognose_${name}_${today()}.xlsx` });
   };
-  const report = async () => {
+  const report = () => {
     setError("");
-    try {
-      const query = new URLSearchParams({ ...(start ? { start } : {}), ...(end ? { end } : {}) }).toString();
-      saveBlob(await fetchGet(`/api/datasets/${datasetId}/report.txt${query ? `?${query}` : ""}`, "Tagesbericht.txt"));
-    } catch (e) {
-      setError(errorText(e));
-    }
+    const text = dailyReportText(rows, map, name, start ? isoDay(start) : null, end ? isoDay(end) : null);
+    saveBlob({ blob: new Blob(["\ufeff" + text], { type: "text/plain;charset=utf-8" }), filename: `Tagesbericht_${name}_${today()}.txt` });
   };
 
   return (
@@ -122,11 +127,11 @@ export function OverviewTab({ backend, datasetId, hasRoutes }: ToolProps & { has
       {message && <div className="banner">{message}</div>}
       <section className="card">
         <h3>Kabel je Querschnitt</h3>
-        {overview ? <OverviewTable overview={overview} /> : <p className="muted">Lade …</p>}
+        <OverviewTable overview={overview} />
         {!hasRoutes && <p className="muted">Hinweis: Ohne zugeordnete Spalten „Ziel 1/Ziel 2“ (Reiter Kabelzug → Spalten) nutzt die Prognose nur das Verhältnis Ist/Soll je Querschnitt.</p>}
         <p className="muted">
           Prognose: Kabel mit gleichem Querschnitt und gleicher Strecke sind gleich lang – Grundlage sind die ersten bis zu 3 gezogenen Kabel dieser Strecke.{" "}
-          {(overview?.route_mode ?? "cabinet") === "cabinet"
+          {(overview.route_mode ?? "cabinet") === "cabinet"
             ? <>Verglichen wird <b>von Schrank zu Schrank</b>; Klemmleiste und Klemme spielen keine Rolle (z. B. „=E05+SC15-X130:5“ zählt als „=E05+SC15“).</>
             : <>Verglichen wird der <b>exakte Zieltext</b> inklusive Klemmleiste.</>}
         </p>
@@ -134,24 +139,22 @@ export function OverviewTab({ backend, datasetId, hasRoutes }: ToolProps & { has
           <div className="filters">
             <span>Strecke vergleichen:</span>
             {([["cabinet", "Schrank zu Schrank"], ["exact", "Exakter Zieltext"]] as [RouteMode, string][]).map(([m, label]) => (
-              <button key={m} disabled={!canEdit} className={(overview?.route_mode ?? "cabinet") === m ? "active" : ""} onClick={() => void setRouteMode(m)}>{label}</button>
+              <button key={m} disabled={!canEdit} className={(overview.route_mode ?? "cabinet") === m ? "active" : ""} onClick={() => void setRouteMode(m)}>{label}</button>
             ))}
           </div>
         )}
-        {overview?.labeled && <p>Beschriftet: Ziel 1 {overview.labeled["1"] ?? 0} von {overview.labeled.rows}, Ziel 2 {overview.labeled["2"] ?? 0} von {overview.labeled.rows}</p>}
+        {overview.labeled && <p>Beschriftet: Ziel 1 {overview.labeled["1"] ?? 0} von {overview.labeled.rows}, Ziel 2 {overview.labeled["2"] ?? 0} von {overview.labeled.rows}</p>}
         <div className="inline-form">
-          <button onClick={() => void load()}>Aktualisieren</button>
-          <button onClick={() => void exportForecast()} disabled={!overview?.ready}>Prognose als Excel</button>
-          {canEdit && <button onClick={() => void writeForecast()} disabled={!overview?.ready}>Prognose in Liste schreiben</button>}
+          <button onClick={exportForecast} disabled={!overview.ready}>Prognose als Excel</button>
+          {canEdit && <button onClick={() => void writeForecast()} disabled={!overview.ready}>Prognose in Liste schreiben</button>}
         </div>
       </section>
       <section className="card">
         <h3>Tagesbericht (TXT)</h3>
         <p className="muted">Pro Tag: gezogene Kabel und Meter je Querschnitt, darunter jedes Kabel mit seiner Länge. Tag im Kalender antippen (markierte Tage: Anzahl gezogener Kabel).</p>
-        <ReportCalendar daysUrl={`/api/datasets/${datasetId}/report/days`} start={start} end={end} reloadKey={overview}
-          onChange={(a, b) => { setStart(a); setEnd(b); }} />
+        <ReportCalendar localDays={days} start={start} end={end} reloadKey={days} onChange={(a, b) => { setStart(a); setEnd(b); }} />
         <div className="inline-form">
-          <button className="primary" onClick={() => void report()} disabled={!overview?.ready}>Bericht herunterladen</button>
+          <button className="primary" onClick={report} disabled={!overview.ready}>Bericht herunterladen</button>
         </div>
       </section>
     </div>

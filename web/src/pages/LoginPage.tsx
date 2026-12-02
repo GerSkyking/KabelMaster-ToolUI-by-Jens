@@ -33,7 +33,9 @@ export function LoginPage() {
   const showForm = config ? config.local || config.ldap : true;
   return (
     <div className="login">
-      <h1>UW Kabel-Master ToolUI by Jens</h1>
+      <div className="logo-big" aria-hidden="true">UW</div>
+      <h1>Kabel-Master</h1>
+      <p className="muted">ToolUI by Jens – Anmelden, um deine Listen zu öffnen.</p>
       {showForm && (
         <form onSubmit={submit} className="card">
           <label>Benutzername<input autoFocus autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required /></label>

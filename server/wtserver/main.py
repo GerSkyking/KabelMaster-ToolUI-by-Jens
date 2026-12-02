@@ -19,7 +19,7 @@ from wtserver.db import SessionLocal, engine
 from wtserver.logging_setup import request_id_var, setup_logging
 from wtserver import backup
 from wtserver.security import session_needs_refresh
-from wtserver.routers import account, auth, backups, board, conflicts, datasets, exceltools, history, notes, overview, projects, schedule, share, shop, templates, tools, translate, worklog
+from wtserver.routers import account, auth, backups, board, conflicts, datasets, edition, exceltools, history, notes, overview, projects, schedule, share, shop, templates, tools, translate, worklog
 
 log = logging.getLogger("wtserver")
 settings = get_settings()
@@ -86,7 +86,9 @@ async def request_middleware(request: Request, call_next):
     return response
 
 
-for module in (auth, projects, datasets, exceltools, history, notes, translate, conflicts, tools, templates, overview, backups, share, account, shop, board, worklog, schedule):
+_CORE_ROUTERS = (auth, projects, datasets, exceltools, history, notes, conflicts, tools, templates, overview, share, account, edition)
+_FULL_ONLY_ROUTERS = (translate, backups, shop, board, worklog, schedule)  # fehlen in der abgespeckten Ausgabe (EDITION=light)
+for module in _CORE_ROUTERS + (() if settings.edition.strip().lower() == "light" else _FULL_ONLY_ROUTERS):
     app.include_router(module.router)
 
 

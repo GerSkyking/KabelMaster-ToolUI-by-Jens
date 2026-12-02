@@ -126,8 +126,12 @@ def preview(
             columns = tools.column_configs(cfg, list(frame.columns))
             engine = tools.SearchEngine()
             search_cols = [c.name for c in columns if c.search_enabled]
+            exact = bool(cfg.get("exact_match"))
+            texts = [t.term for t in active]
             counts = [{"term": t.term, "count": len(engine.search(frame, tools.SearchOptions(
-                search_columns=search_cols, term=t.term, min_chars=1)).matched_indices)} for t in active]
+                search_columns=search_cols, term=t.term, min_chars=1, exact=exact,
+                exclude_terms=[] if exact else tools.longer_terms_containing(t.term, texts))).matched_indices)}
+                for t in active]
             out: dict[str, Any] = {"terms": counts}
             if body.term:
                 out["table"] = tools.payload_json(tools.batch_payload(frame, cfg, glob, original, body.term))

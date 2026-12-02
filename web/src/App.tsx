@@ -1,21 +1,35 @@
-import { ReactNode, useEffect } from "react";
-import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { ReactNode, Suspense, lazy, useEffect, useState } from "react";
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { flushActions, pruneActions } from "./actions";
 import { useAuth } from "./auth";
+import { PendingSummary, pendingSummary, startMirror } from "./backup";
+import { onLocalChange } from "./db";
+import { pruneJournal } from "./journal";
+import { BackupPage } from "./pages/BackupPage";
+import { Icon } from "./components/Icon";
+import { hasFeature, useEdition } from "./edition";
+import { NavItem, tabBarItems, visibleNav } from "./navigation";
 import { AccountPage } from "./pages/AccountPage";
-import { AdminPage } from "./pages/AdminPage";
-import { BoardPage } from "./pages/BoardPage";
 import { DatasetPage } from "./pages/DatasetPage";
-import { ExcelToolsPage } from "./pages/ExcelToolsPage";
 import { HelpPage } from "./pages/HelpPage";
 import { LoginPage } from "./pages/LoginPage";
+import { MorePage } from "./pages/MorePage";
+import { PackagesPage } from "./pages/PackagesPage";
 import { ProjectPage } from "./pages/ProjectPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
-import { SchedulePage } from "./pages/SchedulePage";
 import { SharePage } from "./pages/SharePage";
-import { ShopPage } from "./pages/ShopPage";
-import { TemplatesPage } from "./pages/TemplatesPage";
-import { WorklogPage } from "./pages/WorklogPage";
 import { backendForKey, keysWithPendingChanges, syncDataset } from "./sync";
+
+// Selten genutzte Bereiche werden erst beim ersten Öffnen geladen (und danach offline bereitgehalten)
+const lazyPage = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) =>
+  lazy(async () => ({ default: (await load())[name] }));
+const AdminPage = lazyPage(() => import("./pages/AdminPage"), "AdminPage");
+const BoardPage = lazyPage(() => import("./pages/BoardPage"), "BoardPage");
+const ExcelToolsPage = lazyPage(() => import("./pages/ExcelToolsPage"), "ExcelToolsPage");
+const SchedulePage = lazyPage(() => import("./pages/SchedulePage"), "SchedulePage");
+const ShopPage = lazyPage(() => import("./pages/ShopPage"), "ShopPage");
+const TemplatesPage = lazyPage(() => import("./pages/TemplatesPage"), "TemplatesPage");
+const WorklogPage = lazyPage(() => import("./pages/WorklogPage"), "WorklogPage");
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { status } = useAuth();
@@ -37,6 +51,7 @@ function usePendingFlush(enabled: boolean) {
           const backend = backendForKey(key);
           if (backend) await syncDataset(backend).catch(() => undefined); // bleibt lokal gespeichert und wird später erneut versucht
         }
+        await flushActions().catch(() => undefined); // vorgemerkte Aktionen (Konflikt, Rückgängig, KMK-Lauf) der Reihe nach
       } catch { /* Speicher nicht lesbar: nichts zu tun */ }
     };
     void flush();
@@ -53,39 +68,89 @@ function usePendingFlush(enabled: boolean) {
   }, [enabled]);
 }
 
-function Shell({ children }: { children: ReactNode }) {
-  const { user, offline, expired, logout } = useAuth();
-  usePendingFlush(!!user);
-  const signOut = async () => {
+/** Zeigt im Kopf, wie viele Änderungen noch auf den Abgleich warten; führt zur Sicherungsseite. */
+function PendingBadge() {
+  const [sum, setSum] = useState<PendingSummary | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const refresh = () => void pendingSummary().then((s) => alive && setSum(s)).catch(() => undefined);
+    refresh();
+    const off = onLocalChange(refresh);
+    const timer = window.setInterval(refresh, 5000);
+    return () => { alive = false; off(); window.clearInterval(timer); };
+  }, []);
+  const n = sum ? sum.rows + sum.datasets + sum.actionsPending + sum.actionsFailed : 0;
+  if (!n) return null;
+  return <Link to="/backup" className={`pending-badge ${sum?.actionsFailed ? "bad" : ""}`} title="Noch nicht abgeglichen – zur Sicherung">{n} wartet</Link>;
+}
+
+function useSignOut() {
+  const { logout } = useAuth();
+  return async () => {
     const pending = await keysWithPendingChanges().catch(() => []);
     if (pending.length && !confirm("Es gibt noch Änderungen, die nicht zum Server übertragen wurden (z. B. weil du offline bist). Sie bleiben auf diesem Gerät gespeichert, werden aber erst nach erneuter Anmeldung übertragen. Trotzdem abmelden?")) return;
     await logout();
   };
+}
+
+function Shell({ children }: { children: ReactNode }) {
+  const { user, offline, expired } = useAuth();
+  const edition = useEdition();
+  const signOut = useSignOut();
+  usePendingFlush(!!user);
+  useEffect(() => {
+    if (!user) return;
+    void pruneJournal().catch(() => undefined);
+    void pruneActions().catch(() => undefined);
+    return startMirror(); // hält die Sicherungsdatei (falls verbunden) aktuell
+  }, [user]);
+  const items = visibleNav(edition, user?.role === "admin");
+  const tabs = tabBarItems(items);
+  const location = useLocation();
+  const moreActive = !tabs.some((t) => (t.to === "/" ? location.pathname === "/" : location.pathname.startsWith(t.to)));
   return (
     <>
       <header className="top">
-        <Link to="/" className="brand">UW Kabel-Master ToolUI <small>by Jens</small></Link>
-        <nav>
-          <Link to="/">Projekte</Link>
-          <Link to="/excel">Excel-Tools</Link>
-          <Link to="/shop">Einkauf</Link>
-          <Link to="/board">Whiteboard</Link>
-          <Link to="/schedule">Kalender</Link>
-          <Link to="/worklog">Tagesbericht</Link>
-          <Link to="/templates">Vorlagen</Link>
-          <Link to="/help">Hilfe</Link>
-          <Link to="/account">Konto</Link>
-          {user?.role === "admin" && <Link to="/admin">Verwaltung</Link>}
+        <Link to="/" className="brand"><span className="logo" aria-hidden="true">UW</span><span>Kabel-Master <small>ToolUI by Jens</small></span></Link>
+        <nav className="top-nav" aria-label="Hauptnavigation">
+          {items.filter((i) => i.to !== "/account").map((i) => (
+            <NavLink key={i.to} to={i.to} end={i.to === "/"}>{i.label}</NavLink>
+          ))}
         </nav>
         <span className="spacer" />
-        <span className="muted who">{user?.display_name}</span>
-        <button onClick={() => void signOut()}>Abmelden</button>
+        <PendingBadge />
+        {edition.edition === "light" && <span className="chip">Light</span>}
+        <NavLink to="/account" className="who" title="Konto">{user?.display_name}</NavLink>
+        <button className="ghost signout" onClick={() => void signOut()}>Abmelden</button>
       </header>
-      {offline && <div className="banner warn">Offline-Modus: Der Server ist nicht erreichbar. Gespeicherte Daten sind weiter nutzbar.</div>}
+      {offline && <div className="banner warn">Offline-Modus: Der Server ist nicht erreichbar. Gespeicherte Daten und Pakete sind weiter nutzbar.</div>}
       {expired && !offline && <div className="banner warn">Die Sitzung ist abgelaufen. <Link to="/login">Neu anmelden</Link> - lokale Änderungen gehen nicht verloren.</div>}
-      <main>{children}</main>
+      <main><Suspense fallback={<p className="muted pad">Lade …</p>}>{children}</Suspense></main>
+      <nav className="tabbar" aria-label="Navigation">
+        {tabs.map((t: NavItem) => (
+          <NavLink key={t.to} to={t.to} end={t.to === "/"}><Icon name={t.icon} /><span>{t.label}</span></NavLink>
+        ))}
+        <NavLink to="/more" className={moreActive ? "active" : ""}><Icon name="more" /><span>Mehr</span></NavLink>
+      </nav>
     </>
   );
+}
+
+function Guarded({ feature, children }: { feature: string; children: ReactNode }) {
+  const edition = useEdition();
+  return hasFeature(edition, feature) ? <>{children}</> : <Navigate to="/" replace />;
+}
+
+function Page({ feature, children }: { feature?: string; children: ReactNode }) {
+  const body = feature ? <Guarded feature={feature}>{children}</Guarded> : <>{children}</>;
+  return <RequireAuth><Shell>{body}</Shell></RequireAuth>;
+}
+
+function More() {
+  const { user } = useAuth();
+  const edition = useEdition();
+  const signOut = useSignOut();
+  return <MorePage items={visibleNav(edition, user?.role === "admin")} onSignOut={() => void signOut()} />;
 }
 
 export function App() {
@@ -93,19 +158,22 @@ export function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/s/:token" element={<SharePage />} />
-      <Route path="/" element={<RequireAuth><Shell><ProjectsPage /></Shell></RequireAuth>} />
-      <Route path="/projects/:id" element={<RequireAuth><Shell><ProjectPage /></Shell></RequireAuth>} />
-      <Route path="/datasets/:id" element={<RequireAuth><Shell><DatasetPage /></Shell></RequireAuth>} />
-      <Route path="/excel" element={<RequireAuth><Shell><ExcelToolsPage /></Shell></RequireAuth>} />
-      <Route path="/shop" element={<RequireAuth><Shell><ShopPage /></Shell></RequireAuth>} />
-      <Route path="/board" element={<RequireAuth><Shell><BoardPage /></Shell></RequireAuth>} />
-      <Route path="/projects/:id/board" element={<RequireAuth><Shell><BoardPage /></Shell></RequireAuth>} />
-      <Route path="/schedule" element={<RequireAuth><Shell><SchedulePage /></Shell></RequireAuth>} />
-      <Route path="/worklog" element={<RequireAuth><Shell><WorklogPage /></Shell></RequireAuth>} />
-      <Route path="/templates" element={<RequireAuth><Shell><TemplatesPage /></Shell></RequireAuth>} />
-      <Route path="/help" element={<RequireAuth><Shell><HelpPage /></Shell></RequireAuth>} />
-      <Route path="/account" element={<RequireAuth><Shell><AccountPage /></Shell></RequireAuth>} />
-      <Route path="/admin" element={<RequireAuth><Shell><AdminPage /></Shell></RequireAuth>} />
+      <Route path="/" element={<Page><ProjectsPage /></Page>} />
+      <Route path="/projects/:id" element={<Page><ProjectPage /></Page>} />
+      <Route path="/datasets/:id" element={<Page><DatasetPage /></Page>} />
+      <Route path="/excel" element={<Page feature="tools"><ExcelToolsPage /></Page>} />
+      <Route path="/shop" element={<Page feature="shop"><ShopPage /></Page>} />
+      <Route path="/board" element={<Page feature="board"><BoardPage /></Page>} />
+      <Route path="/projects/:id/board" element={<Page feature="board"><BoardPage /></Page>} />
+      <Route path="/schedule" element={<Page feature="schedule"><SchedulePage /></Page>} />
+      <Route path="/worklog" element={<Page feature="worklog"><WorklogPage /></Page>} />
+      <Route path="/templates" element={<Page feature="templates"><TemplatesPage /></Page>} />
+      <Route path="/packages" element={<Page><PackagesPage /></Page>} />
+      <Route path="/backup" element={<Page><BackupPage /></Page>} />
+      <Route path="/more" element={<Page><More /></Page>} />
+      <Route path="/help" element={<Page><HelpPage /></Page>} />
+      <Route path="/account" element={<Page><AccountPage /></Page>} />
+      <Route path="/admin" element={<Page feature="admin"><AdminPage /></Page>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

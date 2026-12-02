@@ -1,8 +1,12 @@
 // Schrank-Erkennung: Muster, erkannte Schränke, Einzel- oder Sammeldatei.
 import { useEffect, useMemo, useState } from "react";
+import { renderCombined, renderEach, saveFiles } from "../exportFiles";
+import { buildStem, payloadToPreview } from "../exportModel";
+import { cabinetTable, cabinetsOf } from "../localTools";
+import { useLocalRows } from "../useLocalRows";
 import {
   ColumnPanel, Config, FormatChoice, GlobalFieldsPanel, Notice, OutputPanel, ResultTable, TablePayload, TemplateBar,
-  requestBody, useDebounced, useGlobals, useRequestKey, useToolApi, useToolConfig,
+  requestBody, useGlobals, useToolApi, useToolConfig,
 } from "./common";
 import type { ToolProps } from "./types";
 
@@ -13,26 +17,22 @@ export function CabinetTool(props: ToolProps) {
   const [globals, setGlobals] = useGlobals(props.creator);
   const api = useToolApi(props.backend, props.datasetId, "cabinet");
   const [formats, setFormats] = useState(["xlsx"]);
-  const [cabinets, setCabinets] = useState<{ name: string; count: number }[]>([]);
+  const { rows } = useLocalRows(props.backend);
+  // Erkennung, Tabelle und Export rechnen im Gerät (offline-fähig); online liefert der Server die Dateien
+  const detected = useMemo(() => cabinetsOf(rows, config), [rows, config]);
+  const cabinets = useMemo(() => [...detected].map(([name, ids]) => ({ name, count: ids.length })), [detected]);
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [picked, setPicked] = useState("");
   const [view, setView] = useState<"settings" | "cabinets">(() => {
     try { return localStorage.getItem("cabinet-view") === "cabinets" ? "cabinets" : "settings"; } catch { return "settings"; }
   });
   const [cabQuery, setCabQuery] = useState("");
-  const [table, setTable] = useState<TablePayload | null>(null);
   const cab: Config = config.cabinet_config;
   const setCab = (change: Config) => update({ cabinet_config: { ...cab, ...change } });
   const list: Format[] = cab.formats;
-  const key = useRequestKey(config, picked);
-
-  useDebounced(() => {
-    void api.preview<{ cabinets: { name: string; count: number }[]; table?: TablePayload }>(requestBody(config, globals, { term: picked })).then((r) => {
-      if (!r) return;
-      setCabinets(r.cabinets);
-      setTable(r.table ?? null);
-    });
-  }, [key], view === "cabinets" ? 120 : 500);
+  const table = useMemo<TablePayload | null>(
+    () => (picked && detected.has(picked) ? payloadToPreview(cabinetTable(rows, config, globals, props.name, picked, detected.get(picked)!)) : null),
+    [rows, config, globals, props.name, picked, detected]);
 
   const changeView = (v: "settings" | "cabinets") => {
     setView(v);
@@ -61,7 +61,11 @@ export function CabinetTool(props: ToolProps) {
   });
   const setFormat = (i: number, change: Partial<Format>) => setCab({ formats: list.map((f, j) => (j === i ? { ...f, ...change } : f)) });
   const exportAll = (combined: boolean) =>
-    api.exportFile(requestBody(config, globals, { formats, cabinets: chosen, combined }), combined ? "Sammeldatei" : "Schraenke");
+    api.exportFile(requestBody(config, globals, { formats, cabinets: chosen, combined }), combined ? "Sammeldatei" : "Schraenke", () => {
+      const items = chosen.map((name) => ({ name, payload: cabinetTable(rows, config, globals, props.name, name, detected.get(name)!) }));
+      const stem = `${buildStem(globals, props.name)}_Schraenke`;
+      return saveFiles(combined ? renderCombined(items, formats, stem) : renderEach(items, formats), stem);
+    });
 
   return (
     <div className="tool">

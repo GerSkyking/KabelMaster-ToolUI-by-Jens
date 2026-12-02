@@ -19,12 +19,55 @@ Windows-App / Skript ── API-Key ──────────────�
 | `windows_client/` | `wtsync`: Offline-Abgleich per API-Key (Bibliothek + Kommandozeile) |
 | `deploy/nginx/` | Reverse-Proxy-Konfiguration (mitgeliefert oder als Vorlage für den eigenen nginx) |
 
+## Pakete, Updates und Offline-Betrieb
+
+Die Web-App (auch als installierte Windows-/Handy-App) ist in **Pakete** aufgeteilt: Kabelzug, Einzelsuche, Stapelsuche, Farbmarkierung, KMK,
+Schrank-Erkennung, Übersetzer, Übersicht. Jedes Paket ist ein eigener Baustein, der beim ersten Öffnen geladen und dann im Gerät gespeichert wird
+(Service Worker). Danach läuft die App **ohne Verbindung**; Änderungen werden später abgeglichen.
+
+* **Verzeichnis:** `GET /api/packages/manifest` (ohne Anmeldung lesbar) liefert Build-Kennung, Paketliste, Versionen und die Offline-Stufe.
+* **Update:** Unter *Pakete* vergleicht die App ihren Stand mit dem Server und zeigt „Update“; „Jetzt aktualisieren“ lädt die neue Version und startet neu.
+  Die App prüft auch beim Start selbst (Service-Worker-Update).
+* **Offline-Stufen:** Alle Reiter laufen im Gerät: Kabelzug, Einzel-/Stapelsuche, Farbmarkierung, KMK (inkl. Abhaken „beschriftet“), Schrank-Erkennung, Übersicht (Prognose, Excel,
+  Tagesbericht) und Übersetzer (Quelle: Liste des Projekts oder eine .xlsx/.csv-Datei von diesem Gerät) – Vorschau und Export als Excel/PDF/CSV/TXT. Online erzeugt der Server die
+  Dateien, ohne Verbindung springt die App automatisch auf die Erzeugung im Gerät um. Was nur der Server ausführen kann – **Konflikte entscheiden, Rückgängig/Zurücksetzen, KMK-Läufe
+  abhaken** – wird offline dauerhaft **vorgemerkt** (Konflikte, Verlauf und Läufe sind mit dem Stand der letzten Verbindung lesbar) und bei Verbindung der Reihe nach ausgeführt.
+  Dateien aus dem Arbeitsverzeichnis des Servers (auch .xls) werden beim ersten Auswählen **online** komplett zwischengespeichert und sind danach offline als Übersetzer-Quelle nutzbar;
+  nie online gewählte Server-Dateien brauchen einmal Verbindung.
+
+## Datensicherheit (nichts geht verloren)
+
+Mehrere unabhängige Schichten sichern Eingaben, die noch nicht beim Server sind (Seite **Sicherung** in der App, im Kopf zeigt „n wartet“ den Stand):
+
+1. **Warteschlange (Outbox)** in IndexedDB; der Browser wird gebeten, den Speicher nicht zu löschen (`storage.persist`).
+2. **Sicherheitsjournal:** Jede Eintragung wird in derselben Datenbank-Transaktion zusätzlich ins Journal geschrieben. Es wird erst nach vom Server *bestätigtem* Abgleich als „abgeglichen“ markiert
+   und bleibt danach 30 Tage erhalten. Fällt die Outbox aus, stellt „Aus Journal wiederherstellen“ alles wieder her.
+3. **Aktions-Warteschlange** für Konflikt-Entscheidungen, Rückgängig und KMK-Läufe: dauerhaft gespeichert, bei Fehlern sichtbar (Wiederholen/Verwerfen), bei Netzproblemen bleibt alles vorgemerkt.
+4. **Sicherungsdatei außerhalb des Browsers** (Chrome/Edge, auch als Windows-App): einmal „Datei wählen …“, danach hält die App sie bei jeder Änderung und jede Minute aktuell
+   (nach einem Neustart bittet der Browser einmal um Erlaubnis). Überall sonst: „Sicherung herunterladen / einspielen“ von Hand (einspielen ergänzt nur, ist mehrfach gefahrlos).
+5. **Abgelehnte Eingaben** (z. B. Server verweigert den Wert) werden nicht mehr verworfen, sondern bleiben mit Fehlertext erhalten, bis du sie bewusst verwirfst.
+* **Gleiche Ergebnisse:** Die Rechenlogik im Gerät ist aus dem Python-Server übertragen. `web/src/parity.test.ts` vergleicht sie mit Referenzdaten des Servers
+  (Suche, Stapelsuche, Farbmarkierung, Schränke, KMK, Übersicht/Prognose/Tagesbericht, Übersetzer); die Referenz erzeugst du neu mit `python server/tools/make_parity_fixture.py` (siehe Entwicklung).* **Neue Version veröffentlichen:** `cd web && npm run build`, den Ordner `web/dist` ausliefern (Docker-Build macht das). Die Paketliste pflegst du in `server/wtserver/packages.py`
+  (Versionsnummer hochzählen, wenn sich ein Reiter ändert).
+* **Installieren:** unter *Pakete* „App installieren“ (Windows/Android: Browser-Menü, iPhone: Teilen → Zum Home-Bildschirm). Erfordert HTTPS (außer localhost).
+
+## Abgespeckte Ausgabe („Light“)
+
+`EDITION=light` (in `.env` oder als Zusatzdienst `docker compose --profile light up -d`, Port `APP_LIGHT_PORT`) lässt Einkauf, Whiteboard, Kalender, Tagesbericht,
+Sicherungen und Übersetzer **auf dem Server weg** (die Routen existieren nicht) und blendet sie in der App aus. Login pro Benutzer (lokal, LDAP, OIDC) und
+**persönliche API-Keys** (*Konto*, Header `X-API-Key`; widerrufbar) für die Windows-Anbindung bleiben. Der Light-Dienst nutzt dieselbe Datenbank wie der Hauptdienst.
+
+## Suche: Res / ResMS und Exakt
+
+Bei Stapelsuche, KMK und Farbmarkierung zählen Treffer eines **längeren Begriffs** nicht beim kürzeren: Sucht man „Res“ und „ResMS“, erscheint „ResMS“ nur unter „ResMS“
+(eine Zelle mit beiden Begriffen zählt bei beiden). Die Option **Exakter Treffer** verlangt, dass die ganze Zelle dem Begriff entspricht.
+KMK erlaubt bis zu **4** gleiche Etiketten, ab dem 5. erscheint eine Warnung und das Etikett wird weggelassen.
 ## Schnellstart
 
 Voraussetzung: Docker mit Compose.
 
 ```bash
-cp .env.example .env
+cp .env.example .env   # oder: powershell -File deploy\make_env.ps1 -BaseUrl https://dein.host  (erzeugt zufällige Geheimnisse)
 # In .env mindestens setzen: POSTGRES_PASSWORD, SECRET_KEY (openssl rand -hex 32), ADMIN_PASSWORD, BASE_URL
 docker compose up -d --build
 ```

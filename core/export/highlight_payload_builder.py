@@ -24,7 +24,7 @@ from core.models.export_header_config import ExportHeaderConfig
 from core.models.export_payload import ExportColumn, ExportPayload, ExportRow
 from core.models.separator_config import SeparatorConfig
 from core.models.sort_config import SortConfig
-from core.search.search_engine import SearchEngine, stringify_cell
+from core.search.search_engine import SearchEngine, longer_terms_containing, stringify_cell
 
 
 class HighlightPayloadBuilder:
@@ -75,9 +75,11 @@ class HighlightPayloadBuilder:
         # Schritt 1: Für jede (Zeile, echte Spalte) die zugeordnete Farb-ID ermitteln.
         cell_color_map: dict[tuple[int, str], int] = {}
         if active_terms and search_cols:
+            all_texts = [t.term for t in active_terms]
             for color_term in active_terms:
                 matched = self._search_engine.find_matched_columns(
-                    dataframe, search_cols, color_term.term, case_insensitive=True
+                    dataframe, search_cols, color_term.term, case_insensitive=True,
+                    exclude_terms=longer_terms_containing(color_term.term, all_texts),
                 )
                 for row_idx, matched_cols in matched.items():
                     for col_name in matched_cols:

@@ -33,7 +33,7 @@ from core.models.kmk_models import KmkConfig
 from core.models.search_options import SearchOptions
 from core.models.separator_config import SeparatorConfig
 from core.models.sort_config import SortConfig
-from core.search.search_engine import SearchEngine
+from core.search.search_engine import SearchEngine, longer_terms_containing
 
 TOOLS = ("search", "batch", "highlight", "kmk", "cabinet")
 PREVIEW_ROWS = 2000
@@ -120,7 +120,8 @@ def search_payload(frame: pd.DataFrame, config: dict[str, Any], globals_in: dict
                    term: str = "", min_chars: int = 3) -> ExportPayload:
     columns = column_configs(config, list(frame.columns))
     search_cols = [c.name for c in columns if c.search_enabled]
-    options = SearchOptions(search_columns=search_cols, term=term, case_insensitive=True, min_chars=min_chars)
+    options = SearchOptions(search_columns=search_cols, term=term, case_insensitive=True, min_chars=min_chars,
+                            exact=bool(config.get("exact_match")))
     hits = SearchEngine().search(frame, options).matched_indices
     sort, separator, display = _sections(config)
     settings = GlobalSettings.from_dict(globals_in)
@@ -134,7 +135,12 @@ def batch_payload(frame: pd.DataFrame, config: dict[str, Any], globals_in: dict 
     search_cols = [c.name for c in columns if c.search_enabled]
     if not search_cols:
         raise ToolError("Keine Suchspalte gewählt.")
-    matched, values = SearchEngine().find_matches_with_actual_values(frame, search_cols, term, True)
+    exact = bool(config.get("exact_match"))
+    others = [t.term for t in _terms(config) if t.enabled and t.term.strip()]
+    # "ResMS" wird bei "Res" abgezogen und erscheint nur unter "ResMS"
+    matched, values = SearchEngine().find_matches_with_actual_values(
+        frame, search_cols, term, True, exact=exact,
+        exclude_terms=[] if exact else longer_terms_containing(term, others))
     options = config.get("batch") or {}
     if options.get("result_column_enabled"):
         name = str(options.get("result_column_name") or "Ergebnis")
@@ -228,8 +234,11 @@ def kmk_config(config: dict[str, Any], columns: list[ColumnConfig]) -> KmkConfig
 def kmk_groups(frame: pd.DataFrame, config: dict[str, Any]):
     columns = column_configs(config, list(frame.columns))
     cfg = kmk_config(config, columns)
-    groups = KmkLabelBuilder().build_groups(
-        frame, [c.name for c in columns if c.search_enabled], _terms(config), cfg.label_column_names)
+    builder = KmkLabelBuilder()
+    groups = builder.build_groups(
+        frame, [c.name for c in columns if c.search_enabled], _terms(config), cfg.label_column_names,
+        exact=bool(config.get("exact_match")))
+    kmk_groups.duplicate_warnings = list(builder.duplicate_warnings)  # für die Vorschau (max. 4 gleiche Etiketten)
     if not cfg.include_reste:
         groups = KmkLabelBuilder.drop_reste(groups)
     return groups, cfg, columns
@@ -245,6 +254,7 @@ def kmk_preview(frame: pd.DataFrame, config: dict[str, Any]) -> dict[str, Any]:
         "labels": sum(len(g.labels) for g in groups),
         "row_ids": sorted({lb.source_index for g in groups for lb in g.labels if lb.source_index is not None}),
         "warnings": warnings,
+        "duplicate_warnings": list(getattr(kmk_groups, "duplicate_warnings", [])),
     }
 
 

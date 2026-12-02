@@ -1,7 +1,14 @@
 // Übersetzer: Werte aus einer zweiten Tabelle (Liste oder Datei) über eine Schlüsselspalte (z. B. W-Nummer) eintragen.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, errorText, fetchFile, saveBlob, upload } from "../api";
+import { OfflineError, api, errorText, fetchFile, saveBlob, upload } from "../api";
+import { cacheGet, cacheSet } from "../actions";
+import { editRow, getDb } from "../db";
+import { LocalList, localProjectLists } from "../localProject";
 import { syncDataset } from "../sync";
+import { Table, readTableFile } from "../readTable";
+import { TranslateError, applyToRows, makePlan, validate } from "../translate";
+import { useLocalRows } from "../useLocalRows";
+import { xlsxBlob } from "../xlsx";
 import { Config, Notice, TemplateBar, useDebounced } from "./common";
 import type { ToolProps } from "./types";
 
@@ -36,6 +43,7 @@ function guessKey(columns: string[]): string {
 function toRef(source: string, sheet = "") {
   if (source.startsWith("dataset:")) return { kind: "dataset", dataset_id: Number(source.slice(8)) };
   if (source.startsWith("file:")) return { kind: "file", file: source.slice(5), sheet };
+  if (source.startsWith("localfile:")) return { kind: "file", file: source.slice(10), sheet }; // nur im Gerät (offline)
   return null;
 }
 
@@ -50,7 +58,21 @@ function readSettings(datasetId: number): Settings {
   }
 }
 
-export function TranslateTool({ backend, datasetId, columns, settings }: ToolProps) {
+export function TranslateTool({ backend, datasetId, name, projectId, columns, settings }: ToolProps) {
+  const { rows: ownRows } = useLocalRows(backend);
+  // Ohne Verbindung rechnet der Übersetzer im Gerät; Quelle sind dann andere, hier gespeicherte Listen des Projekts
+  const [offline, setOffline] = useState(!navigator.onLine);
+  const [localFile, setLocalFile] = useState<{ name: string; table: Table } | null>(null); // ohne Server im Gerät gelesene Datei
+  const [cachedFile, setCachedFile] = useState<Table | null>(null); // früher online gewählte Server-Datei aus dem Zwischenspeicher
+  const [localLists, setLocalLists] = useState<LocalList[]>([]);
+  useEffect(() => {
+    const on = () => setOffline(false), off = () => setOffline(true);
+    window.addEventListener("online", on); window.addEventListener("offline", off);
+    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
+  }, []);
+  useEffect(() => {
+    if (offline && projectId) void localProjectLists(projectId).then((l) => setLocalLists(l.filter((x) => x.id !== datasetId)));
+  }, [offline, projectId, datasetId]);
   const targetSheets = ((settings?.sheets ?? []) as { name: string }[]).map((s) => s.name);
   const [cfg, setCfg] = useState<Settings>(() => readSettings(datasetId));
   const [sources, setSources] = useState<Sources | null>(null);
@@ -76,9 +98,21 @@ export function TranslateTool({ backend, datasetId, columns, settings }: ToolPro
     try {
       setSources(await api<Sources>(`/api/datasets/${datasetId}/translate/sources`));
     } catch (e) {
-      setError(errorText(e));
+      if (e instanceof OfflineError) setOffline(true);
+      else setError(errorText(e));
     }
   }, [datasetId]);
+  useEffect(() => {
+    if (offline) setSources({ project_id: projectId ?? 0, datasets: localLists.map((l) => ({ id: l.id, name: l.name })), files: cfg.source.startsWith("file:") ? [cfg.source.slice(5)] : [] });
+  }, [offline, localLists, projectId, cfg.source]);
+  // Offline: Server-Datei, die früher online gewählt wurde, aus dem Zwischenspeicher holen
+  useEffect(() => {
+    setCachedFile(null);
+    if (!offline || !cfg.source.startsWith("file:")) return;
+    void cacheGet<{ columns: string[]; rows: unknown[][]; sheets: string[] }>(`srcfull:${datasetId}:${cfg.source}:${cfg.source_sheet}`).then((c) => {
+      if (c) setCachedFile({ columns: c.value.columns, sheets: c.value.sheets ?? [], rows: c.value.rows.map((r) => Object.fromEntries(c.value.columns.map((col, i) => [col, r[i] ?? null]))) });
+    });
+  }, [offline, cfg.source, cfg.source_sheet, datasetId]);
   useEffect(() => {
     void syncDataset(backend).catch(() => undefined); // lokale Änderungen zuerst zum Server
     void loadSources();
@@ -90,8 +124,26 @@ export function TranslateTool({ backend, datasetId, columns, settings }: ToolPro
     setInfo(null);
     if (!ref) return;
     let alive = true;
-    api<SourceInfo>(`/api/datasets/${datasetId}/translate/source`, { method: "POST", body: ref })
+    const fromFile = offline && cfg.source.startsWith("localfile:") && localFile ? localFile.table : cachedFile;
+    const localSource = fromFile
+      ? { columns: fromFile.columns, rows: fromFile.rows.map((r, i) => ({ id: i, data: r })) }
+      : offline && ref.kind === "dataset" ? localLists.find((l) => l.id === ref.dataset_id) : undefined;
+    if (offline && !localSource) {
+      if (ref.kind === "file") setError("Diese Datei wurde noch nie online gewählt – ohne Verbindung ist sie nicht verfügbar. Einmal mit Verbindung auswählen, dann geht sie auch offline.");
+      return;
+    }
+    (localSource
+      ? Promise.resolve<SourceInfo>({ columns: localSource.columns, total: localSource.rows.length, sheets: [],
+          rows: localSource.rows.slice(0, 12).map((r) => localSource.columns.map((c) => r.data[c] ?? null)) })
+      : api<SourceInfo>(`/api/datasets/${datasetId}/translate/source`, { method: "POST", body: ref })
+    )
       .then((data) => {
+        // Datei-Quelle online gewählt: komplett für den Offline-Betrieb zwischenspeichern (auch .xls)
+        if (!offline && ref.kind === "file") {
+          void api<{ columns: string[]; rows: unknown[][] }>(`/api/datasets/${datasetId}/translate/source/full`, { method: "POST", body: ref })
+            .then((full) => cacheSet(`srcfull:${datasetId}:${cfg.source}:${cfg.source_sheet}`, { ...full, sheets: data.sheets }))
+            .catch(() => undefined);
+        }
         if (!alive) return;
         setInfo(data);
         setError("");
@@ -105,7 +157,7 @@ export function TranslateTool({ backend, datasetId, columns, settings }: ToolPro
       })
       .catch((e) => alive && setError(errorText(e)));
     return () => { alive = false; };
-  }, [cfg.source, cfg.source_sheet, datasetId, columns.join("\u0001")]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cfg.source, cfg.source_sheet, datasetId, columns.join("\u0001"), offline, localLists, localFile, cachedFile]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ready = !!toRef(cfg.source) && (cfg.sheets === null || cfg.sheets.length > 0) && !!cfg.key_a && !!cfg.key_b
     && cfg.mappings.length > 0 && cfg.mappings.every((m) => m.source && m.target.trim());
@@ -115,9 +167,37 @@ export function TranslateTool({ backend, datasetId, columns, settings }: ToolPro
     sheets: targetSheets.length ? cfg.sheets : null,
   }), [cfg]);
 
+  /** Plan im Gerät: Quelle = andere lokale Liste. */
+  const localPlan = useCallback(() => {
+    const ref = toRef(cfg.source, cfg.source_sheet);
+    const fileTable = cfg.source.startsWith("localfile:") ? localFile?.table : cfg.source.startsWith("file:") ? cachedFile : null;
+    const src = fileTable
+      ? { columns: fileTable.columns, rows: fileTable.rows.map((r, i) => ({ id: i, data: r })) }
+      : ref?.kind === "dataset" ? localLists.find((l) => l.id === ref.dataset_id) : undefined;
+    if (!src) throw new TranslateError("Ohne Verbindung sind Listen dieses Projekts (auf diesem Gerät gespeichert) oder eine direkt gewählte .xlsx/.csv-Datei als Quelle möglich.");
+    const options = { key_a: cfg.key_a, key_b: cfg.key_b, ignore_case: cfg.ignore_case, ignore_separators: cfg.ignore_separators,
+      duplicates: cfg.duplicates, mappings: cfg.mappings.map((m) => ({ ...m, target: m.target.trim() })) };
+    validate(options, columns, src.columns);
+    const all = ownRows.map((r) => ({ id: r.id, data: r.data }));
+    const sheetColumn = String(settings?.sheet_column ?? "Blatt");
+    const target = body.sheets && targetSheets.length ? all.filter((r) => body.sheets!.includes(String(r.data[sheetColumn]))) : all;
+    return { all, plan: makePlan(target, columns, src.rows.map((r) => r.data), options) };
+  }, [cfg, localLists, localFile, cachedFile, ownRows, columns, settings, body, targetSheets.length]);
+
   const runPreview = useCallback(async () => {
     if (!ready) {
       setPreview(null);
+      return;
+    }
+    if (offline) {
+      try {
+        const { plan } = localPlan();
+        setPreview({ stats: plan.stats, new_columns: plan.new_columns, sample: plan.sample as unknown as SampleRow[], unmatched_keys: plan.unmatched_keys });
+        setError("");
+      } catch (e) {
+        setPreview(null);
+        setError(e instanceof Error ? e.message : String(e));
+      }
       return;
     }
     setBusy(true);
@@ -130,7 +210,7 @@ export function TranslateTool({ backend, datasetId, columns, settings }: ToolPro
     } finally {
       setBusy(false);
     }
-  }, [ready, body, datasetId]);
+  }, [ready, body, datasetId, offline, localPlan]);
   useDebounced(() => void runPreview(), [JSON.stringify(body), ready]);
 
   const apply = async () => {
@@ -144,6 +224,26 @@ export function TranslateTool({ backend, datasetId, columns, settings }: ToolPro
     if (!confirm(`${s.changed_cells} Zelle(n) in ${s.changed_rows} Zeile(n) der Liste ändern?${extra}\n\nAlle anderen Spalten bleiben unverändert.`)) return;
     setBusy(true);
     setMessage("");
+    if (offline) {
+      try {
+        const { plan } = localPlan();
+        const db = await getDb();
+        const state = await db.get("datasets", backend.key);
+        if (state && plan.new_columns.length) {
+          await db.put("datasets", { ...state, columns: [...state.columns, ...plan.new_columns.filter((c) => !state.columns.includes(c))],
+            pendingColumns: [...state.pendingColumns, ...plan.new_columns.filter((c) => !state.pendingColumns.includes(c))] });
+        }
+        for (const [id, patch] of plan.changes) await editRow(backend.key, id, patch);
+        setMessage(`${plan.stats.changed_cells} Zelle(n) in ${plan.stats.changed_rows} Zeile(n) eingetragen (ohne Verbindung; wird später übertragen).`);
+        setLastBatch(null);
+        await runPreview();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     try {
       await syncDataset(backend).catch(() => undefined);
       const done = await api<{ batch: string; changed_rows: number; changed_cells: number }>(
@@ -160,6 +260,7 @@ export function TranslateTool({ backend, datasetId, columns, settings }: ToolPro
   };
 
   const undoLast = async () => {
+    if (offline) { setError("Rückgängig machen braucht eine Verbindung zum Server (Verlauf)."); return; }
     if (!lastBatch || !confirm("Den letzten Übersetzer-Lauf rückgängig machen? Werte, die danach erneut geändert wurden, bleiben unverändert.")) return;
     setBusy(true);
     try {
@@ -176,6 +277,21 @@ export function TranslateTool({ backend, datasetId, columns, settings }: ToolPro
   };
 
   const exportExcel = async () => {
+    if (offline) {
+      try {
+        const { all, plan } = localPlan();
+        const out = applyToRows(all, columns, plan);
+        saveBlob({
+          blob: xlsxBlob([{ name, columns: out.columns.map((c) => ({ name: c, width: 120 })), rows: out.rows.map((r) => ({ values: out.columns.map((c) => {
+            const v = r[c]; return v === null || v === undefined ? null : typeof v === "number" ? v : String(v);
+          }) })) }]),
+          filename: `${name}_uebersetzt.xlsx`,
+        });
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      }
+      return;
+    }
     setBusy(true);
     try {
       saveBlob(await fetchFile(`/api/datasets/${datasetId}/translate/export`, body, "uebersetzt.xlsx"));
@@ -188,6 +304,17 @@ export function TranslateTool({ backend, datasetId, columns, settings }: ToolPro
 
   const uploadSource = async (file: File | undefined) => {
     if (!file || !sources) return;
+    if (offline) {
+      try {
+        const table = await readTableFile(file, cfg.source_sheet || undefined);
+        setLocalFile({ name: file.name, table });
+        set({ source: `localfile:${file.name}`, source_sheet: "", key_b: "" });
+        setError("");
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      }
+      return;
+    }
     setError("");
     setProgress(0);
     const form = new FormData();
@@ -228,6 +355,7 @@ export function TranslateTool({ backend, datasetId, columns, settings }: ToolPro
   return (
     <div className="tool">
       <Notice error={error} />
+      {offline && <div className="banner">Ohne Verbindung: Quelle sind die auf diesem Gerät gespeicherten Listen dieses Projekts. Eintragen und Excel funktionieren; die Quelle darf auch eine hier gewählte .xlsx/.csv-Datei sein (unten „Datei hochladen“). Rückgängig braucht Verbindung.</div>}
       <TemplateBar tabId="translate" config={cfg} columns={columns} onApply={applyTemplate} />
 
       <section className="card">
@@ -239,6 +367,7 @@ export function TranslateTool({ backend, datasetId, columns, settings }: ToolPro
               {!!sources?.datasets.length && <optgroup label="Listen dieses Projekts">
                 {sources.datasets.map((d) => <option key={d.id} value={`dataset:${d.id}`}>{d.name}</option>)}
               </optgroup>}
+              {localFile && <optgroup label="Datei von diesem Gerät"><option value={`localfile:${localFile.name}`}>{localFile.name}</option></optgroup>}
               {!!sources?.files.length && <optgroup label="Dateien im Arbeitsverzeichnis">
                 {sources.files.map((f) => <option key={f} value={`file:${f}`}>{f}</option>)}
               </optgroup>}

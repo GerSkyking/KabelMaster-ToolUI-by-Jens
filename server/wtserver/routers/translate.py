@@ -128,6 +128,22 @@ def source_info(
             "rows": [[row.get(c) for c in columns] for row in rows[:SOURCE_PREVIEW_ROWS]]}
 
 
+FULL_SOURCE_MAX_ROWS = 100_000
+
+
+@router.post("/source/full")
+def source_full(
+    dataset_id: int, ref: SourceRef, user: User = Depends(current_user), db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict:
+    """Die ganze Quelle (Spalten + alle Zeilen), damit die App sie für den Offline-Betrieb zwischenspeichern kann."""
+    dataset = get_dataset(db, user, dataset_id)
+    columns, rows = _load_source(db, user, dataset, ref, settings)
+    if len(rows) > FULL_SOURCE_MAX_ROWS:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Die Quelle ist zu groß für den Offline-Zwischenspeicher.")
+    return {"columns": columns, "rows": [[row.get(c) for c in columns] for row in rows]}
+
+
 @router.post("/preview")
 def preview(
     dataset_id: int, body: TranslateIn, user: User = Depends(current_user), db: Session = Depends(get_db),

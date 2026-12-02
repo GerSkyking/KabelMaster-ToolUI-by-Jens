@@ -5,6 +5,7 @@ import { registerSW } from "virtual:pwa-register";
 import { App } from "./App";
 import { AuthProvider } from "./auth";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import "./install"; // Installations-Ereignis früh abfangen
 import "./styles.css";
 import "./planning.css";
 

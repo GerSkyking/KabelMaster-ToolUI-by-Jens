@@ -1,6 +1,8 @@
 // Verlauf: wer hat wann welchen Wert geändert; ganze Läufe (Übersetzer) und einzelne Werte lassen sich zurücksetzen.
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { api, errorText } from "../api";
+import { OfflineError, api, errorText } from "../api";
+import { cacheGet, cacheSet, enqueueAction, pendingActions } from "../actions";
+import type { ActionType } from "../db";
 import { syncDataset } from "../sync";
 import type { Backend } from "../sync";
 
@@ -44,6 +46,16 @@ export function HistoryTab({ backend, datasetId }: { backend: Backend; datasetId
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [queued, setQueued] = useState<{ batches: Set<string>; changes: Set<number> }>({ batches: new Set(), changes: new Set() });
+  const [cachedAt, setCachedAt] = useState<number | null>(null);
+
+  const refreshQueued = useCallback(async () => {
+    const list = await pendingActions(backend.key);
+    setQueued({
+      batches: new Set(list.filter((a) => a.type === "undo_batch").map((a) => String(a.payload.batch))),
+      changes: new Set(list.filter((a) => a.type === "revert_change").map((a) => Number(a.payload.changeId))),
+    });
+  }, [backend.key]);
 
   const load = useCallback(async (before = 0) => {
     try {
@@ -52,15 +64,23 @@ export function HistoryTab({ backend, datasetId }: { backend: Backend; datasetId
       setUndone(page.undone);
       setNext(page.next);
       setTotal(page.total);
+      setCachedAt(null);
+      setError("");
+      if (!before) await cacheSet(`history:${datasetId}`, page);
     } catch (e) {
-      setError(errorText(e));
+      if (e instanceof OfflineError) {
+        const cached = await cacheGet<HistoryPage>(`history:${datasetId}`);
+        if (cached) { setChanges(cached.value.changes); setUndone(cached.value.undone); setNext(null); setTotal(cached.value.total); }
+        setCachedAt(cached?.at ?? 0);
+      } else setError(errorText(e));
     }
-  }, [datasetId]);
+    await refreshQueued();
+  }, [datasetId, refreshQueued]);
   useEffect(() => void load(), [load]);
 
   const entries = useMemo(() => groupChanges(changes).filter((e) => filter === "all" || e.kind === filter), [changes, filter]);
 
-  const act = async (path: string, ok: (r: { cells: number; skipped?: number }) => string) => {
+  const act = async (path: string, ok: (r: { cells: number; skipped?: number }) => string, queue: { type: ActionType; title: string; payload: Record<string, unknown> }) => {
     setBusy(true);
     setError("");
     setMessage("");
@@ -70,7 +90,12 @@ export function HistoryTab({ backend, datasetId }: { backend: Backend; datasetId
       await syncDataset(backend).catch(() => undefined);
       await load();
     } catch (e) {
-      setError(errorText(e));
+      if (e instanceof OfflineError) {
+        // Ohne Verbindung: dauerhaft vormerken; wirkt, sobald der Server erreichbar ist
+        await enqueueAction({ dsKey: backend.key, ...queue });
+        await refreshQueued();
+        setMessage("Rückgängig vorgemerkt. Es wird bei Verbindung automatisch ausgeführt.");
+      } else setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -91,6 +116,7 @@ export function HistoryTab({ backend, datasetId }: { backend: Backend; datasetId
         </div>
         {error && <p className="error">{error}</p>}
         {message && <p className="ok">{message}</p>}
+        {cachedAt !== null && <div className="banner warn">Ohne Verbindung: Verlauf mit Stand {cachedAt ? new Date(cachedAt).toLocaleString("de-DE") : "unbekannt"}. Rückgängig wird vorgemerkt.</div>}
         <div className="table-wrap tall">
           <table>
             <thead><tr><th>Zeit</th><th>Wer</th><th>Art</th><th>Was</th><th></th></tr></thead>
@@ -113,11 +139,14 @@ export function HistoryTab({ backend, datasetId }: { backend: Backend; datasetId
                         )}
                       </td>
                       <td className="actions">
-                        {isBatch && !done && <button disabled={busy} onClick={() => confirm("Diesen Lauf rückgängig machen? Werte, die danach erneut geändert wurden, bleiben unverändert.")
-                          && void act(`batches/${e.batch}/undo`, (r) => `${r.cells} Zelle(n) zurückgesetzt${r.skipped ? `, ${r.skipped} übersprungen (inzwischen geändert)` : ""}.`)}>Lauf rückgängig</button>}
+                        {isBatch && !done && (queued.batches.has(e.batch!) ? <span className="chip warn">vorgemerkt</span> : <button disabled={busy} onClick={() => confirm("Diesen Lauf rückgängig machen? Werte, die danach erneut geändert wurden, bleiben unverändert.")
+                          && void act(`batches/${e.batch}/undo`, (r) => `${r.cells} Zelle(n) zurückgesetzt${r.skipped ? `, ${r.skipped} übersprungen (inzwischen geändert)` : ""}.`,
+                            { type: "undo_batch", title: `Lauf ${e.batch} rückgängig (${e.changes.length} Änderung(en))`, payload: { datasetId, batch: e.batch } })}>Lauf rückgängig</button>)}
                         {done && <span className="chip">rückgängig gemacht</span>}
                         {!isBatch && e.changes.length === 1 && e.changes[0].field !== "*" && e.kind !== "undo" && (
-                          <button disabled={busy} onClick={() => void act(`changes/${e.changes[0].id}/revert`, () => "Wert zurückgesetzt.")}>Zurücksetzen</button>
+                          queued.changes.has(e.changes[0].id) ? <span className="chip warn">vorgemerkt</span> :
+                          <button disabled={busy} onClick={() => void act(`changes/${e.changes[0].id}/revert`, () => "Wert zurückgesetzt.",
+                            { type: "revert_change", title: `Wert zurücksetzen: ${e.changes[0].label} · ${e.changes[0].field}`, payload: { datasetId, changeId: e.changes[0].id } })}>Zurücksetzen</button>
                         )}
                       </td>
                     </tr>

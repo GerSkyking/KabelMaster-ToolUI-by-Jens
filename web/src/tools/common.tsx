@@ -1,6 +1,6 @@
 // Gemeinsame Bausteine der Werkzeug-Reiter (Konfiguration, Vorlagen, Tabellenvorschau, Export).
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, OfflineError, api, errorText, fetchFile, saveBlob } from "../api";
+import { OfflineError, api, errorText, fetchFile, saveBlob } from "../api";
 import { Backend, syncDataset } from "../sync";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -330,14 +330,9 @@ export function useToolApi(backend: Backend, datasetId: number, tool: string) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const flush = useCallback(async () => {
-    try {
-      await syncDataset(backend);
-    } catch (e) {
-      if (e instanceof OfflineError) throw new Error("Die Werkzeuge brauchen eine Verbindung zum Server.");
-      if (!(e instanceof ApiError)) throw e;
-      throw e;
-    }
+    await syncDataset(backend); // OfflineError bleibt erhalten: der Export kann dann im Gerät erzeugt werden
   }, [backend]);
+  const offlineText = "Die Werkzeuge brauchen eine Verbindung zum Server.";
 
   const preview = useCallback(async <T,>(body: object): Promise<T | null> => {
     setBusy(true);
@@ -346,23 +341,29 @@ export function useToolApi(backend: Backend, datasetId: number, tool: string) {
       await flush();
       return await api<T>(`/api/datasets/${datasetId}/tools/${tool}/preview`, { method: "POST", body });
     } catch (e) {
-      setError(errorText(e));
+      setError(e instanceof OfflineError ? offlineText : errorText(e));
       return null;
     } finally {
       setBusy(false);
     }
   }, [datasetId, tool, flush]);
 
-  const exportFile = useCallback(async (body: object, fallback: string) => {
+  /** Online: Export vom Server. Offline (oder Server nicht erreichbar): `local` erzeugt die Datei im Gerät. */
+  const exportFile = useCallback(async (body: object, fallback: string, local?: () => Promise<void> | void) => {
     setBusy(true);
     setError("");
     try {
+      if (local && !navigator.onLine) { await local(); return null; }
       await flush();
       const file = await fetchFile(`/api/datasets/${datasetId}/tools/${tool}/export`, body, fallback);
       saveBlob(file);
       return file;
     } catch (e) {
-      setError(errorText(e));
+      if (e instanceof OfflineError && local) {
+        try { await local(); } catch (inner) { setError(inner instanceof Error ? inner.message : String(inner)); }
+        return null;
+      }
+      setError(e instanceof OfflineError ? offlineText : errorText(e));
       return null;
     } finally {
       setBusy(false);

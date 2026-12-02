@@ -5,7 +5,7 @@ Logik:
 - Zeilen, die genau von einem Begriff getroffen werden, landen zusätzlich in RESTE.
 - Zeilen, die von zwei oder mehr Begriffen getroffen werden, erscheinen nur in
   ihren jeweiligen Gruppen (kein RESTE-Eintrag).
-- Duplikat-Deckel: max. 2 Beschrifter mit identischem Zeileninhalt insgesamt.
+- Duplikat-Deckel: max. 4 Beschrifter mit identischem Zeileninhalt insgesamt.
 """
 from __future__ import annotations
 
@@ -16,10 +16,10 @@ import pandas as pd
 from core.models.batch_search import BatchSearchTerm
 from core.models.kmk_models import KmkGroup, KmkLabel
 from core.models.search_options import SearchOptions
-from core.search.search_engine import SearchEngine, stringify_cell
+from core.search.search_engine import SearchEngine, longer_terms_containing, stringify_cell
 
 _RESTE_TITLE = "RESTE"
-_MAX_DUPLICATES = 2
+_MAX_DUPLICATES = 4
 
 
 class KmkLabelBuilder:
@@ -27,6 +27,8 @@ class KmkLabelBuilder:
 
     def __init__(self) -> None:
         self._engine = SearchEngine()
+        # Beschrifter-Texte, die öfter als _MAX_DUPLICATES vorkamen (für Warnung in der GUI)
+        self.duplicate_warnings: list[str] = []
 
     def build_groups(
         self,
@@ -34,20 +36,26 @@ class KmkLabelBuilder:
         search_columns: list[str],
         terms: list[BatchSearchTerm],
         label_column_names: list[str],
+        exact: bool = False,
     ) -> list[KmkGroup]:
         """Gibt geordnete Gruppen (inklusive RESTE) zurück."""
+        self.duplicate_warnings = []
         active_terms = [t for t in terms if t.enabled and t.term.strip()]
         if not active_terms or not search_columns or not label_column_names:
             return []
 
         # Schritt 1: Pro Begriff Treffer-Indizes ermitteln
         term_to_indices: dict[str, list[int]] = {}
+        all_term_texts = [t.term for t in active_terms]
         for term in active_terms:
             options = SearchOptions(
                 search_columns=search_columns,
                 term=term.term,
                 case_insensitive=True,
                 min_chars=1,
+                exact=exact,
+                # "ResMS" zählt nicht als Treffer für "Res", sondern nur für "ResMS"
+                exclude_terms=[] if exact else longer_terms_containing(term.term, all_term_texts),
             )
             result = self._engine.search(dataframe, options)
             term_to_indices[term.term] = result.matched_indices
@@ -81,6 +89,31 @@ class KmkLabelBuilder:
         # Schritt 5: Duplikat-Deckel anwenden
         return self._apply_duplicate_cap(groups)
 
+    def _apply_duplicate_cap(self, groups: list[KmkGroup]) -> list[KmkGroup]:
+        """Begrenzt identische Beschrifter auf maximal _MAX_DUPLICATES (4) Exemplare.
+
+        Weitere Exemplare werden verworfen und als Warnung in ``duplicate_warnings`` gemeldet.
+        """
+        seen: Counter[tuple[str, ...]] = Counter()
+        dropped: Counter[tuple[str, ...]] = Counter()
+        result: list[KmkGroup] = []
+        for group in groups:
+            kept: list[KmkLabel] = []
+            for label in group.labels:
+                key = tuple(label.lines)
+                if seen[key] < _MAX_DUPLICATES:
+                    kept.append(label)
+                    seen[key] += 1
+                else:
+                    dropped[key] += 1
+            if kept:
+                result.append(KmkGroup(title=group.title, labels=kept))
+        self.duplicate_warnings = [
+            f"{' / '.join(line for line in key if line)} (+{count} über dem Limit von {_MAX_DUPLICATES})"
+            for key, count in dropped.items()
+        ]
+        return result
+
     @staticmethod
     def drop_reste(groups: list[KmkGroup]) -> list[KmkGroup]:
         """Entfernt die RESTE-Gruppe (für Anzeige/Export mit ausgeschalteter Checkbox)."""
@@ -97,19 +130,3 @@ class KmkLabelBuilder:
             if col in dataframe.columns
         ]
         return KmkLabel(lines=lines, source_index=int(idx))
-
-    @staticmethod
-    def _apply_duplicate_cap(groups: list[KmkGroup]) -> list[KmkGroup]:
-        """Begrenzt identische Beschrifter auf maximal _MAX_DUPLICATES Exemplare."""
-        seen: Counter[tuple[str, ...]] = Counter()
-        result: list[KmkGroup] = []
-        for group in groups:
-            kept: list[KmkLabel] = []
-            for label in group.labels:
-                key = tuple(label.lines)
-                if seen[key] < _MAX_DUPLICATES:
-                    kept.append(label)
-                    seen[key] += 1
-            if kept:
-                result.append(KmkGroup(title=group.title, labels=kept))
-        return result

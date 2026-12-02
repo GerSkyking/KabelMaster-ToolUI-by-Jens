@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     calendar_allow_private: bool = False  # externe Kalender (ICS) auch aus dem internen Netz abrufen
     timezone: str = "Europe/Berlin"  # für Tages-/Wochenauswertungen
     static_dir: Path | None = None  # gebautes Frontend, wird vom Server mit ausgeliefert
+    edition: str = "full"  # "light" = abgespeckte Ausgabe (nur Listen + Werkzeuge, ohne Einkauf/Whiteboard/Kalender/Verwaltung)
 
     # Logging
     log_level: str = "INFO"

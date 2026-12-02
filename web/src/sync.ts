@@ -1,6 +1,7 @@
 // Synchronisation: erst lokale Änderungen senden (Outbox), dann den Server-Stand inkrementell holen.
 import { api } from "./api";
-import { DatasetState, LocalRow, OutboxEntry, getDb } from "./db";
+import { DatasetState, LocalRow, OutboxEntry, getDb, notifyLocalChange } from "./db";
+import { ackRows } from "./journal";
 
 export interface Backend {
   key: string;
@@ -86,6 +87,7 @@ export async function keysWithPendingChanges(): Promise<string[]> {
 async function runSync(b: Backend): Promise<SyncReport> {
   const db = await getDb();
   const report: SyncReport = { pushed: 0, conflicts: [], errors: [] };
+  const startedAt = Date.now(); // Änderungen danach gehören nicht zu diesem Abgleich und bleiben im Journal offen
   let state = await db.get("datasets", b.key);
 
   // 1) lokal geänderte Einstellungen / neue Spalten übertragen (vor den Zeilen, die sie nutzen)
@@ -110,11 +112,18 @@ async function runSync(b: Backend): Promise<SyncReport> {
     for (const result of response.results) {
       const entry = sent.get(result.id);
       if (!entry) continue;
-      if (result.status === "error") report.errors.push(result.error ?? "Unbekannter Fehler");
+      if (result.status === "error") {
+        report.errors.push(result.error ?? "Unbekannter Fehler");
+        // Nicht löschen: die Eingabe bleibt lokal erhalten (Outbox + Journal) und wird mit dem Fehler angezeigt
+        const stuck = await db.get("outbox", [b.key, entry.id]);
+        if (stuck) await db.put("outbox", { ...stuck, error: result.error ?? "Unbekannter Fehler" });
+        continue;
+      }
       for (const field of result.conflicts) {
         report.conflicts.push({ rowId: result.id, field, mine: entry.patch[field], theirs: result.row?.data[field] });
       }
-      if (result.status !== "error") report.pushed += 1;
+      report.pushed += 1;
+      await ackRows(b.key, [result.id], startedAt); // Server hat den Wert (oder als Konflikt-Vorschlag) sicher gespeichert
       const latest = await db.get("outbox", [b.key, entry.id]);
       if (result.row && !result.row.deleted) {
         if (latest && latest.ver !== entry.ver) {
@@ -158,6 +167,7 @@ async function runSync(b: Backend): Promise<SyncReport> {
     lastSync: Date.now(),
   });
   await tx.done;
+  notifyLocalChange();
   return report;
 }
 

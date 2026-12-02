@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, download } from "../api";
 import { useAuth } from "../auth";
@@ -6,14 +6,20 @@ import { CableView } from "../components/CableView";
 import { UpdateFromFile } from "../components/UpdateFromFile";
 import { DatasetState, getDb } from "../db";
 import { datasetBackend } from "../sync";
-import { CabinetTool } from "../tools/CabinetTool";
-import { ConflictsTab } from "../tools/ConflictsTab";
-import { HistoryTab } from "../tools/HistoryTab";
-import { KmkTool } from "../tools/KmkTool";
-import { OverviewTab } from "../tools/OverviewTab";
-import { BatchTool, HighlightTool, SearchTool } from "../tools/SimpleTools";
-import { TranslateTool } from "../tools/TranslateTool";
 import type { ToolProps } from "../tools/types";
+
+// Jeder Reiter ist ein eigenes Paket: wird erst beim ersten Öffnen geladen und danach offline bereitgehalten
+const pick = <T extends string>(load: () => Promise<Record<T, React.ComponentType<any>>>, name: T) => // eslint-disable-line @typescript-eslint/no-explicit-any
+  lazy(async () => ({ default: (await load())[name] }));
+const CabinetTool = pick(() => import("../tools/CabinetTool"), "CabinetTool");
+const ConflictsTab = pick(() => import("../tools/ConflictsTab"), "ConflictsTab");
+const HistoryTab = pick(() => import("../tools/HistoryTab"), "HistoryTab");
+const KmkTool = pick(() => import("../tools/KmkTool"), "KmkTool");
+const OverviewTab = pick(() => import("../tools/OverviewTab"), "OverviewTab");
+const SearchTool = pick(() => import("../tools/SimpleTools"), "SearchTool");
+const BatchTool = pick(() => import("../tools/SimpleTools"), "BatchTool");
+const HighlightTool = pick(() => import("../tools/SimpleTools"), "HighlightTool");
+const TranslateTool = pick(() => import("../tools/TranslateTool"), "TranslateTool");
 
 interface Share { id: number; label: string; mode: string; expires_at: string; revoked: boolean }
 
@@ -131,7 +137,7 @@ export function DatasetPage() {
   }, [meta?.projectId]);
 
   const props: ToolProps | null = meta
-    ? { backend, datasetId, columns: meta.columns, creator: user?.display_name || user?.username || "", mapping: (meta.settings.mapping ?? {}) as Record<string, string | undefined>, settings: meta.settings as Record<string, unknown> }
+    ? { backend, datasetId, name: meta.name, projectId: meta.projectId, columns: meta.columns, creator: user?.display_name || user?.username || "", mapping: (meta.settings.mapping ?? {}) as Record<string, string | undefined>, settings: meta.settings as Record<string, unknown> }
     : null;
 
   return (
@@ -166,6 +172,7 @@ export function DatasetPage() {
         />
       </div>
       {tab !== "cable" && !props && <p className="muted">Liste wird geladen …</p>}
+      <Suspense fallback={<p className="muted">Paket wird geladen …</p>}>
       {props && tab === "search" && <SearchTool {...props} />}
       {props && tab === "batch" && <BatchTool {...props} />}
       {props && tab === "highlight" && <HighlightTool {...props} />}
@@ -175,6 +182,7 @@ export function DatasetPage() {
       {props && tab === "overview" && <OverviewTab {...props} hasRoutes={!!(props.mapping.target1 || props.mapping.target2)} />}
       {props && tab === "history" && <HistoryTab backend={backend} datasetId={datasetId} />}
       {props && tab === "conflicts" && <ConflictsTab backend={backend} datasetId={datasetId} />}
+      </Suspense>
     </div>
   );
 }

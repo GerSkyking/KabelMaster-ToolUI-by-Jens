@@ -1,7 +1,17 @@
 // KMK: Beschrifter-Vorschau, Export (PDF/Excel) und Abhaken "beschriftet Ziel 1/2".
-import { useCallback, useEffect, useState } from "react";
-import { api, errorText } from "../api";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { OfflineError, api, errorText } from "../api";
+import { cacheGet, cacheSet, enqueueAction } from "../actions";
+import { searchColumns } from "../localEngine";
+import { RESTE_TITLE, buildGroups, hideLabeled as hideLabeledRows, kmkPreview } from "../localKmk";
+import { shortDate } from "../cable";
+import { markLabeledLocal } from "../localMark";
 import { syncDataset } from "../sync";
+import { useLocalRows } from "../useLocalRows";
+import { saveFiles } from "../exportFiles";
+import { buildStem } from "../exportModel";
+import { kmkFiles } from "../kmkExport";
+import type { KmkConfigM } from "../kmkPdf";
 import {
   ColumnCfg, ColumnPanel, Config, FormatChoice, GlobalFieldsPanel, Notice, TemplateBar, TermList, requestBody,
   useDebounced, useGlobals, useRequestKey, useToolApi, useToolConfig,
@@ -13,10 +23,12 @@ interface Preview {
   labels: number;
   row_ids: number[];
   warnings: string[];
+  duplicate_warnings?: string[]; // gleiche Etiketten über dem Limit von 4
 }
 interface Run {
   id: number; created_by: string; created_at: string; formats: string[]; count: number; note: string;
   status: Record<string, string>;
+  localIds?: number[]; // Offline-Export: Zeilen, die abgehakt werden sollen (kein Serverlauf)
 }
 
 type Mode = "ask" | "auto" | "later";
@@ -69,9 +81,12 @@ export function KmkTool(props: ToolProps) {
 
   const loadRuns = useCallback(async () => {
     try {
-      setRuns(await api<Run[]>(`/api/datasets/${datasetId}/kmk/runs`));
+      const list = await api<Run[]>(`/api/datasets/${datasetId}/kmk/runs`);
+      setRuns(list);
+      await cacheSet(`runs:${datasetId}`, list);
     } catch (e) {
-      setMessage(errorText(e));
+      if (e instanceof OfflineError) setRuns((await cacheGet<Run[]>(`runs:${datasetId}`))?.value ?? []); // offline: zuletzt bekannte Läufe
+      else setMessage(errorText(e));
     }
   }, [datasetId]);
   useEffect(() => void loadRuns(), [loadRuns]);
@@ -83,15 +98,43 @@ export function KmkTool(props: ToolProps) {
     }
   }, [prefs]);
 
+  // Etiketten-Vorschau rechnet im Gerät (offline-fähig); der Server prüft nur noch, ob die Schilder ins Format passen
+  const { rows } = useLocalRows(backend);
+  const visibleRows = useMemo(
+    () => hideLabeledRows(rows, { "1": props.mapping.labeled1, "2": props.mapping.labeled2 }, columns, hideLabeled),
+    [rows, props.mapping.labeled1, props.mapping.labeled2, columns, hideLabeled]);
+  const labelCols = useMemo(() => content.order.filter((n) => content.enabled[n]), [content.order, content.enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  const local = useMemo(
+    () => kmkPreview(visibleRows, searchColumns(config), config.batch_search_terms, labelCols, { exact: !!config.exact_match, includeReste: !!kmk.include_reste }),
+    [visibleRows, config, labelCols, kmk.include_reste]);
+  const [fitWarnings, setFitWarnings] = useState<string[]>([]);
+  useEffect(() => setPreview({ ...local, warnings: fitWarnings }), [local, fitWarnings]);
+
   useDebounced(() => {
-    void toolApi.preview<Preview>(requestBody(effectiveConfig(), globals, { hide_labeled: hideLabeled })).then((r) => r && setPreview(r));
+    if (!navigator.onLine) return;
+    void toolApi.preview<Preview>(requestBody(effectiveConfig(), globals, { hide_labeled: hideLabeled })).then((r) => r && setFitWarnings(r.warnings));
   }, [key]);
 
+  /** Export ohne Server: PDF und/oder Excel (Raster + Liste) im Gerät. Das Abhaken „beschriftet“ geht nur mit Server. */
+  const exportLocal = async () => {
+    const { groups: all } = buildGroups(visibleRows, searchColumns(config), config.batch_search_terms, labelCols, !!config.exact_match);
+    const groups = kmk.include_reste ? all : all.filter((g) => g.title !== RESTE_TITLE);
+    if (!groups.length) throw new Error("Keine Treffer zum Exportieren.");
+    const cols = (config.columns as ColumnCfg[]).map((c) => ({ ...c }));
+    const result = kmkFiles(groups, { ...kmk, kmk_type: kmk.kmk_type } as KmkConfigM, new Map(visibleRows.map((r) => [r.id, r])), cols, globals, props.name, formats);
+    await saveFiles(result.files, `${buildStem(globals, props.name)}_KMK`);
+    const ids = [...new Set(groups.flatMap((g) => g.labels.map((l) => l.row_id)))];
+    const offlineRun: Run = { id: -1, created_by: "", created_at: "", formats, count: ids.length, note: "", status: {}, localIds: ids };
+    const note = `Im Gerät erstellt (ohne Server)${result.warnings.length ? ` – ${result.warnings.length} Beschrifter passen nicht in das Format` : ""}.`;
+    if (prefs.mode === "auto") { setMessage(note); await mark(offlineRun, prefs.target); }
+    else if (prefs.mode === "ask") { setMessage(note); setDialogRun(offlineRun); }
+    else setMessage(`${note} Das Abhaken „beschriftet“ geht über „Exportlauf“ nur mit Verbindung.`);
+  };
   const doExport = async () => {
     setMessage("");
     const auto = prefs.mode === "auto";
     const file = await toolApi.exportFile(
-      requestBody(effectiveConfig(), globals, { formats, hide_labeled: hideLabeled, mark: auto ? prefs.target : "" }), "KMK");
+      requestBody(effectiveConfig(), globals, { formats, hide_labeled: hideLabeled, mark: auto ? prefs.target : "" }), "KMK", exportLocal);
     if (!file) return;
     await loadRuns();
     const runId = Number(file.headers.get("x-run-id"));
@@ -108,6 +151,17 @@ export function KmkTool(props: ToolProps) {
 
   const mark = async (run: Run, target: string, unmark = false) => {
     setMessage("");
+    if (run.localIds) {
+      try {
+        const n = unmark ? 0 : await markLabeledLocal(backend.key, run.localIds, target as "1" | "2" | "both", shortDate());
+        setMessage(`${n} Kabel als beschriftet markiert (${TARGET_LABEL[target]}) – wird bei Verbindung abgeglichen.`);
+        await syncDataset(backend).catch(() => undefined);
+        setDialogRun(null);
+      } catch (e) {
+        setMessage(errorText(e));
+      }
+      return;
+    }
     try {
       const targets = target === "both" ? ["1", "2"] : [target];
       const res = await api<{ changed: number }>(`/api/kmk/runs/${run.id}/mark`, { method: "POST", body: { targets, unmark } });
@@ -116,7 +170,16 @@ export function KmkTool(props: ToolProps) {
       await loadRuns();
       setDialogRun(null);
     } catch (e) {
-      setMessage(errorText(e));
+      if (e instanceof OfflineError) {
+        // Ohne Verbindung: Abhaken für diesen Serverlauf dauerhaft vormerken
+        const targets = target === "both" ? ["1", "2"] : [target];
+        await enqueueAction({
+          dsKey: backend.key, type: "mark_run", payload: { runId: run.id, targets, unmark },
+          title: `KMK-Lauf ${run.id}: ${TARGET_LABEL[target]} ${unmark ? "zurücksetzen" : "als beschriftet abhaken"}`,
+        });
+        setMessage("Vorgemerkt – wird bei Verbindung automatisch ausgeführt.");
+        setDialogRun(null);
+      } else setMessage(errorText(e));
     }
   };
 
@@ -160,6 +223,9 @@ export function KmkTool(props: ToolProps) {
               </label>
               <label className="check"><input type="checkbox" checked={kmk.seamless} onChange={(e) => setKmk({ seamless: e.target.checked })} />Gruppen lückenlos</label>
               <label className="check"><input type="checkbox" checked={kmk.include_reste} onChange={(e) => setKmk({ include_reste: e.target.checked })} />RESTE-Gruppe</label>
+              <label className="check" title="Aus: Teiltreffer, „ResMS“ zählt nicht bei „Res“. An: ganze Zelle muss gleich sein.">
+                <input type="checkbox" checked={!!config.exact_match} onChange={(e) => update({ exact_match: e.target.checked })} />Exakter Treffer (ganze Zelle)
+              </label>
             </div>
           </section>
           <section className="card">
@@ -218,6 +284,10 @@ export function KmkTool(props: ToolProps) {
           <section className="card">
             <h3>Vorschau {preview ? `(${preview.labels} Beschrifter)` : ""}</h3>
             {preview?.warnings.length ? <p className="warn">{preview.warnings.length} Beschrifter passen nicht in das Format.</p> : null}
+            {preview?.duplicate_warnings?.length ? (
+              <p className="warn">Achtung: Dieses Etikett kommt mehr als 4× vor, überzählige wurden weggelassen: {preview.duplicate_warnings.slice(0, 3).join("; ")}
+                {preview.duplicate_warnings.length > 3 ? ` … und ${preview.duplicate_warnings.length - 3} weitere` : ""}</p>
+            ) : null}
             {preview?.groups.map((g) => (
               <div key={g.title} className="kmk-group">
                 <h4>{g.title} <span className="chip">{g.count}</span></h4>
