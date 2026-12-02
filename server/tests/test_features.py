@@ -169,6 +169,23 @@ def test_templates_visible_to_all_editable_by_owner(admin):
     assert admin.post("/api/templates", json={"name": "a", "tab_id": "nope", "data": {}}).status_code == 422
 
 
+def test_templates_private_only_for_owner(admin):
+    bob = make_user(admin)
+    mine = bob.post("/api/templates", json={"name": "Privat", "tab_id": "kmk", "data": {"z": 3}, "shared": False}).json()
+    assert mine["shared"] is False
+    assert [t["name"] for t in bob.get("/api/templates", params={"full": True}).json()] == ["Privat"]
+    assert bob.get("/api/templates", params={"full": True}).json()[0]["data"] == {"z": 3}
+    # auch Administratoren sehen fremde private Vorlagen nicht
+    assert admin.get("/api/templates").json() == []
+    assert admin.get(f"/api/templates/{mine['id']}").status_code == 404
+    assert admin.delete(f"/api/templates/{mine['id']}").status_code == 404
+    body = {"name": "Privat", "tab_id": "kmk", "data": {"z": 4}}
+    assert bob.put(f"/api/templates/{mine['id']}", json=body).json()["shared"] is False  # ohne Angabe unverändert
+    assert bob.put(f"/api/templates/{mine['id']}", json={**body, "shared": True}).json()["shared"] is True
+    assert admin.get(f"/api/templates/{mine['id']}").json()["data"] == {"z": 4}
+    assert admin.put(f"/api/templates/{mine['id']}", json={**body, "shared": False}).status_code == 403
+
+
 # ---- Sicherungen ----
 
 def test_backup_compare_restore(admin, dataset):

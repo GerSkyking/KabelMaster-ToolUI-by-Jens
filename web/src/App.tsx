@@ -19,6 +19,7 @@ import { ProjectPage } from "./pages/ProjectPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { SharePage } from "./pages/SharePage";
 import { ToolsFilePage, ToolsPage } from "./pages/ToolsPage";
+import { syncTemplates } from "./localTemplates";
 import { backendForKey, keysWithPendingChanges, syncDataset } from "./sync";
 
 // Selten genutzte Bereiche werden erst beim ersten Öffnen geladen (und danach offline bereitgehalten)
@@ -47,6 +48,7 @@ function usePendingFlush(enabled: boolean) {
     let stopped = false;
     const flush = async () => {
       if (stopped || !navigator.onLine) return;
+      await syncTemplates().catch(() => undefined); // Vorlagen übertragen und Server-Stand offline bereithalten
       try {
         for (const key of await keysWithPendingChanges()) {
           const backend = backendForKey(key);
@@ -80,7 +82,7 @@ function PendingBadge() {
     const timer = window.setInterval(refresh, 5000);
     return () => { alive = false; off(); window.clearInterval(timer); };
   }, []);
-  const n = sum ? sum.rows + sum.datasets + sum.actionsPending + sum.actionsFailed : 0;
+  const n = sum ? sum.rows + sum.datasets + sum.actionsPending + sum.actionsFailed + sum.templates : 0;
   if (!n) return null;
   return <Link to="/backup" className={`pending-badge ${sum?.actionsFailed ? "bad" : ""}`} title="Noch nicht abgeglichen – zur Sicherung">{n} wartet</Link>;
 }

@@ -4,7 +4,7 @@
 import { JournalEntry, OutboxEntry, QueuedAction, getDb, notifyLocalChange, onLocalChange } from "./db";
 import { unackedJournal } from "./journal";
 import { listActions } from "./actions";
-import { LocalTemplate, allTemplates, importTemplates } from "./localTemplates";
+import { LocalTemplate, allTemplates, importTemplates, pendingTemplates } from "./localTemplates";
 import type { DatasetState, LocalRow } from "./db";
 
 export const SNAPSHOT_FORMAT = 1;
@@ -18,7 +18,7 @@ export interface Snapshot {
   localTemplates?: LocalTemplate[];
 }
 
-export interface PendingSummary { rows: number; datasets: number; actionsPending: number; actionsFailed: number; unackedJournal: number }
+export interface PendingSummary { rows: number; datasets: number; actionsPending: number; actionsFailed: number; unackedJournal: number; templates: number }
 
 export async function pendingSummary(): Promise<PendingSummary> {
   const db = await getDb();
@@ -29,6 +29,7 @@ export async function pendingSummary(): Promise<PendingSummary> {
     rows: outbox.length, datasets: datasets.length,
     actionsPending: actions.filter((a) => a.status === "pending").length, actionsFailed: actions.filter((a) => a.status === "failed").length,
     unackedJournal: (await unackedJournal()).length,
+    templates: pendingTemplates(),
   };
 }
 

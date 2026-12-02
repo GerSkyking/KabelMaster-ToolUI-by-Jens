@@ -39,8 +39,7 @@ Schrank-Erkennung, Übersetzer, Übersicht. Jedes Paket ist ein eigener Baustein
 
 Unter **Werkzeuge** (`/tools`) wählst du eine `.xlsx`- oder `.csv`-Datei vom Gerät und arbeitest sofort mit allen Reitern (Einzel-/Stapelsuche, Farbmarkierung, KMK,
 Schrank-Erkennung, Übersetzer, Kabelzug, Übersicht). Die Datei **bleibt auf dem Gerät**, wird nicht hochgeladen, nicht abgeglichen und funktioniert offline. Eintragungen
-sicherst du mit **Als Excel speichern** zurück. **Vorlagen** (Spalten, Suchbegriffe, Farben, KMK-Einstellungen) liegen auf dem Gerät und werden bei Dateien mit denselben Spalten
-automatisch übernommen (sonst die zuletzt benutzten Einstellungen); JSON-Export/-Import ist mit den Projekt-Vorlagen kompatibel. Die Seite **Sicherung** sichert auch Werkzeug-Dateien und Vorlagen. Nicht möglich ohne Projekt: gemeinsame Vorlagen, Konflikte, Verlauf, Exportläufe und `.xls`. Die Anmeldung bleibt nötig.
+sicherst du mit **Als Excel speichern** zurück. **Vorlagen** (Spalten, Suchbegriffe, Farben, KMK-Einstellungen) sind dieselben wie in Projekten (siehe *Vorlagen*) und werden bei Dateien mit denselben Spalten automatisch übernommen (sonst die zuletzt benutzten Einstellungen). Die Seite **Sicherung** sichert auch Werkzeug-Dateien und Vorlagen. Nicht möglich ohne Projekt: Konflikte, Verlauf, Exportläufe und `.xls`. Die Anmeldung bleibt nötig.
 
 ## Datensicherheit (nichts geht verloren)
 
@@ -180,9 +179,18 @@ dort Werte haben).
 
 ### Vorlagen
 
-Vorlagen liegen zentral unter `Vorlagen/<Benutzer>/<Name>` (z. B. `Vorlagen/JensR/Siemens`). **Alle sehen und nutzen sie**, ändern und
-löschen dürfen nur der Besitzer und Administratoren. Speichern/Laden im jeweiligen Reiter; Übersicht unter *Vorlagen*.
-JSON-Export/-Import ist kompatibel zum Vorlagenformat der Desktop-App.
+Beim Speichern wählst du **Nur für mich** (sieht ausschließlich der Besitzer, auch Administratoren nicht) oder **Für alle**
+(alle sehen und nutzen sie). Ändern und löschen dürfen der Besitzer und bei Vorlagen für alle auch Administratoren; die
+Sichtbarkeit ändert nur der Besitzer. Pfad: `Vorlagen/<Benutzer>/<Name>`. Speichern/Laden im jeweiligen Reiter (Projekte und
+Werkzeuge), Übersicht unter *Vorlagen*.
+
+**Offline:** Vorlagen werden auf dem Gerät zwischengespeichert. Ohne Verbindung gespeicherte oder gelöschte Vorlagen sind
+vorgemerkt („wartet“) und werden später übertragen; vom Server abgelehnte bleiben mit Fehlertext erhalten. Wurde dieselbe
+Vorlage inzwischen anderswo geändert, gilt die zuletzt übertragene Fassung. Ältere Werkzeug-Vorlagen bleiben „nur dieses
+Gerät“, bis du sie unter *Vorlagen* für dich oder für alle speicherst. JSON-Export/-Import ist kompatibel zum
+Vorlagenformat der Desktop-App.
+
+Server-Sicherungen enthalten alle Vorlagen, auch die privaten. Beim Update läuft die Datenbank-Migration `0007`.
 
 ## Offline-Betrieb und Abgleich
 

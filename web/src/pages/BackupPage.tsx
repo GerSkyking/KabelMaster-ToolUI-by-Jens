@@ -70,7 +70,7 @@ export function BackupPage() {
     return r.rows ? `${r.rows} Zeile(n) aus dem Journal wieder in die Warteschlange gelegt.` : "Nichts zu tun: Alle Eintragungen sind in der Warteschlange oder schon beim Server.";
   });
 
-  const total = sum ? sum.rows + sum.datasets + sum.actionsPending : 0;
+  const total = sum ? sum.rows + sum.datasets + sum.actionsPending + sum.templates : 0;
   return (
     <div className="page-narrow">
       <h1>Sicherung</h1>
@@ -79,7 +79,7 @@ export function BackupPage() {
       <section className="card status-card">
         <div>
           <b>{total ? `${total} Änderung(en) warten auf den Abgleich` : "Alles abgeglichen"}</b>
-          {sum && <p className="muted">{sum.rows} Eintragung(en) · {sum.datasets} Listeneinstellung(en) · {sum.actionsPending} vorgemerkte Aktion(en){sum.actionsFailed ? ` · ${sum.actionsFailed} fehlgeschlagen` : ""} · {sum.unackedJournal} im Journal offen</p>}
+          {sum && <p className="muted">{sum.rows} Eintragung(en) · {sum.datasets} Listeneinstellung(en) · {sum.actionsPending} vorgemerkte Aktion(en){sum.templates ? ` · ${sum.templates} Vorlage(n) noch nicht übertragen` : ""}{sum.actionsFailed ? ` · ${sum.actionsFailed} fehlgeschlagen` : ""} · {sum.unackedJournal} im Journal offen</p>}
         </div>
         <div className="inline-form"><button className="primary" disabled={busy} onClick={() => void syncAll()}>Jetzt abgleichen</button></div>
       </section>

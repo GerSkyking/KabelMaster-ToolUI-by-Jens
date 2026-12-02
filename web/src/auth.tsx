@@ -1,6 +1,7 @@
 import { ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { ApiError, OfflineError, api, onUnauthorized } from "./api";
 import { kvGet, kvSet } from "./db";
+import { setTemplateUser } from "./localTemplates";
 
 export interface User {
   id: number;
@@ -96,6 +97,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setStatus("out");
   }, []);
+
+  setTemplateUser(user); // vor den Kind-Komponenten: Vorlagen-Sichtbarkeit hängt am angemeldeten Benutzer
 
   const value = useMemo(
     () => ({ status, user, config, offline, expired, login, logout }),

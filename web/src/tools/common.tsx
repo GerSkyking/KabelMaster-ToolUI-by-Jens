@@ -1,9 +1,11 @@
 // Gemeinsame Bausteine der Werkzeug-Reiter (Konfiguration, Vorlagen, Tabellenvorschau, Export).
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
 import { OfflineError, api, errorText, fetchFile, saveBlob } from "../api";
 import { Backend, syncDataset } from "../sync";
-import { LocalTemplate, deleteTemplate, initialLocalConfig, listTemplates, rememberLastConfig, saveTemplate } from "../localTemplates";
+import { TemplateBar } from "./TemplateBar";
+
+export { TemplateBar };
+import { initialLocalConfig, rememberLastConfig } from "../localTemplates";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Config = Record<string, any>;
@@ -223,141 +225,6 @@ export function OutputPanel({ config, update }: { config: Config; update: (c: Co
         <label className="check"><input type="checkbox" checked={d.alternate_row_colors} onChange={(e) => setDisplay({ alternate_row_colors: e.target.checked })} />Zeilen abwechselnd färben</label>
         <label className="check"><input type="checkbox" checked={d.word_wrap} onChange={(e) => setDisplay({ word_wrap: e.target.checked })} />Zeilenumbruch</label>
       </div>
-    </details>
-  );
-}
-
-// ---- Vorlagen (global: Vorlagen/<Benutzer>/<Name>) ----
-
-interface TemplateInfo { id: number; name: string; owner: string; path: string; editable: boolean; tab_id: string }
-
-type TemplateBarProps = Parameters<typeof ServerTemplateBar>[0];
-
-/** In Projekten liegen Vorlagen auf dem Server; bei Dateien ohne Projekt (Werkzeuge) auf diesem Gerät. */
-export function TemplateBar(props: TemplateBarProps) {
-  const path = useLocation().pathname;
-  if (!path.startsWith("/tools/")) return <ServerTemplateBar {...props} />;
-  return <LocalTemplateBar {...props} fileId={Number(path.split("/")[2])} />;
-}
-
-function LocalTemplateBar({ tabId, config, columns, onApply, fileId }: TemplateBarProps & { fileId: number }) {
-  const [list, setList] = useState<LocalTemplate[]>(() => listTemplates(tabId));
-  const [selected, setSelected] = useState("");
-  const [name, setName] = useState("");
-  const [message, setMessage] = useState("");
-  const applied = readStorage<string>(`uwkm:applied:${-fileId}:${tabId}`);
-  const current = list.find((t) => t.id === selected);
-  const payload = (templateName: string) => ({ ...config, name: templateName, tab_id: tabId, column_names: columns });
-  const run = (action: () => string | void) => {
-    try { setMessage(action() || ""); } catch (e) { setMessage(errorText(e)); }
-    setList(listTemplates(tabId));
-  };
-  const importJson = async (file: File | undefined) => {
-    if (!file) return;
-    try {
-      const data = JSON.parse(await file.text());
-      const tpl = saveTemplate(tabId, String(data.name ?? file.name.replace(/\.json$/i, "")), { column_names: columns, ...data });
-      onApply(tpl.data);
-      setList(listTemplates(tabId));
-      setSelected(tpl.id);
-      setMessage(`Vorlage „${tpl.name}“ importiert und angewendet.`);
-    } catch (e) {
-      setMessage(errorText(e));
-    }
-  };
-  return (
-    <details className="card templates">
-      <summary>Vorlagen laden und speichern (auf diesem Gerät){applied ? ` – übernommen: ${applied}` : ""}</summary>
-      <div className="inline-form">
-        <label>Vorlage
-          <select value={selected} onChange={(e) => setSelected(e.target.value)}>
-            <option value="">– wählen –</option>
-            {list.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-        </label>
-        <button disabled={!current} onClick={() => run(() => { onApply(current!.data); return `Vorlage „${current!.name}“ angewendet.`; })}>Anwenden</button>
-        <button disabled={!current} onClick={() => run(() => { saveTemplate(tabId, current!.name, payload(current!.name)); return "Vorlage aktualisiert."; })}>Überschreiben</button>
-        <button className="danger" disabled={!current} onClick={() => confirm(`Vorlage „${current!.name}“ löschen?`) && run(() => { deleteTemplate(current!.id); setSelected(""); return "Vorlage gelöscht."; })}>Löschen</button>
-        <input placeholder="Neuer Name" value={name} onChange={(e) => setName(e.target.value)} />
-        <button disabled={!name.trim()} onClick={() => run(() => { const t = saveTemplate(tabId, name, payload(name.trim())); setSelected(t.id); setName(""); return `Vorlage „${t.name}“ gespeichert. Sie wird bei Dateien mit denselben Spalten automatisch übernommen.`; })}>Als neue Vorlage speichern</button>
-        <button onClick={() => saveBlob({ blob: new Blob([JSON.stringify(payload(current?.name ?? "Vorlage"), null, 2)], { type: "application/json" }), filename: `${current?.name ?? "Vorlage"}.json` })}>JSON-Export</button>
-        <label className="upload-inline">JSON-Import<input type="file" accept=".json" onChange={(e) => { void importJson(e.target.files?.[0]); e.target.value = ""; }} /></label>
-      </div>
-      {message && <p className="muted">{message}</p>}
-    </details>
-  );
-}
-
-function ServerTemplateBar({ tabId, config, columns, onApply }: { tabId: string; config: Config; columns: string[]; onApply: (data: Config) => void }) {
-  const [list, setList] = useState<TemplateInfo[]>([]);
-  const [selected, setSelected] = useState("");
-  const [name, setName] = useState("");
-  const [message, setMessage] = useState("");
-  const load = useCallback(async () => {
-    try {
-      setList(await api<TemplateInfo[]>(`/api/templates?tab_id=${tabId}`));
-    } catch (e) {
-      setMessage(errorText(e));
-    }
-  }, [tabId]);
-  useEffect(() => void load(), [load]);
-  const current = list.find((t) => String(t.id) === selected);
-  const payload = (templateName: string) => ({ ...config, name: templateName, tab_id: tabId, column_names: columns });
-
-  const run = async (action: () => Promise<void>, ok: string) => {
-    setMessage("");
-    try {
-      await action();
-      setMessage(ok);
-      await load();
-    } catch (e) {
-      setMessage(errorText(e));
-    }
-  };
-  const apply = () => run(async () => onApply((await api<{ data: Config }>(`/api/templates/${selected}`)).data), `Vorlage „${current?.name}“ angewendet.`);
-  const saveNew = () => run(async () => {
-    const t = await api<TemplateInfo>("/api/templates", { method: "POST", body: { name, tab_id: tabId, data: payload(name) } });
-    setSelected(String(t.id));
-  }, `Gespeichert unter Vorlagen/…/${name}.`);
-  const overwrite = () => run(async () => {
-    await api(`/api/templates/${selected}`, { method: "PUT", body: { name: current!.name, tab_id: tabId, data: payload(current!.name) } });
-  }, "Vorlage aktualisiert.");
-  const remove = () => run(async () => {
-    await api(`/api/templates/${selected}`, { method: "DELETE" });
-    setSelected("");
-  }, "Vorlage gelöscht.");
-  const exportJson = () => {
-    const blob = new Blob([JSON.stringify(payload(current?.name ?? "Vorlage"), null, 2)], { type: "application/json" });
-    saveBlob({ blob, filename: `${current?.name ?? "Vorlage"}.json` });
-  };
-  const importJson = (file: File | undefined) => {
-    if (!file) return;
-    void run(async () => {
-      const data = JSON.parse(await file.text());
-      onApply(data);
-      setName(String(data.name ?? file.name.replace(/\.json$/i, "")));
-    }, "Vorlage geladen (noch nicht gespeichert).");
-  };
-
-  return (
-    <details className="card templates">
-      <summary>Vorlagen laden und speichern</summary>
-      <div className="inline-form">
-        <label>Vorlage
-          <select value={selected} onChange={(e) => setSelected(e.target.value)}>
-            <option value="">– wählen –</option>
-            {list.map((t) => <option key={t.id} value={t.id}>{t.path}</option>)}
-          </select>
-        </label>
-        <button disabled={!selected} onClick={() => void apply()}>Anwenden</button>
-        <button disabled={!current?.editable} onClick={() => void overwrite()} title="Nur Besitzer oder Admin">Überschreiben</button>
-        <button className="danger" disabled={!current?.editable} onClick={() => void remove()}>Löschen</button>
-        <input placeholder="Neuer Name" value={name} onChange={(e) => setName(e.target.value)} />
-        <button disabled={!name.trim()} onClick={() => void saveNew()}>Als neue Vorlage speichern</button>
-        <button onClick={exportJson}>JSON-Export</button>
-        <label className="upload-inline">JSON-Import<input type="file" accept=".json" onChange={(e) => { importJson(e.target.files?.[0]); e.target.value = ""; }} /></label>
-      </div>
-      {message && <p className="muted">{message}</p>}
     </details>
   );
 }

@@ -51,7 +51,7 @@ def snapshot(db: Session, project_ids: list[int] | None = None) -> dict[str, Any
         projects.append({"slug": project.slug, "name": project.name, "description": project.description,
                          "members": [{"username": u, "role": r} for u, r in members], "datasets": datasets,
                          "notes": [{"title": n.title, "body": n.body, "by": n.updated_by} for n in project.notes]})
-    templates = [{"owner": t.owner_name, "tab_id": t.tab_id, "name": t.name, "data": t.data}
+    templates = [{"owner": t.owner_name, "tab_id": t.tab_id, "name": t.name, "shared": t.shared, "data": t.data}
                  for t in db.scalars(select(Template).order_by(Template.id))] if project_ids is None else []
     return {"projects": projects, "templates": templates}
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, true
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -150,7 +150,7 @@ class Conflict(Base):
 
 
 class Template(Base):
-    """Vorlage, global gespeichert unter Vorlagen/<Benutzer>/<Name>. Alle sehen sie, nur der Besitzer ändert."""
+    """Vorlage, global gespeichert unter Vorlagen/<Benutzer>/<Name>. shared: alle sehen sie, sonst nur der Besitzer. Ändern darf nur der Besitzer (oder Admin)."""
     __tablename__ = "templates"
     __table_args__ = (UniqueConstraint("owner_id", "tab_id", "name", name="uq_template"),)
 
@@ -160,6 +160,7 @@ class Template(Base):
     tab_id: Mapped[str] = mapped_column(String(30), index=True)
     name: Mapped[str] = mapped_column(String(200))
     data: Mapped[dict[str, Any]] = mapped_column(JsonType, default=dict)
+    shared: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())  # False = nur der Besitzer
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
