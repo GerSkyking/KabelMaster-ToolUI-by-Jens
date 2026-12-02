@@ -1,5 +1,5 @@
 ﻿// „Werkzeuge“: alle Reiter ohne Projekt – Datei vom Gerät wählen, sofort arbeiten; nichts wird hochgeladen.
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { saveBlob } from "../api";
 import { useAuth } from "../auth";
@@ -27,6 +27,35 @@ const TABS = [
   { id: "cable", label: "Kabelzug" }, { id: "overview", label: "Übersicht" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
+const toTab = (value: string | null): TabId => (TABS.some((t) => t.id === value) ? (value as TabId) : "search");
+
+const HINTS: Record<TabId, string> = {
+  search: "Liste nach einem Begriff durchsuchen, auf Wunsch nur exakte Treffer.",
+  batch: "Mehrere Begriffe auf einmal suchen, Treffer je Begriff.",
+  highlight: "Treffer farbig markieren und als Excel oder PDF speichern.",
+  kmk: "Kabelmarker-Etiketten als Raster-Excel, Kontrollliste und PDF.",
+  cabinet: "Schränke aus der Liste erkennen und einzeln oder gesammelt speichern.",
+  translate: "Werte aus einer zweiten Tabelle in die Liste eintragen.",
+  cable: "Gezogene Kabel eintragen und den Fortschritt verfolgen.",
+  overview: "Fortschritt je Querschnitt und Prognose ansehen.",
+};
+
+function ToolTabs({ active, onSelect }: { active: TabId; onSelect: (id: TabId) => void }) {
+  const nav = useRef<HTMLElement>(null);
+  // Am Handy ist die Leiste breiter als der Bildschirm: gewählten Reiter in die Mitte holen (ohne die Seite zu verschieben)
+  useEffect(() => {
+    const bar = nav.current;
+    const button = bar?.querySelector<HTMLElement>("button.active");
+    if (!bar || !button) return;
+    const offset = button.getBoundingClientRect().left - bar.getBoundingClientRect().left;
+    bar.scrollLeft += offset - (bar.clientWidth - button.clientWidth) / 2;
+  }, [active]);
+  return (
+    <nav ref={nav} className="tabs" aria-label="Werkzeug">
+      {TABS.map((t) => <button key={t.id} className={active === t.id ? "active" : ""} onClick={() => onSelect(t.id)}>{t.label}</button>)}
+    </nav>
+  );
+}
 
 async function saveAsExcel(key: string) {
   const t = await localListTable(key);
@@ -43,12 +72,15 @@ export function ToolsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const tab = toTab(params.get("tab"));
+  const label = TABS.find((t) => t.id === tab)!.label;
   const load = useCallback(async () => setLists(await listLocalLists()), []);
   useEffect(() => void load(), [load]);
 
   const open = async (file: File, table: Table) => {
     const key = await createLocalList(file.name.replace(/\.(xlsx|csv)$/i, ""), table);
-    navigate(`/tools/${key.slice(6)}`);
+    navigate(`/tools/${key.slice(6)}?tab=${tab}`);
   };
   const choose = async (file: File | undefined, sheet?: string) => {
     if (!file) return;
@@ -68,8 +100,11 @@ export function ToolsPage() {
   return (
     <div className="page-narrow">
       <h1>Werkzeuge</h1>
-      <p className="muted">Suche, Stapelsuche, Farbmarkierung, KMK, Schrank-Erkennung und mehr – ohne Projekt. Die Datei bleibt auf diesem Gerät und wird nicht hochgeladen; alles funktioniert auch ohne Verbindung.</p>
+      <p className="muted">Ohne Projekt: Werkzeug wählen, dann die Datei. Die Datei bleibt auf diesem Gerät und wird nicht hochgeladen; alles funktioniert auch ohne Verbindung.</p>
+      <ToolTabs active={tab} onSelect={(id) => setParams({ tab: id }, { replace: true })} />
       <section className="card">
+        <h3>{label}</h3>
+        <p className="muted">{HINTS[tab]}</p>
         <label className="button upload-inline wide-button">{busy ? "Datei wird gelesen …" : "Excel- oder CSV-Datei wählen"}
           <input type="file" accept=".xlsx,.csv" hidden disabled={busy} onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ""; }} />
         </label>
@@ -87,7 +122,7 @@ export function ToolsPage() {
           <ul className="plain">
             {lists.map((l) => (
               <li key={l.key} className="pkg">
-                <div className="pkg-main"><Link to={`/tools/${l.key.slice(6)}`}><b>{l.name}</b></Link><span className="muted">{l.rowCount} Zeilen · {l.columns.length} Spalten</span></div>
+                <div className="pkg-main"><Link to={`/tools/${l.key.slice(6)}?tab=${tab}`}><b>{l.name}</b></Link><span className="muted">{l.rowCount} Zeilen · {l.columns.length} Spalten</span></div>
                 <div className="pkg-meta">
                   <button onClick={() => void saveAsExcel(l.key)}>Als Excel speichern</button>
                   <button className="danger" onClick={() => confirm(`„${l.name}“ von diesem Gerät entfernen? Eintragungen darin gehen verloren.`) && void deleteLocalList(l.key).then(load)}>Entfernen</button>
@@ -108,8 +143,7 @@ export function ToolsFilePage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const [meta, setMeta] = useState<DatasetState | null | undefined>(undefined);
-  const requested = params.get("tab");
-  const tab: TabId = TABS.some((t) => t.id === requested) ? (requested as TabId) : "search";
+  const tab = toTab(params.get("tab"));
 
   useEffect(() => {
     let alive = true;
@@ -134,9 +168,7 @@ export function ToolsFilePage() {
     <div>
       <p className="crumbs"><Link to="/tools">Werkzeuge</Link> / <b>{meta.name}</b> <span className="chip">nur auf diesem Gerät</span>
         <button className="ghost" onClick={() => void saveAsExcel(key)}>Als Excel speichern</button></p>
-      <nav className="tabs">
-        {TABS.map((t) => <button key={t.id} className={tab === t.id ? "active" : ""} onClick={() => setParams({ tab: t.id })}>{t.label}</button>)}
-      </nav>
+      <ToolTabs active={tab} onSelect={(id) => setParams({ tab: id })} />
       <Suspense fallback={<p className="muted">Paket wird geladen …</p>}>
         {tab === "cable" && <CableView backend={backend} actions={null} />}
         {tab === "search" && <SearchTool {...props} />}
