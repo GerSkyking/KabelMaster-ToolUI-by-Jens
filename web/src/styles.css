@@ -392,3 +392,10 @@ a:hover { text-decoration: underline; }
 .pending-badge { font-size: 0.8rem; padding: 3px 10px; border-radius: 999px; text-decoration: none; background: rgba(255, 159, 10, 0.18); color: var(--warn); white-space: nowrap; }
 .pending-badge.bad { background: rgba(255, 69, 58, 0.16); color: var(--error); }
 .pending-badge:hover { text-decoration: none; filter: brightness(1.1); }
+/* Kopf-Navigation: nie abschneiden. Unter 1400 px nur die vier wichtigsten Bereiche + "Mehr". */
+header.top nav.top-nav a.more-link { display: none; }
+@media (max-width: 1400px) {
+  header.top nav.top-nav a.secondary { display: none; }
+  header.top nav.top-nav a.more-link { display: inline-block; }
+}
+@media (max-width: 1000px) { .brand small { display: none; } header.top .who { display: none; } }

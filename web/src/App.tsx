@@ -113,9 +113,11 @@ function Shell({ children }: { children: ReactNode }) {
       <header className="top">
         <Link to="/" className="brand"><span className="logo" aria-hidden="true">UW</span><span>Kabel-Master <small>ToolUI by Jens</small></span></Link>
         <nav className="top-nav" aria-label="Hauptnavigation">
-          {items.filter((i) => i.to !== "/account").map((i) => (
-            <NavLink key={i.to} to={i.to} end={i.to === "/"}>{i.label}</NavLink>
+          {items.filter((i) => i.to !== "/account").map((i, n) => (
+            <NavLink key={i.to} to={i.to} end={i.to === "/"} className={n >= 4 ? "secondary" : undefined}>{i.label}</NavLink>
           ))}
+          {/* Wenn nicht alles in eine Zeile passt: restliche Bereiche über „Mehr“ erreichbar statt abgeschnitten */}
+          <NavLink to="/more" className="more-link">Mehr</NavLink>
         </nav>
         <span className="spacer" />
         <PendingBadge />
