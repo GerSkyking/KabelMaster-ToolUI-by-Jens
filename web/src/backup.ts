@@ -4,6 +4,8 @@
 import { JournalEntry, OutboxEntry, QueuedAction, getDb, notifyLocalChange, onLocalChange } from "./db";
 import { unackedJournal } from "./journal";
 import { listActions } from "./actions";
+import { LocalTemplate, allTemplates, importTemplates } from "./localTemplates";
+import type { DatasetState, LocalRow } from "./db";
 
 export const SNAPSHOT_FORMAT = 1;
 
@@ -11,6 +13,9 @@ export interface PendingDataset { key: string; id: number; name: string; columns
 export interface Snapshot {
   format: number; createdAt: string; app: string;
   outbox: OutboxEntry[]; datasets: PendingDataset[]; actions: QueuedAction[]; journal: JournalEntry[];
+  /** Dateien ohne Projekt (Werkzeuge) – sie existieren nur auf dem Gerät und werden deshalb vollständig gesichert */
+  localLists?: { state: DatasetState; rows: LocalRow[] }[];
+  localTemplates?: LocalTemplate[];
 }
 
 export interface PendingSummary { rows: number; datasets: number; actionsPending: number; actionsFailed: number; unackedJournal: number }
@@ -31,21 +36,35 @@ export async function buildSnapshot(now = new Date()): Promise<Snapshot> {
   const db = await getDb();
   const datasets = (await db.getAll("datasets")).filter((d) => !d.key.startsWith("local:") && (d.settingsDirty || d.pendingColumns.length))
     .map((d) => ({ key: d.key, id: d.id, name: d.name, columns: d.columns, pendingColumns: d.pendingColumns, settings: d.settings as Record<string, unknown>, settingsDirty: d.settingsDirty }));
+  const localLists = [];
+  for (const state of (await db.getAll("datasets")).filter((d) => d.key.startsWith("local:"))) {
+    localLists.push({ state, rows: await db.getAllFromIndex("rows", "byDataset", state.key) });
+  }
   return {
+    localLists, localTemplates: allTemplates(),
     format: SNAPSHOT_FORMAT, createdAt: now.toISOString(), app: "UW Kabel-Master ToolUI",
     outbox: await db.getAll("outbox"), datasets,
     actions: (await listActions()).filter((a) => a.status !== "done"), journal: await unackedJournal(),
   };
 }
 
-export interface RestoreReport { rows: number; skippedRows: number; datasets: number; actions: number; journal: number }
+export interface RestoreReport { rows: number; skippedRows: number; datasets: number; actions: number; journal: number; localLists: number; templates: number }
 
 /** Schnappschuss einspielen: ergänzt nur, überschreibt nichts Neueres. Zeilen, die lokal fehlen, werden übersprungen (zuerst abgleichen). */
 export async function restoreSnapshot(input: unknown): Promise<RestoreReport> {
   const s = input as Partial<Snapshot>;
   if (!s || s.format !== SNAPSHOT_FORMAT || !Array.isArray(s.outbox) || !Array.isArray(s.actions)) throw new Error("Das ist keine gültige Sicherungsdatei dieser App.");
   const db = await getDb();
-  const rep: RestoreReport = { rows: 0, skippedRows: 0, datasets: 0, actions: 0, journal: 0 };
+  const rep: RestoreReport = { rows: 0, skippedRows: 0, datasets: 0, actions: 0, journal: 0, localLists: 0, templates: 0 };
+  for (const l of s.localLists ?? []) {
+    if (!l?.state?.key?.startsWith("local:") || (await db.get("datasets", l.state.key))) continue; // vorhandene nie überschreiben
+    const tx = db.transaction(["datasets", "rows"], "readwrite");
+    await tx.objectStore("datasets").put(l.state);
+    for (const r of l.rows) await tx.objectStore("rows").put({ ...r, dsKey: l.state.key });
+    await tx.done;
+    rep.localLists++;
+  }
+  rep.templates = importTemplates(s.localTemplates ?? []);
   for (const e of s.outbox) {
     const tx = db.transaction(["rows", "outbox"], "readwrite");
     const row = await tx.objectStore("rows").get([e.dsKey, e.id]);

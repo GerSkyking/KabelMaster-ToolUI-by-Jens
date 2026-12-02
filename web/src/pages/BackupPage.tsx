@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { discardAction, flushActions, listActions, retryAction } from "../actions";
 import {
   MirrorStatus, Snapshot, buildSnapshot, connectMirror, disconnectMirror, mirrorStatus, mirrorSupported, pendingSummary, PendingSummary,
@@ -56,13 +56,13 @@ export function BackupPage() {
   const download = () => run(async () => {
     const snap = await buildSnapshot();
     saveBlob({ blob: new Blob([JSON.stringify(snap, null, 1)], { type: "application/json" }), filename: `UW-Kabelmaster-Sicherung-${new Date().toISOString().slice(0, 10)}.json` });
-    return `Sicherung mit ${snap.outbox.length} Eintragung(en), ${snap.actions.length} Aktion(en) heruntergeladen.`;
+    return `Sicherung mit ${snap.outbox.length} Eintragung(en), ${snap.actions.length} Aktion(en), ${snap.localLists?.length ?? 0} Werkzeug-Datei(en) und ${snap.localTemplates?.length ?? 0} Vorlage(n) heruntergeladen.`;
   });
 
   const upload = (file?: File) => run(async () => {
     if (!file) return;
     const rep = await restoreSnapshot(JSON.parse(await file.text()) as Snapshot);
-    return `Eingespielt: ${rep.rows} Eintragung(en), ${rep.actions} Aktion(en), ${rep.datasets} Listeneinstellung(en)${rep.skippedRows ? `; ${rep.skippedRows} Zeile(n) fehlen auf diesem Gerät (zuerst die Liste öffnen, dann erneut einspielen)` : ""}.`;
+    return `Eingespielt: ${rep.rows} Eintragung(en), ${rep.actions} Aktion(en), ${rep.datasets} Listeneinstellung(en), ${rep.localLists} Werkzeug-Datei(en), ${rep.templates} Vorlage(n)${rep.skippedRows ? `; ${rep.skippedRows} Zeile(n) fehlen auf diesem Gerät (zuerst die Liste öffnen, dann erneut einspielen)` : ""}.`;
   });
 
   const fromJournal = () => run(async () => {
@@ -139,7 +139,7 @@ export function BackupPage() {
           </label>
           <button disabled={busy} title="Falls die Warteschlange beschädigt wurde: nicht abgeglichene Eintragungen aus dem Journal neu vormerken" onClick={() => void fromJournal()}>Aus Journal wiederherstellen</button>
         </div>
-        <p className="muted">Eine Sicherung enthält nur noch nicht abgeglichene Daten. Einspielen ergänzt nur und überschreibt nichts Neueres; es ist gefahrlos mehrfach möglich.</p>
+        <p className="muted">Eine Sicherung enthält alle noch nicht abgeglichenen Daten, deine Werkzeug-Dateien (ohne Projekt) und die Vorlagen auf diesem Gerät. Einspielen ergänzt nur und überschreibt nichts Neueres; es ist gefahrlos mehrfach möglich.</p>
       </section>
     </div>
   );

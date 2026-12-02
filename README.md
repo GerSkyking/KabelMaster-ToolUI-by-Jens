@@ -39,7 +39,8 @@ Schrank-Erkennung, Übersetzer, Übersicht. Jedes Paket ist ein eigener Baustein
 
 Unter **Werkzeuge** (`/tools`) wählst du eine `.xlsx`- oder `.csv`-Datei vom Gerät und arbeitest sofort mit allen Reitern (Einzel-/Stapelsuche, Farbmarkierung, KMK,
 Schrank-Erkennung, Übersetzer, Kabelzug, Übersicht). Die Datei **bleibt auf dem Gerät**, wird nicht hochgeladen, nicht abgeglichen und funktioniert offline. Eintragungen
-sicherst du mit **Als Excel speichern** zurück. Nicht möglich ohne Projekt: gemeinsame Vorlagen, Konflikte, Verlauf, Exportläufe und `.xls`. Die Anmeldung bleibt nötig.
+sicherst du mit **Als Excel speichern** zurück. **Vorlagen** (Spalten, Suchbegriffe, Farben, KMK-Einstellungen) liegen auf dem Gerät und werden bei Dateien mit denselben Spalten
+automatisch übernommen (sonst die zuletzt benutzten Einstellungen); JSON-Export/-Import ist mit den Projekt-Vorlagen kompatibel. Die Seite **Sicherung** sichert auch Werkzeug-Dateien und Vorlagen. Nicht möglich ohne Projekt: gemeinsame Vorlagen, Konflikte, Verlauf, Exportläufe und `.xls`. Die Anmeldung bleibt nötig.
 
 ## Datensicherheit (nichts geht verloren)
 

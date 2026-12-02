@@ -3,6 +3,7 @@ import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "re
 import { useLocation } from "react-router-dom";
 import { OfflineError, api, errorText, fetchFile, saveBlob } from "../api";
 import { Backend, syncDataset } from "../sync";
+import { LocalTemplate, deleteTemplate, initialLocalConfig, listTemplates, rememberLastConfig, saveTemplate } from "../localTemplates";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Config = Record<string, any>;
@@ -82,10 +83,21 @@ function writeStorage(key: string, value: unknown): void {
 }
 
 export function useToolConfig(datasetId: number, tab: string, columns: string[]) {
-  const [config, setConfig] = useState<Config>(() => reconcile({ ...defaults(columns), ...(readStorage<Config>(storageKey(datasetId, tab)) ?? {}) }, columns));
+  const [config, setConfig] = useState<Config>(() => {
+    let stored = readStorage<Config>(storageKey(datasetId, tab));
+    if (!stored && datasetId < 0) { // Datei ohne Projekt, erstes Öffnen: passende Vorlage bzw. zuletzt benutzte Einstellungen
+      const start = initialLocalConfig(tab, columns);
+      stored = start.data;
+      if (start.from) writeStorage(`uwkm:applied:${datasetId}:${tab}`, start.from);
+    }
+    return reconcile({ ...defaults(columns), ...(stored ?? {}) }, columns);
+  });
   const columnsKey = columns.join("\u0001");
   useEffect(() => setConfig((c) => reconcile(c, columns)), [columnsKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => writeStorage(storageKey(datasetId, tab), config), [config, datasetId, tab]);
+  useEffect(() => {
+    writeStorage(storageKey(datasetId, tab), config);
+    if (datasetId < 0) rememberLastConfig(tab, config);
+  }, [config, datasetId, tab]);
   const update = useCallback((partial: Config) => setConfig((c) => ({ ...c, ...partial })), []);
   const replace = useCallback((next: Config) => setConfig(reconcile({ ...defaults(columns), ...next }, columns)), [columns]);
   return { config, update, replace };
@@ -221,9 +233,59 @@ interface TemplateInfo { id: number; name: string; owner: string; path: string; 
 
 type TemplateBarProps = Parameters<typeof ServerTemplateBar>[0];
 
-/** Vorlagen liegen auf dem Server – bei Dateien ohne Projekt (Werkzeuge) entfällt die Leiste. */
+/** In Projekten liegen Vorlagen auf dem Server; bei Dateien ohne Projekt (Werkzeuge) auf diesem Gerät. */
 export function TemplateBar(props: TemplateBarProps) {
-  return useLocation().pathname.startsWith("/tools") ? null : <ServerTemplateBar {...props} />;
+  const path = useLocation().pathname;
+  if (!path.startsWith("/tools/")) return <ServerTemplateBar {...props} />;
+  return <LocalTemplateBar {...props} fileId={Number(path.split("/")[2])} />;
+}
+
+function LocalTemplateBar({ tabId, config, columns, onApply, fileId }: TemplateBarProps & { fileId: number }) {
+  const [list, setList] = useState<LocalTemplate[]>(() => listTemplates(tabId));
+  const [selected, setSelected] = useState("");
+  const [name, setName] = useState("");
+  const [message, setMessage] = useState("");
+  const applied = readStorage<string>(`uwkm:applied:${-fileId}:${tabId}`);
+  const current = list.find((t) => t.id === selected);
+  const payload = (templateName: string) => ({ ...config, name: templateName, tab_id: tabId, column_names: columns });
+  const run = (action: () => string | void) => {
+    try { setMessage(action() || ""); } catch (e) { setMessage(errorText(e)); }
+    setList(listTemplates(tabId));
+  };
+  const importJson = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      const tpl = saveTemplate(tabId, String(data.name ?? file.name.replace(/\.json$/i, "")), { column_names: columns, ...data });
+      onApply(tpl.data);
+      setList(listTemplates(tabId));
+      setSelected(tpl.id);
+      setMessage(`Vorlage „${tpl.name}“ importiert und angewendet.`);
+    } catch (e) {
+      setMessage(errorText(e));
+    }
+  };
+  return (
+    <details className="card templates">
+      <summary>Vorlagen laden und speichern (auf diesem Gerät){applied ? ` – übernommen: ${applied}` : ""}</summary>
+      <div className="inline-form">
+        <label>Vorlage
+          <select value={selected} onChange={(e) => setSelected(e.target.value)}>
+            <option value="">– wählen –</option>
+            {list.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+        </label>
+        <button disabled={!current} onClick={() => run(() => { onApply(current!.data); return `Vorlage „${current!.name}“ angewendet.`; })}>Anwenden</button>
+        <button disabled={!current} onClick={() => run(() => { saveTemplate(tabId, current!.name, payload(current!.name)); return "Vorlage aktualisiert."; })}>Überschreiben</button>
+        <button className="danger" disabled={!current} onClick={() => confirm(`Vorlage „${current!.name}“ löschen?`) && run(() => { deleteTemplate(current!.id); setSelected(""); return "Vorlage gelöscht."; })}>Löschen</button>
+        <input placeholder="Neuer Name" value={name} onChange={(e) => setName(e.target.value)} />
+        <button disabled={!name.trim()} onClick={() => run(() => { const t = saveTemplate(tabId, name, payload(name.trim())); setSelected(t.id); setName(""); return `Vorlage „${t.name}“ gespeichert. Sie wird bei Dateien mit denselben Spalten automatisch übernommen.`; })}>Als neue Vorlage speichern</button>
+        <button onClick={() => saveBlob({ blob: new Blob([JSON.stringify(payload(current?.name ?? "Vorlage"), null, 2)], { type: "application/json" }), filename: `${current?.name ?? "Vorlage"}.json` })}>JSON-Export</button>
+        <label className="upload-inline">JSON-Import<input type="file" accept=".json" onChange={(e) => { void importJson(e.target.files?.[0]); e.target.value = ""; }} /></label>
+      </div>
+      {message && <p className="muted">{message}</p>}
+    </details>
+  );
 }
 
 function ServerTemplateBar({ tabId, config, columns, onApply }: { tabId: string; config: Config; columns: string[]; onApply: (data: Config) => void }) {

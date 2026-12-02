@@ -1,6 +1,6 @@
-﻿// Dateien ohne Projekt: eine Excel-/CSV-Datei vom Gerät wird als lokale Liste abgelegt. Sie bleibt nur hier,
+// Dateien ohne Projekt: eine Excel-/CSV-Datei vom Gerät wird als lokale Liste abgelegt. Sie bleibt nur hier,
 // wird nie hochgeladen und funktioniert mit allen Reitern (auch offline).
-import { DatasetState, getDb, loadRows } from "./db";
+import { DatasetState, getDb, loadRows, notifyLocalChange } from "./db";
 import type { Table } from "./readTable";
 import { isLocalKey } from "./sync";
 
@@ -16,6 +16,7 @@ export async function createLocalList(name: string, table: Table, now = Date.now
   });
   for (let i = 0; i < table.rows.length; i++) await tx.objectStore("rows").put({ dsKey: key, id: i + 1, idx: i + 1, rev: 1, data: table.rows[i] });
   await tx.done;
+  notifyLocalChange(); // Sicherungsdatei aktualisieren
   return key;
 }
 
@@ -34,6 +35,7 @@ export async function deleteLocalList(key: string): Promise<void> {
   for (const k of await tx.objectStore("rows").index("byDataset").getAllKeys(key)) await tx.objectStore("rows").delete(k);
   await tx.objectStore("datasets").delete(key);
   await tx.done;
+  notifyLocalChange();
 }
 
 /** Aktueller Stand (inkl. Eintragungen) als Zeilen für den Excel-Download. */
