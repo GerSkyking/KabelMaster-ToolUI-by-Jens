@@ -1,5 +1,6 @@
 // Gemeinsame Bausteine der Werkzeug-Reiter (Konfiguration, Vorlagen, Tabellenvorschau, Export).
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { OfflineError, api, errorText, fetchFile, saveBlob } from "../api";
 import { Backend, syncDataset } from "../sync";
 
@@ -218,7 +219,14 @@ export function OutputPanel({ config, update }: { config: Config; update: (c: Co
 
 interface TemplateInfo { id: number; name: string; owner: string; path: string; editable: boolean; tab_id: string }
 
-export function TemplateBar({ tabId, config, columns, onApply }: { tabId: string; config: Config; columns: string[]; onApply: (data: Config) => void }) {
+type TemplateBarProps = Parameters<typeof ServerTemplateBar>[0];
+
+/** Vorlagen liegen auf dem Server – bei Dateien ohne Projekt (Werkzeuge) entfällt die Leiste. */
+export function TemplateBar(props: TemplateBarProps) {
+  return useLocation().pathname.startsWith("/tools") ? null : <ServerTemplateBar {...props} />;
+}
+
+function ServerTemplateBar({ tabId, config, columns, onApply }: { tabId: string; config: Config; columns: string[]; onApply: (data: Config) => void }) {
   const [list, setList] = useState<TemplateInfo[]>([]);
   const [selected, setSelected] = useState("");
   const [name, setName] = useState("");
@@ -335,6 +343,7 @@ export function useToolApi(backend: Backend, datasetId: number, tool: string) {
   const offlineText = "Die Werkzeuge brauchen eine Verbindung zum Server.";
 
   const preview = useCallback(async <T,>(body: object): Promise<T | null> => {
+    if (backend.local) return null; // Datei ohne Projekt: Vorschau rechnet nur im Gerät
     setBusy(true);
     setError("");
     try {
@@ -346,14 +355,14 @@ export function useToolApi(backend: Backend, datasetId: number, tool: string) {
     } finally {
       setBusy(false);
     }
-  }, [datasetId, tool, flush]);
+  }, [backend, datasetId, tool, flush]);
 
   /** Online: Export vom Server. Offline (oder Server nicht erreichbar): `local` erzeugt die Datei im Gerät. */
   const exportFile = useCallback(async (body: object, fallback: string, local?: () => Promise<void> | void) => {
     setBusy(true);
     setError("");
     try {
-      if (local && !navigator.onLine) { await local(); return null; }
+      if (local && (backend.local || !navigator.onLine)) { await local(); return null; }
       await flush();
       const file = await fetchFile(`/api/datasets/${datasetId}/tools/${tool}/export`, body, fallback);
       saveBlob(file);
@@ -368,7 +377,7 @@ export function useToolApi(backend: Backend, datasetId: number, tool: string) {
     } finally {
       setBusy(false);
     }
-  }, [datasetId, tool, flush]);
+  }, [backend, datasetId, tool, flush]);
 
   return { busy, error, setError, preview, exportFile };
 }

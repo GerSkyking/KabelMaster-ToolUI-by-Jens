@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { diffManifests, hasUpdates, type Manifest } from "./packages";
 import { visibleNav, tabBarItems } from "./navigation";
 import { FULL_FEATURES } from "./edition";
@@ -32,7 +32,7 @@ describe("Navigation je Ausgabe", () => {
     expect(labels).toContain("Projekte");
     expect(labels).not.toContain("Einkauf");
     expect(labels).not.toContain("Verwaltung");
-    expect(tabBarItems(visibleNav(light, false)).map((i) => i.label)).toEqual(["Projekte", "Excel-Tools"]);
+    expect(tabBarItems(visibleNav(light, false)).map((i) => i.label)).toEqual(["Projekte", "Werkzeuge", "Excel-Tools"]);
   });
   it("Voll zeigt Verwaltung nur für Admins", () => {
     const full = { edition: "full" as const, features: FULL_FEATURES };

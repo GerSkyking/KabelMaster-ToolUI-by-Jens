@@ -18,7 +18,7 @@ export interface PendingSummary { rows: number; datasets: number; actionsPending
 export async function pendingSummary(): Promise<PendingSummary> {
   const db = await getDb();
   const outbox = await db.getAll("outbox");
-  const datasets = (await db.getAll("datasets")).filter((d) => d.settingsDirty || d.pendingColumns.length);
+  const datasets = (await db.getAll("datasets")).filter((d) => !d.key.startsWith("local:") && (d.settingsDirty || d.pendingColumns.length));
   const actions = await listActions();
   return {
     rows: outbox.length, datasets: datasets.length,
@@ -29,7 +29,7 @@ export async function pendingSummary(): Promise<PendingSummary> {
 
 export async function buildSnapshot(now = new Date()): Promise<Snapshot> {
   const db = await getDb();
-  const datasets = (await db.getAll("datasets")).filter((d) => d.settingsDirty || d.pendingColumns.length)
+  const datasets = (await db.getAll("datasets")).filter((d) => !d.key.startsWith("local:") && (d.settingsDirty || d.pendingColumns.length))
     .map((d) => ({ key: d.key, id: d.id, name: d.name, columns: d.columns, pendingColumns: d.pendingColumns, settings: d.settings as Record<string, unknown>, settingsDirty: d.settingsDirty }));
   return {
     format: SNAPSHOT_FORMAT, createdAt: now.toISOString(), app: "UW Kabel-Master ToolUI",

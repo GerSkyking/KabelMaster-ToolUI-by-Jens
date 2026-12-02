@@ -18,6 +18,7 @@ import { PackagesPage } from "./pages/PackagesPage";
 import { ProjectPage } from "./pages/ProjectPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { SharePage } from "./pages/SharePage";
+import { ToolsFilePage, ToolsPage } from "./pages/ToolsPage";
 import { backendForKey, keysWithPendingChanges, syncDataset } from "./sync";
 
 // Selten genutzte Bereiche werden erst beim ersten Öffnen geladen (und danach offline bereitgehalten)
@@ -171,6 +172,8 @@ export function App() {
       <Route path="/worklog" element={<Page feature="worklog"><WorklogPage /></Page>} />
       <Route path="/templates" element={<Page feature="templates"><TemplatesPage /></Page>} />
       <Route path="/packages" element={<Page><PackagesPage /></Page>} />
+      <Route path="/tools" element={<Page feature="tools"><ToolsPage /></Page>} />
+      <Route path="/tools/:id" element={<Page feature="tools"><ToolsFilePage /></Page>} />
       <Route path="/backup" element={<Page><BackupPage /></Page>} />
       <Route path="/more" element={<Page><More /></Page>} />
       <Route path="/help" element={<Page><HelpPage /></Page>} />

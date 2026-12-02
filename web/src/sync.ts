@@ -7,7 +7,12 @@ export interface Backend {
   key: string;
   base: string; // "/api/datasets/5" oder "/api/share/<token>"
   share: boolean;
+  /** Datei vom Gerät ohne Projekt: bleibt nur im Gerät, wird nie mit dem Server abgeglichen */
+  local?: boolean;
 }
+
+export const isLocalKey = (key: string): boolean => key.startsWith("local:");
+export const localBackend = (key: string): Backend => ({ key, base: "", share: false, local: true });
 
 export const datasetBackend = (id: number): Backend => ({ key: `ds:${id}`, base: `/api/datasets/${id}`, share: false });
 export const shareBackend = (token: string): Backend => ({
@@ -61,6 +66,7 @@ const running = new Map<string, Promise<SyncReport>>();
 
 /** Ein Abgleich je Liste gleichzeitig: Seite, Hintergrund-Abgleich und Knopf teilen sich denselben Lauf. */
 export function syncDataset(b: Backend): Promise<SyncReport> {
+  if (b.local) return Promise.resolve({ pushed: 0, conflicts: [], errors: [] });
   const current = running.get(b.key);
   if (current) return current;
   const run = runSync(b).finally(() => running.delete(b.key));
@@ -81,7 +87,7 @@ export async function keysWithPendingChanges(): Promise<string[]> {
   const keys = new Set<string>();
   for (const e of await db.getAll("outbox")) keys.add(e.dsKey);
   for (const d of await db.getAll("datasets")) if (d.settingsDirty || d.pendingColumns.length) keys.add(d.key);
-  return [...keys];
+  return [...keys].filter((k) => !isLocalKey(k));
 }
 
 async function runSync(b: Backend): Promise<SyncReport> {

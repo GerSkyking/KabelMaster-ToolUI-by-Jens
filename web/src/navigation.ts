@@ -5,6 +5,7 @@ export interface NavItem { to: string; label: string; icon: string; feature: str
 
 export const NAV: NavItem[] = [
   { to: "/", label: "Projekte", icon: "projects", feature: "projects", primary: true },
+  { to: "/tools", label: "Werkzeuge", icon: "templates", feature: "tools", primary: true },
   { to: "/excel", label: "Excel-Tools", icon: "tools", feature: "tools", primary: true },
   { to: "/shop", label: "Einkauf", icon: "shop", feature: "shop", primary: true },
   { to: "/schedule", label: "Kalender", icon: "schedule", feature: "schedule" },

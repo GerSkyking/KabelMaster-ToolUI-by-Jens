@@ -11,7 +11,7 @@ import { useLocalRows } from "../useLocalRows";
 import { saveFiles } from "../exportFiles";
 import { buildStem } from "../exportModel";
 import { kmkFiles } from "../kmkExport";
-import type { KmkConfigM } from "../kmkPdf";
+import { KmkConfigM, generateKmkPdf } from "../kmkPdf";
 import {
   ColumnCfg, ColumnPanel, Config, FormatChoice, GlobalFieldsPanel, Notice, TemplateBar, TermList, requestBody,
   useDebounced, useGlobals, useRequestKey, useToolApi, useToolConfig,
@@ -80,6 +80,7 @@ export function KmkTool(props: ToolProps) {
   });
 
   const loadRuns = useCallback(async () => {
+    if (backend.local) return; // ohne Projekt gibt es keine Exportläufe auf dem Server
     try {
       const list = await api<Run[]>(`/api/datasets/${datasetId}/kmk/runs`);
       setRuns(list);
@@ -111,6 +112,11 @@ export function KmkTool(props: ToolProps) {
   useEffect(() => setPreview({ ...local, warnings: fitWarnings }), [local, fitWarnings]);
 
   useDebounced(() => {
+    if (backend.local) { // Format-Warnungen direkt im Gerät aus dem PDF-Layout
+      const { groups } = buildGroups(visibleRows, searchColumns(config), config.batch_search_terms, labelCols, !!config.exact_match);
+      setFitWarnings(groups.length ? generateKmkPdf(groups, kmk as KmkConfigM).warnings : []);
+      return;
+    }
     if (!navigator.onLine) return;
     void toolApi.preview<Preview>(requestBody(effectiveConfig(), globals, { hide_labeled: hideLabeled })).then((r) => r && setFitWarnings(r.warnings));
   }, [key]);
@@ -154,7 +160,7 @@ export function KmkTool(props: ToolProps) {
     if (run.localIds) {
       try {
         const n = unmark ? 0 : await markLabeledLocal(backend.key, run.localIds, target as "1" | "2" | "both", shortDate());
-        setMessage(`${n} Kabel als beschriftet markiert (${TARGET_LABEL[target]}) – wird bei Verbindung abgeglichen.`);
+        setMessage(`${n} Kabel als beschriftet markiert (${TARGET_LABEL[target]})${backend.local ? " – nur auf diesem Gerät (Datei ohne Projekt)." : " – wird bei Verbindung abgeglichen."}`);
         await syncDataset(backend).catch(() => undefined);
         setDialogRun(null);
       } catch (e) {
@@ -303,7 +309,7 @@ export function KmkTool(props: ToolProps) {
             {preview && !preview.groups.length && <p className="muted">Keine Treffer – Suchbegriffe und Suchspalten prüfen.</p>}
           </section>
 
-          <section className="card">
+          <section className="card" hidden={!!backend.local}>
             <h3>Exportläufe</h3>
             <ul className="plain runs">
               {runs.map((run) => (

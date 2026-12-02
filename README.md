@@ -35,6 +35,12 @@ Schrank-Erkennung, Übersetzer, Übersicht. Jedes Paket ist ein eigener Baustein
   Dateien aus dem Arbeitsverzeichnis des Servers (auch .xls) werden beim ersten Auswählen **online** komplett zwischengespeichert und sind danach offline als Übersetzer-Quelle nutzbar;
   nie online gewählte Server-Dateien brauchen einmal Verbindung.
 
+## Werkzeuge ohne Projekt
+
+Unter **Werkzeuge** (`/tools`) wählst du eine `.xlsx`- oder `.csv`-Datei vom Gerät und arbeitest sofort mit allen Reitern (Einzel-/Stapelsuche, Farbmarkierung, KMK,
+Schrank-Erkennung, Übersetzer, Kabelzug, Übersicht). Die Datei **bleibt auf dem Gerät**, wird nicht hochgeladen, nicht abgeglichen und funktioniert offline. Eintragungen
+sicherst du mit **Als Excel speichern** zurück. Nicht möglich ohne Projekt: gemeinsame Vorlagen, Konflikte, Verlauf, Exportläufe und `.xls`. Die Anmeldung bleibt nötig.
+
 ## Datensicherheit (nichts geht verloren)
 
 Mehrere unabhängige Schichten sichern Eingaben, die noch nicht beim Server sind (Seite **Sicherung** in der App, im Kopf zeigt „n wartet“ den Stand):

@@ -118,6 +118,13 @@ export async function editRow(dsKey: string, rowId: number, patch: Record<string
   const tx = db.transaction(["rows", "outbox", "journal"], "readwrite");
   const row = await tx.objectStore("rows").get([dsKey, rowId]);
   if (!row) throw new Error("Zeile nicht gefunden");
+  if (dsKey.startsWith("local:")) { // Datei ohne Projekt: nur die Zeile ändern, nichts zum Abgleich vormerken
+    const changed: LocalRow = { ...row, data: { ...row.data, ...patch } };
+    await tx.objectStore("rows").put(changed);
+    await tx.done;
+    notifyLocalChange();
+    return changed;
+  }
   const entry: OutboxEntry =
     (await tx.objectStore("outbox").get([dsKey, rowId])) ??
     { dsKey, id: rowId, base_rev: row.rev, base: {}, patch: {}, ver: 0 };

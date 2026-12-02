@@ -61,12 +61,12 @@ function readSettings(datasetId: number): Settings {
 export function TranslateTool({ backend, datasetId, name, projectId, columns, settings }: ToolProps) {
   const { rows: ownRows } = useLocalRows(backend);
   // Ohne Verbindung rechnet der Übersetzer im Gerät; Quelle sind dann andere, hier gespeicherte Listen des Projekts
-  const [offline, setOffline] = useState(!navigator.onLine);
+  const [offline, setOffline] = useState(!!backend.local || !navigator.onLine);
   const [localFile, setLocalFile] = useState<{ name: string; table: Table } | null>(null); // ohne Server im Gerät gelesene Datei
   const [cachedFile, setCachedFile] = useState<Table | null>(null); // früher online gewählte Server-Datei aus dem Zwischenspeicher
   const [localLists, setLocalLists] = useState<LocalList[]>([]);
   useEffect(() => {
-    const on = () => setOffline(false), off = () => setOffline(true);
+    const on = () => setOffline(!!backend.local), off = () => setOffline(true);
     window.addEventListener("online", on); window.addEventListener("offline", off);
     return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
   }, []);
@@ -95,6 +95,7 @@ export function TranslateTool({ backend, datasetId, name, projectId, columns, se
   }, [cfg, datasetId]);
 
   const loadSources = useCallback(async () => {
+    if (backend.local) return;
     try {
       setSources(await api<Sources>(`/api/datasets/${datasetId}/translate/sources`));
     } catch (e) {
@@ -355,7 +356,8 @@ export function TranslateTool({ backend, datasetId, name, projectId, columns, se
   return (
     <div className="tool">
       <Notice error={error} />
-      {offline && <div className="banner">Ohne Verbindung: Quelle sind die auf diesem Gerät gespeicherten Listen dieses Projekts. Eintragen und Excel funktionieren; die Quelle darf auch eine hier gewählte .xlsx/.csv-Datei sein (unten „Datei hochladen“). Rückgängig braucht Verbindung.</div>}
+      {backend.local && <div className="banner">Datei ohne Projekt: Wähle unten bei „Datei hochladen“ die zweite Tabelle (.xlsx oder .csv) von deinem Gerät – es wird nichts hochgeladen.</div>}
+      {offline && !backend.local && <div className="banner">Ohne Verbindung: Quelle sind die auf diesem Gerät gespeicherten Listen dieses Projekts. Eintragen und Excel funktionieren; die Quelle darf auch eine hier gewählte .xlsx/.csv-Datei sein (unten „Datei hochladen“). Rückgängig braucht Verbindung.</div>}
       <TemplateBar tabId="translate" config={cfg} columns={columns} onApply={applyTemplate} />
 
       <section className="card">
