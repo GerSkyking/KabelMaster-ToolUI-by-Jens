@@ -6,26 +6,27 @@ import { useAuth } from "./auth";
 import { PendingSummary, pendingSummary, startMirror } from "./backup";
 import { onLocalChange } from "./db";
 import { pruneJournal } from "./journal";
-import { BackupPage } from "./pages/BackupPage";
 import { Icon } from "./components/Icon";
 import { hasFeature, useEdition } from "./edition";
 import { NavItem, tabBarItems, visibleNav } from "./navigation";
-import { AccountPage } from "./pages/AccountPage";
-import { DatasetPage } from "./pages/DatasetPage";
-import { HelpPage } from "./pages/HelpPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MorePage } from "./pages/MorePage";
-import { PackagesPage } from "./pages/PackagesPage";
-import { ProjectPage } from "./pages/ProjectPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
-import { SharePage } from "./pages/SharePage";
-import { ToolsFilePage, ToolsPage } from "./pages/ToolsPage";
 import { syncTemplates } from "./localTemplates";
 import { backendForKey, keysWithPendingChanges, syncDataset } from "./sync";
 
 // Selten genutzte Bereiche werden erst beim ersten Öffnen geladen (und danach offline bereitgehalten)
 const lazyPage = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) =>
   lazy(async () => ({ default: (await load())[name] }));
+const AccountPage = lazyPage(() => import("./pages/AccountPage"), "AccountPage");
+const BackupPage = lazyPage(() => import("./pages/BackupPage"), "BackupPage");
+const DatasetPage = lazyPage(() => import("./pages/DatasetPage"), "DatasetPage");
+const HelpPage = lazyPage(() => import("./pages/HelpPage"), "HelpPage");
+const PackagesPage = lazyPage(() => import("./pages/PackagesPage"), "PackagesPage");
+const ProjectPage = lazyPage(() => import("./pages/ProjectPage"), "ProjectPage");
+const SharePage = lazyPage(() => import("./pages/SharePage"), "SharePage");
+const ToolsPage = lazyPage(() => import("./pages/ToolsPage"), "ToolsPage");
+const ToolsFilePage = lazyPage(() => import("./pages/ToolsPage"), "ToolsFilePage");
 const AdminPage = lazyPage(() => import("./pages/AdminPage"), "AdminPage");
 const BoardPage = lazyPage(() => import("./pages/BoardPage"), "BoardPage");
 const ExcelToolsPage = lazyPage(() => import("./pages/ExcelToolsPage"), "ExcelToolsPage");
@@ -165,7 +166,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/s/:token" element={<SharePage />} />
+      <Route path="/s/:token" element={<Suspense fallback={<p className="muted pad">Lade …</p>}><SharePage /></Suspense>} />
       <Route path="/" element={<Page><ProjectsPage /></Page>} />
       <Route path="/projects/:id" element={<Page><ProjectPage /></Page>} />
       <Route path="/datasets/:id" element={<Page><DatasetPage /></Page>} />

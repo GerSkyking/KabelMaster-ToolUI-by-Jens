@@ -16,7 +16,21 @@
     --glass: rgba(28, 28, 30, 0.8); --seg: rgba(118, 118, 128, 0.24); --focus: rgba(64, 156, 255, 0.45);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   }
-}* { box-sizing: border-box; }
+}
+
+/* Bleibt in Hell und Dunkel gleich: Papier und Tabellenblatt sehen aus wie das Dokument, Zettel und Termine behalten ihre Farbe */
+:root {
+  --on-color: #fff; --danger-bg: #c9001a; --brand-gradient: linear-gradient(145deg, #3a9bff, #0058c8);
+  --warn-bg: rgba(255, 159, 10, 0.16); --error-bg: rgba(255, 69, 58, 0.14);
+  --paper: #fff; --paper-ink: #000; --sheet-ink: #111; --sheet-muted: #555; --sheet-line: #d4d4d4; --sheet-head: #f3f3f3; --sheet-stripe: #f0f0f0;
+  --print-desk: #8a8a90; --scroll-thumb: rgba(128, 128, 136, 0.65); --grip: rgba(128, 128, 136, 0.45);
+  --sticky-ink: #1b1b1b; --sticky-head: rgba(0, 0, 0, 0.08);
+  --sticky-yellow: #fde68a; --sticky-green: #bbf7d0; --sticky-blue: #bfdbfe; --sticky-pink: #fbcfe8; --sticky-orange: #fed7aa; --sticky-gray: #e5e7eb;
+  --event-blue: #2563eb; --event-green: #15803d; --event-red: #b91c1c; --event-orange: #c2410c; --event-purple: #7e22ce; --event-gray: #64748b;
+  --shadow-chip: 0 1px 3px rgba(0, 0, 0, 0.18); --shadow-note: 0 3px 8px rgba(0, 0, 0, 0.22); --shadow-pop: 0 6px 20px rgba(0, 0, 0, 0.2);
+  --shadow-paper: 0 4px 16px rgba(0, 0, 0, 0.3); --shadow-dialog: 0 18px 48px rgba(0, 0, 0, 0.3); --backdrop: rgba(0, 0, 0, 0.45);
+}
+* { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 a { color: var(--accent); }
 h1 { font-size: 1.5rem; margin: 0.5rem 0; }
@@ -96,7 +110,7 @@ table.data th { position: sticky; padding-right: 14px; }
 /* Mehrfachauswahl-Dropdown (Querschnitt) */
 .multi { position: relative; }
 .multi-pop { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; width: min(300px, calc(100vw - 24px)); display: grid; gap: 8px; padding: 10px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); }
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-pop); }
 .multi-actions { display: flex; gap: 6px; } .multi-actions button { flex: 1; min-height: 34px; padding: 4px 8px; }
 .multi-list { display: grid; gap: 2px; max-height: 260px; overflow: auto; }
 .multi-list label.check { padding: 6px 4px; border-radius: 6px; cursor: pointer; flex-wrap: nowrap; }
@@ -137,8 +151,8 @@ details summary { cursor: pointer; color: var(--muted); }
 /* Reiter und Werkzeuge */
 .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 8px 0 12px; border-bottom: 1px solid var(--line); }
 .tabs button { border-radius: 8px 8px 0 0; border-bottom: none; background: transparent; }
-.tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-.badge { background: var(--error); color: #fff; border-radius: 10px; padding: 0 6px; margin-left: 6px; font-size: 0.75rem; }
+.tabs button.active { background: var(--accent); color: var(--on-color); border-color: var(--accent); }
+.badge { background: var(--error); color: var(--on-color); border-radius: 10px; padding: 0 6px; margin-left: 6px; font-size: 0.75rem; }
 .tool { display: grid; gap: 12px; }
 .tool-grid { display: grid; gap: 12px; }
 @media (min-width: 1100px) { .tool-grid { grid-template-columns: minmax(380px, 5fr) 6fr; align-items: start; } }
@@ -154,7 +168,7 @@ details summary { cursor: pointer; color: var(--muted); }
 .sep-row td { height: 6px; padding: 0; background: var(--line); }
 .preview-head { margin: 0 0 6px; }
 .kmk-labels { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
-.kmk-label { width: 150px; border: 1px solid var(--text); border-radius: 2px; font-size: 0.7rem; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; overflow: hidden; background: #fff; color: #000; }
+.kmk-label { width: 150px; border: 1px solid var(--text); border-radius: 2px; font-size: 0.7rem; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; overflow: hidden; background: var(--paper); color: var(--paper-ink); }
 .dialog { display: grid; gap: 8px; }
 .bar-cell { white-space: nowrap; } .bar-cell .bar { display: inline-block; width: 90px; height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; margin-right: 6px; vertical-align: middle; }
 .bar-cell .bar > div { height: 100%; background: var(--accent); }
@@ -295,8 +309,8 @@ main { padding-top: 16px; }
 header.top { background: var(--glass); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
   border-bottom: 1px solid var(--line); gap: 14px; flex-wrap: nowrap; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; }
-.brand .logo { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: #fff; font-size: 0.8rem; font-weight: 700;
-  background: linear-gradient(145deg, #3a9bff, #0058c8); }
+.brand .logo { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: var(--on-color); font-size: 0.8rem; font-weight: 700;
+  background: var(--brand-gradient); }
 header.top nav.top-nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 header.top nav.top-nav::-webkit-scrollbar { display: none; }
 header.top nav.top-nav a { padding: 6px 12px; border-radius: 999px; text-decoration: none; color: var(--muted); font-size: 0.92rem; white-space: nowrap; transition: background 0.15s, color 0.15s; }
@@ -339,13 +353,13 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline
 .card h3 { font-size: 1.02rem; }
 .banner { border-radius: var(--radius-s); }
 .chip { border-radius: 999px; padding: 2px 10px; background: var(--seg); border-color: transparent; }
-.chip.ok { background: var(--done); } .chip.warn { background: rgba(255, 159, 10, 0.16); } .chip.off { background: rgba(255, 69, 58, 0.14); }
+.chip.ok { background: var(--done); } .chip.warn { background: var(--warn-bg); } .chip.off { background: var(--error-bg); }
 
 /* Reiter einer Liste: Segmentsteuerung */
 .tabs { border-bottom: none; background: var(--seg); padding: 3px; border-radius: 12px; gap: 2px; margin: 6px 0 14px; }
 .tabs button { border: none; border-radius: 9px; background: transparent; color: var(--muted); min-height: 36px; padding: 6px 14px; font-weight: 500; }
 .tabs button:hover:not(:disabled) { color: var(--text); }
-.tabs button.active { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); font-weight: 600; }
+.tabs button.active { background: var(--panel); color: var(--text); box-shadow: var(--shadow-chip); font-weight: 600; }
 .subnav a { border-radius: 999px; }
 
 /* Tabellen: ruhig, mit feinen Linien */
@@ -358,8 +372,8 @@ tbody tr:hover { background: var(--seg); }
 .login { max-width: 400px; margin: 10vh auto 0; text-align: center; }
 .login h1 { font-size: 1.7rem; margin-bottom: 20px; }
 .login form { text-align: left; }
-.login .logo-big { width: 68px; height: 68px; border-radius: 18px; margin: 0 auto 14px; display: grid; place-items: center; color: #fff;
-  font-size: 1.5rem; font-weight: 700; background: linear-gradient(145deg, #3a9bff, #0058c8); box-shadow: var(--shadow); }
+.login .logo-big { width: 68px; height: 68px; border-radius: 18px; margin: 0 auto 14px; display: grid; place-items: center; color: var(--on-color);
+  font-size: 1.5rem; font-weight: 700; background: var(--brand-gradient); box-shadow: var(--shadow); }
 
 /* Pakete, Mehr */
 .status-card { display: flex; gap: 12px 24px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
@@ -391,8 +405,8 @@ a:hover { text-decoration: underline; }
   .cards { grid-template-columns: 1fr; }
 }
 /* Hinweis "n wartet" (noch nicht abgeglichen) */
-.pending-badge { font-size: 0.8rem; padding: 3px 10px; border-radius: 999px; text-decoration: none; background: rgba(255, 159, 10, 0.18); color: var(--warn); white-space: nowrap; }
-.pending-badge.bad { background: rgba(255, 69, 58, 0.16); color: var(--error); }
+.pending-badge { font-size: 0.8rem; padding: 3px 10px; border-radius: 999px; text-decoration: none; background: var(--warn-bg); color: var(--warn); white-space: nowrap; }
+.pending-badge.bad { background: var(--error-bg); color: var(--error); }
 .pending-badge:hover { text-decoration: none; filter: brightness(1.1); }
 /* Kopf-Navigation: nie abschneiden. Unter 1400 px nur die vier wichtigsten Bereiche + "Mehr". */
 header.top nav.top-nav a.more-link { display: none; }

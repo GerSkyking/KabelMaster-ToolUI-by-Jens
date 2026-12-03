@@ -33,6 +33,7 @@ export default defineConfig({
       },
     }),
   ],
+  build: { rollupOptions: { output: { manualChunks: { vendor: ["react", "react-dom", "react-router-dom", "idb"] } } } },
   server: { proxy: { "/api": "http://localhost:8000" } },
   test: { environment: "node", include: ["src/**/*.test.ts"] },
 });
