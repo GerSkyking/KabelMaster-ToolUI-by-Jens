@@ -326,6 +326,8 @@ button, .button { border-radius: var(--radius-s); border-color: var(--line); bac
 button:hover:not(:disabled), .button:hover { border-color: var(--accent); }
 button:active:not(:disabled) { transform: scale(0.98); }
 button.primary:hover:not(:disabled), .button:hover { filter: brightness(1.06); }
+/* als Knopf dargestellte Links und Datei-Auswahlen bleiben gefüllt (sonst weiße Schrift auf hellem Grund) */
+.button:not(.secondary-button) { background: var(--accent-bg); border-color: var(--accent-bg); color: var(--accent-text); }
 button.danger { color: var(--error); }
 input, select, textarea { border-radius: var(--radius-s); border-color: var(--line); }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
