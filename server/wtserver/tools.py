@@ -149,7 +149,7 @@ def batch_payload(frame: pd.DataFrame, config: dict[str, Any], globals_in: dict 
         matched[name] = [separator_text.join(values.get(i, [])) for i in matched.index]
         if all(c.name != name for c in columns):
             columns.append(ColumnConfig(name=name, output_enabled=True,
-                                        output_order=max((c.output_order for c in columns), default=-1) + 1, width_px=140))
+                                        output_order=max((c.output_order for c in columns), default=-1) + 1, width_px=generated_width(config, name, 140)))
     sort, separator, display = _sections(config)
     settings = GlobalSettings.from_dict(globals_in)
     return ExportPayloadBuilder().build(matched, None, columns, sort, separator, display,
@@ -178,6 +178,14 @@ def highlight_payload(frame: pd.DataFrame, config: dict[str, Any], globals_in: d
     return payload
 
 
+def generated_width(config: dict[str, Any], name: str, fallback: int) -> int:
+    """Breite einer erzeugten Spalte (Ergebnis, Schrank, X-Feld): in der Vorschau gezogen, sonst der Standard."""
+    try:
+        return int((config.get("generated_widths") or {}).get(name) or fallback)
+    except (TypeError, ValueError):
+        return fallback
+
+
 def cabinet_setup(frame: pd.DataFrame, config: dict[str, Any]):
     cab = config.get("cabinet_config") or {}
     columns = column_configs(config, list(frame.columns))
@@ -201,7 +209,7 @@ def cabinet_payload(frame: pd.DataFrame, config: dict[str, Any], globals_in: dic
     part = frame.loc[indices].copy()
     if cab.get("cabinet_column", True) and CABINET_COLUMN_NAME not in part.columns:
         part[CABINET_COLUMN_NAME] = cabinet
-        columns.append(ColumnConfig(name=CABINET_COLUMN_NAME, output_enabled=True, width_px=80,
+        columns.append(ColumnConfig(name=CABINET_COLUMN_NAME, output_enabled=True, width_px=generated_width(config, CABINET_COLUMN_NAME, 80),
                                     output_order=max((c.output_order for c in columns), default=-1) + 1))
     entries = cabinet_fields(cab)
     if entries:
@@ -211,7 +219,7 @@ def cabinet_payload(frame: pd.DataFrame, config: dict[str, Any], globals_in: dic
             if name in part.columns:
                 continue
             part[name] = [values[i][entry] for i in part.index]
-            columns.append(ColumnConfig(name=name, output_enabled=True, width_px=70,
+            columns.append(ColumnConfig(name=name, output_enabled=True, width_px=generated_width(config, name, 70),
                                         output_order=max((c.output_order for c in columns), default=-1) + 1))
     sort, separator, display = _sections(config)
     settings = GlobalSettings.from_dict(globals_in)

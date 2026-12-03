@@ -1,3 +1,4 @@
+import { notify } from "../dialog";
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   GroupBy, Mapping, MAPPING_FIELDS, analyze, computeLength, crossSections, display, excelLetter, formatNumber, mappingComplete, suggestMapping,
@@ -508,7 +509,7 @@ th{background:#eee}thead{display:table-header-group}tr{page-break-inside:avoid}t
     if (window.matchMedia("(pointer: coarse)").matches) {
       // Smartphone/Tablet: Drucken im versteckten iframe ist dort unzuverlässig, also eigene Seite öffnen (Teilen > Drucken)
       const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-      if (!window.open(url, "_blank")) alert("Das Pop-up wurde blockiert. Bitte erlauben oder die CSV-Ausgabe nutzen.");
+      if (!window.open(url, "_blank")) void notify("Das Pop-up wurde blockiert. Bitte erlauben oder die CSV-Ausgabe nutzen.");
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       return;
     }
@@ -759,7 +760,7 @@ th{background:#eee}thead{display:table-header-group}tr{page-break-inside:avoid}t
 
         <section className="list">
           <div className="filters">
-            <input id="search" type="search" placeholder="Suchen …" value={query} onChange={(e) => { setQuery(e.target.value); setLimit(RENDER_LIMIT); }} />
+            <input id="search" type="search" aria-label="Kabel suchen" placeholder="Suchen …" value={query} onChange={(e) => { setQuery(e.target.value); setLimit(RENDER_LIMIT); }} />
             {complete && sectionOptions.length > 0 && (
               <SectionFilter options={sectionOptions} selected={sections} onChange={(s) => { setSections(s); setLimit(RENDER_LIMIT); }} />
             )}

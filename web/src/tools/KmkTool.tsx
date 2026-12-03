@@ -263,11 +263,11 @@ export function KmkTool(props: ToolProps) {
             </div>
             <div className="inline-form">
               <span>Nach dem Export „beschriftet“ eintragen:</span>
-              <select value={prefs.mode} onChange={(e) => setPrefs({ ...prefs, mode: e.target.value as Mode })}>
+              <select aria-label="Nach dem Export als beschriftet eintragen" value={prefs.mode} onChange={(e) => setPrefs({ ...prefs, mode: e.target.value as Mode })}>
                 <option value="ask">jedes Mal fragen</option><option value="auto">automatisch</option><option value="later">später entscheiden</option>
               </select>
               {prefs.mode === "auto" && (
-                <select value={prefs.target} onChange={(e) => setPrefs({ ...prefs, target: e.target.value })}>
+                <select aria-label="Welches Ziel eintragen" value={prefs.target} onChange={(e) => setPrefs({ ...prefs, target: e.target.value })}>
                   <option value="1">Ziel 1</option><option value="2">Ziel 2</option><option value="both">Ziel 1 + Ziel 2</option>
                 </select>
               )}

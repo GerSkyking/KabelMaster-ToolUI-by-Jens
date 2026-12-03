@@ -1,4 +1,5 @@
 // Verlauf: wer hat wann welchen Wert geändert; ganze Läufe (Übersetzer) und einzelne Werte lassen sich zurücksetzen.
+import { confirmDialog } from "../dialog";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { OfflineError, api, errorText } from "../api";
 import { cacheGet, cacheSet, enqueueAction, pendingActions } from "../actions";
@@ -139,9 +140,9 @@ export function HistoryTab({ backend, datasetId }: { backend: Backend; datasetId
                         )}
                       </td>
                       <td className="actions">
-                        {isBatch && !done && (queued.batches.has(e.batch!) ? <span className="chip warn">vorgemerkt</span> : <button disabled={busy} onClick={() => confirm("Diesen Lauf rückgängig machen? Werte, die danach erneut geändert wurden, bleiben unverändert.")
-                          && void act(`batches/${e.batch}/undo`, (r) => `${r.cells} Zelle(n) zurückgesetzt${r.skipped ? `, ${r.skipped} übersprungen (inzwischen geändert)` : ""}.`,
-                            { type: "undo_batch", title: `Lauf ${e.batch} rückgängig (${e.changes.length} Änderung(en))`, payload: { datasetId, batch: e.batch } })}>Lauf rückgängig</button>)}
+                        {isBatch && !done && (queued.batches.has(e.batch!) ? <span className="chip warn">vorgemerkt</span> : <button disabled={busy} onClick={() => void confirmDialog("Diesen Lauf rückgängig machen? Werte, die danach erneut geändert wurden, bleiben unverändert.", { ok: "Rückgängig machen" })
+                          .then((yes) => { if (yes) void act(`batches/${e.batch}/undo`, (r) => `${r.cells} Zelle(n) zurückgesetzt${r.skipped ? `, ${r.skipped} übersprungen (inzwischen geändert)` : ""}.`,
+                            { type: "undo_batch", title: `Lauf ${e.batch} rückgängig (${e.changes.length} Änderung(en))`, payload: { datasetId, batch: e.batch } }); })}>Lauf rückgängig</button>)}
                         {done && <span className="chip">rückgängig gemacht</span>}
                         {!isBatch && e.changes.length === 1 && e.changes[0].field !== "*" && e.kind !== "undo" && (
                           queued.changes.has(e.changes[0].id) ? <span className="chip warn">vorgemerkt</span> :

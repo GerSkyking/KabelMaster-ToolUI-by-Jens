@@ -1,7 +1,7 @@
 // Schrank-Erkennung im Gerät (Port von core/cabinet/cabinet_detector.py + tools.cabinet_payload).
 // Muster: X = Schrank, x = Feld (anzeigen), y = egal, alles andere muss genau so im Text stehen.
 import { ColCfg, ExportPayloadM, GlobalsM, buildHeader, buildPayload, buildStem } from "./exportModel";
-import { Row, stringify } from "./localEngine";
+import { Row, generatedWidth, stringify } from "./localEngine";
 
 export interface CabFormat { pattern: string; enabled: boolean; with_field: boolean }
 export const CABINET_COLUMN_NAME = "Schrank";
@@ -133,7 +133,7 @@ export function cabinetPayload(
   const nextOrder = () => Math.max(-1, ...columns.map((c) => c.output_order)) + 1;
   if ((cab.cabinet_column ?? true) && !names.has(CABINET_COLUMN_NAME)) {
     part = part.map((r) => ({ ...r, data: { ...r.data, [CABINET_COLUMN_NAME]: cabinet } }));
-    columns.push({ name: CABINET_COLUMN_NAME, output_enabled: true, width_px: 80, output_order: nextOrder() });
+    columns.push({ name: CABINET_COLUMN_NAME, output_enabled: true, width_px: generatedWidth(config, CABINET_COLUMN_NAME, 80), output_order: nextOrder() });
     names.add(CABINET_COLUMN_NAME);
   }
   const entries = cabinetFields(cab);
@@ -143,7 +143,7 @@ export function cabinetPayload(
       const name = `${e}-Feld`;
       if (names.has(name)) continue;
       part = part.map((r) => ({ ...r, data: { ...r.data, [name]: values.get(r.id)?.[e] ?? "" } }));
-      columns.push({ name, output_enabled: true, width_px: 70, output_order: nextOrder() });
+      columns.push({ name, output_enabled: true, width_px: generatedWidth(config, name, 70), output_order: nextOrder() });
       names.add(name);
     }
   }

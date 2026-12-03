@@ -254,7 +254,7 @@ def create_request(body: RequestIn, request: Request, user: User = Depends(curre
         item = _item(db, body.catalog_id)
         title, article_no, unit = title or item.name, article_no or item.article_no, unit or item.unit
     if not title:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Bezeichnung fehlt.")
+        raise HTTPException(422, "Bezeichnung fehlt.")
     req = ShopRequest(project_id=body.project_id, catalog_id=body.catalog_id, title=title, article_no=article_no,
                       unit=unit or "Stk", qty=body.qty, kind=body.kind, due=valid_day(body.due) if body.due else "",
                       note=body.note.strip(), requested_by=user.username)

@@ -54,7 +54,7 @@ def _data(db: Session, settings: Settings, backup_id: int | None) -> dict[str, A
     try:
         return engine.load_archive(engine.backup_path(settings, _get(db, backup_id)))
     except engine.BackupError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.get("")
@@ -90,7 +90,7 @@ def upload(request: Request, file: UploadFile = File(...), user: User = Depends(
         data = engine.load_archive(Path(tmp.name))
     except engine.BackupError as exc:
         Path(tmp.name).unlink(missing_ok=True)
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(422, str(exc)) from exc
     shutil.move(tmp.name, target)
     backup = Backup(filename=name, kind="upload", created_by=user.username, size=target.stat().st_size,
                     summary=engine.summarize(data))
@@ -137,7 +137,7 @@ def restore(backup_id: int, body: RestoreIn, request: Request, user: User = Depe
         path = engine.backup_path(settings, backup)
         result = engine.restore_project(db, settings, engine.load_archive(path), body.project, user.username, path)
     except engine.BackupError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(422, str(exc)) from exc
     audit.record(db, request, "backup_restored", user, f"backup:{backup.id}", result)
     db.commit()
     return result

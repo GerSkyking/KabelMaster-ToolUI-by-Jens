@@ -139,8 +139,8 @@ export function GlobalFieldsPanel({ globals, onChange }: { globals: Globals; onC
           <label key={key}>
             {GLOBAL_LABELS[key]}
             <span className="field-with-check">
-              <input value={globals[key].value} onChange={(e) => onChange({ ...globals, [key]: { ...globals[key], value: e.target.value } })} />
-              <input type="checkbox" title="in Export übernehmen" checked={globals[key].enabled}
+              <input aria-label={GLOBAL_LABELS[key]} value={globals[key].value} onChange={(e) => onChange({ ...globals, [key]: { ...globals[key], value: e.target.value } })} />
+              <input aria-label={`${GLOBAL_LABELS[key]} in Export übernehmen`} type="checkbox" title="in Export übernehmen" checked={globals[key].enabled}
                 onChange={(e) => onChange({ ...globals, [key]: { ...globals[key], enabled: e.target.checked } })} />
             </span>
           </label>
@@ -158,10 +158,12 @@ export function columnResize(config: Config, update: (c: Config) => void): Colum
   const colorCols: { name: string }[] = config.color_columns ?? [];
   const isData = (c: ColumnCfg & { display_name?: string }, label: string) => (c.display_name || c.name) === label;
   return {
-    can: (label) => cols.some((c) => isData(c, label)) || colorCols.some((c) => c.name === label),
-    set: (label, width) => update(cols.some((c) => isData(c, label))
-      ? { columns: cols.map((c) => (isData(c, label) ? { ...c, width_px: width } : c)) }
-      : { color_columns: colorCols.map((c) => (c.name === label ? { ...c, width_px: width } : c)) }),
+    can: () => true,
+    set: (label, width) => update(
+      cols.some((c) => isData(c, label)) ? { columns: cols.map((c) => (isData(c, label) ? { ...c, width_px: width } : c)) }
+      : colorCols.some((c) => c.name === label) ? { color_columns: colorCols.map((c) => (c.name === label ? { ...c, width_px: width } : c)) }
+      // erzeugte Spalten (Ergebnis, Schrank, X-Feld) stehen nicht in der Spaltenliste
+      : { generated_widths: { ...config.generated_widths, [label]: width } }),
   };
 }
 
@@ -198,8 +200,8 @@ export function ColumnPanel({ config, update, search = true }: { config: Config;
             {ordered.map((c) => (
               <tr key={c.name}>
                 <td>{c.name}</td>
-                {search && <td><input type="checkbox" checked={c.search_enabled} onChange={(e) => set(c.name, { search_enabled: e.target.checked })} /></td>}
-                <td><input type="checkbox" checked={c.output_enabled} onChange={(e) => set(c.name, { output_enabled: e.target.checked })} /></td>
+                {search && <td><input aria-label={`${c.name} durchsuchen`} type="checkbox" checked={c.search_enabled} onChange={(e) => set(c.name, { search_enabled: e.target.checked })} /></td>}
+                <td><input aria-label={`${c.name} ausgeben`} type="checkbox" checked={c.output_enabled} onChange={(e) => set(c.name, { output_enabled: e.target.checked })} /></td>
                 <td className="move"><button className="icon" aria-label={`${c.name} nach oben`} onClick={() => move(c.name, -1)}>↑</button><button className="icon" aria-label={`${c.name} nach unten`} onClick={() => move(c.name, 1)}>↓</button></td>
               </tr>
             ))}
@@ -345,7 +347,7 @@ export function TermList({ terms, onChange, onPick, picked, counts }: {
   return (
     <div>
       <div className="inline-form">
-        <textarea rows={2} placeholder="Suchbegriffe (eine Zeile pro Begriff)" value={text} onChange={(e) => setText(e.target.value)} />
+        <textarea rows={2} aria-label="Neue Suchbegriffe" placeholder="Suchbegriffe (eine Zeile pro Begriff)" value={text} onChange={(e) => setText(e.target.value)} />
         <button onClick={add} disabled={!text.trim()}>Hinzufügen</button>
         <button onClick={() => onChange([])} disabled={!terms.length}>Alle entfernen</button>
       </div>

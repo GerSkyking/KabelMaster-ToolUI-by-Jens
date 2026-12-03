@@ -11,7 +11,7 @@ export interface ProjectSummary {
   datasets: { id: number; name: string }[];
 }
 
-const ROLE: Record<string, string> = { owner: "Besitzer", bauleiter: "Bauleiter", editor: "Bearbeiten", viewer: "Lesen" };
+export const ROLE: Record<string, string> = { owner: "Besitzer", bauleiter: "Bauleiter", editor: "Bearbeiten", viewer: "Lesen" };
 const MAX_LISTS = 5;
 
 export function ProjectsPage() {
@@ -67,7 +67,7 @@ export function ProjectsPage() {
         <>
           {projects.length > 4 && (
             <div className="search-row">
-              <input type="search" placeholder="Projekt oder Liste suchen …" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <input type="search" aria-label="Projekt oder Liste suchen" placeholder="Projekt oder Liste suchen …" value={query} onChange={(e) => setQuery(e.target.value)} />
               <span className="muted">{shown.length} von {projects.length}</span>
             </div>
           )}
@@ -93,7 +93,7 @@ export function ProjectsPage() {
         </>
       )}
       <form onSubmit={create} className="card inline-form">
-        <input placeholder="Neues Projekt …" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} />
+        <input aria-label="Name des neuen Projekts" placeholder="Neues Projekt …" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} />
         <button className="primary">Projekt anlegen</button>
       </form>
     </div>

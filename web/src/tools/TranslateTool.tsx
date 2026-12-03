@@ -1,4 +1,5 @@
 // Übersetzer: Werte aus einer zweiten Tabelle (Liste oder Datei) über eine Schlüsselspalte (z. B. W-Nummer) eintragen.
+import { confirmDialog } from "../dialog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { OfflineError, api, errorText, fetchFile, saveBlob, upload } from "../api";
 import { cacheGet, cacheSet } from "../actions";
@@ -222,7 +223,7 @@ export function TranslateTool({ backend, datasetId, name, projectId, columns, se
       return;
     }
     const extra = preview.new_columns.length ? `\nNeue Spalte(n): ${preview.new_columns.join(", ")}` : "";
-    if (!confirm(`${s.changed_cells} Zelle(n) in ${s.changed_rows} Zeile(n) der Liste ändern?${extra}\n\nAlle anderen Spalten bleiben unverändert.`)) return;
+    if (!(await confirmDialog(`${s.changed_cells} Zelle(n) in ${s.changed_rows} Zeile(n) der Liste ändern?${extra}\n\nAlle anderen Spalten bleiben unverändert.`, { ok: "Übernehmen" }))) return;
     setBusy(true);
     setMessage("");
     if (offline) {
@@ -262,7 +263,7 @@ export function TranslateTool({ backend, datasetId, name, projectId, columns, se
 
   const undoLast = async () => {
     if (offline) { setError("Rückgängig machen braucht eine Verbindung zum Server (Verlauf)."); return; }
-    if (!lastBatch || !confirm("Den letzten Übersetzer-Lauf rückgängig machen? Werte, die danach erneut geändert wurden, bleiben unverändert.")) return;
+    if (!lastBatch || !(await confirmDialog("Den letzten Übersetzer-Lauf rückgängig machen? Werte, die danach erneut geändert wurden, bleiben unverändert.", { ok: "Rückgängig machen" }))) return;
     setBusy(true);
     try {
       const r = await api<{ cells: number; skipped: number }>(`/api/datasets/${datasetId}/history/batches/${lastBatch}/undo`, { method: "POST" });
@@ -460,23 +461,23 @@ export function TranslateTool({ backend, datasetId, name, projectId, columns, se
               return (
                 <tr key={i}>
                   <td>
-                    <select value={m.source} onChange={(e) => setMapping(i, { source: e.target.value })}>
+                    <select aria-label="Spalte aus der Quelle" value={m.source} onChange={(e) => setMapping(i, { source: e.target.value })}>
                       <option value="">– wählen –</option>{info?.columns.filter((c) => c !== cfg.key_b).map((c) => <option key={c}>{c}</option>)}
                     </select>
                   </td>
                   <td>→</td>
                   <td>
                     <span className="inline">
-                      <select value={isNew ? NEW_COLUMN : m.target} onChange={(e) => setMapping(i, { target: e.target.value === NEW_COLUMN ? newName(m.source) : e.target.value })}>
+                      <select aria-label="Zielspalte" value={isNew ? NEW_COLUMN : m.target} onChange={(e) => setMapping(i, { target: e.target.value === NEW_COLUMN ? newName(m.source) : e.target.value })}>
                         <option value="">– wählen –</option>
                         {targets.map((c) => <option key={c}>{c}</option>)}
                         <option value={NEW_COLUMN}>+ Neue Spalte …</option>
                       </select>
-                      {isNew && <input placeholder="Name der neuen Spalte" value={m.target} onChange={(e) => setMapping(i, { target: e.target.value })} />}
+                      {isNew && <input aria-label="Name der neuen Spalte" placeholder="Name der neuen Spalte" value={m.target} onChange={(e) => setMapping(i, { target: e.target.value })} />}
                     </span>
                   </td>
                   <td>
-                    <select value={m.mode} onChange={(e) => setMapping(i, { mode: e.target.value as MappingRow["mode"] })}>
+                    <select aria-label="Wie übernehmen" value={m.mode} onChange={(e) => setMapping(i, { mode: e.target.value as MappingRow["mode"] })}>
                       <option value="overwrite">überschreiben</option><option value="empty">nur leere Zellen füllen</option>
                     </select>
                   </td>

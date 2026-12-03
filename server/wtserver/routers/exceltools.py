@@ -53,7 +53,7 @@ def _read(upload: UploadFile) -> bytes:
     if len(data) > MAX_FILE:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Datei ist größer als 50 MB.")
     if not data:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Leere Datei.")
+        raise HTTPException(422, "Leere Datei.")
     return data
 
 
@@ -61,14 +61,14 @@ def _config(model: type[BaseModel], text: str) -> dict[str, Any]:
     try:
         return model.model_validate_json(text).model_dump()
     except ValidationError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Ungültige Einstellungen: bitte alle Spalten wählen.") from exc
+        raise HTTPException(422, "Ungültige Einstellungen: bitte alle Spalten wählen.") from exc
 
 
 def _run(func, source: UploadFile, target: UploadFile, cfg: dict[str, Any], apply: bool) -> Response | dict[str, Any]:
     try:
         summary, content = func(_read(source), _read(target), cfg, apply)
     except xt.ExcelToolError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(422, str(exc)) from exc
     if content is None:
         return summary
     stem = (target.filename or "Ziel").rsplit(".", 1)[0]
@@ -82,7 +82,7 @@ def inspect_file(file: UploadFile = File(...), header_row: int = Form(1), _user:
     try:
         return {"sheets": xt.inspect(_read(file), max(1, header_row))}
     except xt.ExcelToolError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.post("/transfer")

@@ -80,7 +80,7 @@ def _entries(db: Session, user: User, project_id: int | None, date_from: str, da
              team: bool = False) -> list[WorkLog]:
     if team:
         if project_id is None:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Für das Bautagebuch bitte ein Projekt wählen.")
+            raise HTTPException(422, "Für das Bautagebuch bitte ein Projekt wählen.")
         if project_role(db, user, get_project(db, user, project_id)) not in SITE_MANAGER_ROLES:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Alle Tagesberichte sieht nur die Bauleitung.")
         stmt = select(WorkLog).where(WorkLog.project_id == project_id)
@@ -136,7 +136,7 @@ def create_log(body: LogIn, user: User = Depends(current_user), db: Session = De
         if project_role(db, user, project) not in SITE_MANAGER_ROLES:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Für andere kann nur die Bauleitung eintragen.")
         if not any(m.user_id == body.user_id for m in project.members):
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Diese Person ist kein Mitglied des Projekts.")
+            raise HTTPException(422, "Diese Person ist kein Mitglied des Projekts.")
         owner, entered_by = body.user_id, user.id
     entry = WorkLog(project_id=body.project_id, user_id=owner, entered_by=entered_by,
                     day=valid_day(body.day, "Tag"), text=body.text.strip(), hours=body.hours)

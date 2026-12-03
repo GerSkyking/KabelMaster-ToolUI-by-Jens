@@ -41,7 +41,7 @@ def valid_day(value: str, field: str = "Datum") -> str:
             raise ValueError
         date.fromisoformat(value)
     except ValueError:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"{field} muss als JJJJ-MM-TT angegeben werden.") from None
+        raise HTTPException(422, f"{field} muss als JJJJ-MM-TT angegeben werden.") from None
     return value
 
 

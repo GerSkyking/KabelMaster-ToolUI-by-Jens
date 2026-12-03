@@ -59,6 +59,10 @@ function sortRows(rows: Row[], config: Config): Row[] {
     dir * stringify(a.data[col]).localeCompare(stringify(b.data[col]), "de", { numeric: true, sensitivity: "base" }));
 }
 
+/** Breite einer erzeugten Spalte (Ergebnis, Schrank, X-Feld): in der Vorschau gezogen, sonst der Standard. */
+export const generatedWidth = (config: Config, name: string, fallback: number): number =>
+  Number(config.generated_widths?.[name]) || fallback;
+
 export interface TableExtras { name: string; values: (row: Row) => string }
 
 export function buildTable(rows: Row[], config: Config, header: string, extras: TableExtras[] = []): TablePayload {
@@ -66,7 +70,7 @@ export function buildTable(rows: Row[], config: Config, header: string, extras: 
   const sorted = sortRows(rows, config);
   const shown = sorted.slice(0, PREVIEW_ROWS);
   return {
-    columns: [...cols.map((c) => ({ name: c.name, width: c.width_px })), ...extras.map((e) => ({ name: e.name, width: 140 }))],
+    columns: [...cols.map((c) => ({ name: c.name, width: c.width_px })), ...extras.map((e) => ({ name: e.name, width: generatedWidth(config, e.name, 140) }))],
     rows: shown.map((r) => ({
       values: [...cols.map((c) => stringify(r.data[c.name])), ...extras.map((e) => e.values(r))],
       separator: false, color: null, cells: [],

@@ -48,7 +48,7 @@ export function SectionFilter({ options, selected, onChange, noun = "Querschnitt
       </button>
       {open && (
         <div className="multi-pop">
-          <input type="search" placeholder={`${noun} suchen …`} value={q} autoFocus onChange={(e) => setQ(e.target.value)} />
+          <input type="search" aria-label={`${noun} suchen`} placeholder={`${noun} suchen …`} value={q} autoFocus onChange={(e) => setQ(e.target.value)} />
           <div className="multi-actions">
             <button type="button" onClick={selectShown}>Alle auswählen</button>
             <button type="button" onClick={clearShown}>Keine auswählen</button>

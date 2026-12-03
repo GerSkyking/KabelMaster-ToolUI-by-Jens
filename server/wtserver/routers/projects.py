@@ -236,7 +236,7 @@ def file_sheets(
     try:
         return {"sheets": tabular.sheet_names(path)}
     except Exception as exc:  # noqa: BLE001 - defekte Datei: als Importfehler melden
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Datei nicht lesbar: {exc}") from exc
+        raise HTTPException(422, f"Datei nicht lesbar: {exc}") from exc
 
 
 @router.get("/{project_id}/files/{name}")

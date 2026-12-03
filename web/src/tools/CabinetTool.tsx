@@ -82,7 +82,7 @@ export function CabinetTool(props: ToolProps) {
             onKeyDown={(e) => {
               if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); moveSelection(e.key === "ArrowDown" ? 1 : -1); }
             }}>
-            <input type="search" placeholder="Schrank suchen …" value={cabQuery} onChange={(e) => setCabQuery(e.target.value)} />
+            <input type="search" aria-label="Schrank suchen" placeholder="Schrank suchen …" value={cabQuery} onChange={(e) => setCabQuery(e.target.value)} />
             <ul className="plain">
               {shownCabinets.map((c) => (
                 <li key={c.name}>
@@ -110,8 +110,8 @@ export function CabinetTool(props: ToolProps) {
             <p className="muted"><code>X</code> = Schrank, <code>x</code> = Feld (anzeigen), <code>y</code> = egal, alles andere muss genau so im Text stehen. Beispiel: <code>xx+XX</code> findet <code>=E05+SC15-X130</code>.</p>
             {list.map((f, i) => (
               <div className="inline-form" key={i}>
-                <input type="checkbox" checked={f.enabled} onChange={(e) => setFormat(i, { enabled: e.target.checked })} />
-                <input value={f.pattern} onChange={(e) => setFormat(i, { pattern: e.target.value })} className="narrow" />
+                <input aria-label={`Format ${f.pattern} verwenden`} type="checkbox" checked={f.enabled} onChange={(e) => setFormat(i, { enabled: e.target.checked })} />
+                <input aria-label="Schrankformat" value={f.pattern} onChange={(e) => setFormat(i, { pattern: e.target.value })} className="narrow" />
                 <label className="check"><input type="checkbox" checked={f.with_field} onChange={(e) => setFormat(i, { with_field: e.target.checked })} />Feld mit ausgeben</label>
                 <button className="link" onClick={() => setCab({ formats: list.filter((_, j) => j !== i) })}>✕</button>
               </div>

@@ -65,7 +65,7 @@ def _load_source(db: Session, user: User, dataset: Dataset, ref: SourceRef, sett
         try:
             _cache[key] = tabular.read_rows(path, ref.sheet or None)
         except ExcelImportError as exc:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+            raise HTTPException(422, str(exc)) from exc
         while len(_cache) > 4:
             _cache.pop(next(iter(_cache)))
     return _cache[key]
@@ -84,7 +84,7 @@ def _plan(db: Session, user: User, dataset: Dataset, body: TranslateIn, settings
     try:
         translate.validate(options, list(dataset.columns), columns_b)
     except translate.TranslateError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(422, str(exc)) from exc
     rows_a = [(r.id, r.data) for r in db.scalars(
         select(Row).where(Row.dataset_id == dataset.id, Row.deleted.is_(False)).order_by(Row.idx, Row.id))]
     target_rows = rows_a

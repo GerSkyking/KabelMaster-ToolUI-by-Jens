@@ -1,3 +1,4 @@
+import { promptDialog } from "../dialog";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { api } from "../api";
@@ -61,7 +62,7 @@ export function AdminPage() {
                   <td className="actions">
                     <button onClick={() => void patch(u.id, { role: u.role === "admin" ? "user" : "admin" })}>{u.role === "admin" ? "Zu Benutzer" : "Zu Admin"}</button>
                     <button onClick={() => void patch(u.id, { is_active: !u.is_active })}>{u.is_active ? "Sperren" : "Entsperren"}</button>
-                    {u.provider === "local" && <button onClick={() => { const pw = prompt("Neues Passwort (min. 10 Zeichen)"); if (pw) void patch(u.id, { password: pw }); }}>Passwort</button>}
+                    {u.provider === "local" && <button onClick={() => void promptDialog(`Neues Passwort für ${u.username} (min. 10 Zeichen)`, "", { type: "password" }).then((pw) => { if (pw) void patch(u.id, { password: pw }); })}>Passwort</button>}
                   </td>
                 </tr>
               ))}
@@ -69,9 +70,9 @@ export function AdminPage() {
           </table>
         </div>
         <form onSubmit={create} className="inline-form">
-          <input placeholder="Benutzername" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} required />
-          <input type="password" placeholder="Passwort (min. 10 Zeichen)" minLength={10} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
-          <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}><option value="user">Benutzer</option><option value="admin">Admin</option></select>
+          <input aria-label="Benutzername" placeholder="Benutzername" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} required />
+          <input aria-label="Passwort" type="password" placeholder="Passwort (min. 10 Zeichen)" minLength={10} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
+          <select aria-label="Rolle" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}><option value="user">Benutzer</option><option value="admin">Admin</option></select>
           <button className="primary">Lokalen Benutzer anlegen</button>
         </form>
       </section>

@@ -100,7 +100,7 @@ def _tool_name(tool: str) -> str:
 
 def _download(files: list[tools.OutputFile], base: str, extra: dict[str, str] | None = None) -> Response:
     if not files:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Bitte Excel und/oder PDF wählen.")
+        raise HTTPException(422, "Bitte Excel und/oder PDF wählen.")
     if len(files) == 1:
         f = files[0]
         content, media, name = f.content, f.media_type, f.name
@@ -146,7 +146,7 @@ def preview(
             out["table"] = tools.payload_json(tools.cabinet_payload(frame, cfg, glob, original, body.term, detected[body.term]))
         return out
     except tools.ToolError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.post("/datasets/{dataset_id}/tools/{tool}/export")
@@ -204,7 +204,7 @@ def export(
             else:
                 files = [f for _, p in sheets for f in tools.render(p, formats)]
     except tools.ToolError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(422, str(exc)) from exc
     audit.record(db, request, "tool_exported", user, f"dataset:{dataset.id}", {"tool": tool, "formats": formats})
     db.commit()
     return _download(files, f"{original}_{tool}")
@@ -251,7 +251,7 @@ def mark_run(
     dataset = get_dataset(db, user, run.dataset_id, "editor")
     targets = [t for t in body.targets if t in LABEL_NAMES]
     if not targets:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Bitte Ziel 1 und/oder Ziel 2 wählen.")
+        raise HTTPException(422, "Bitte Ziel 1 und/oder Ziel 2 wählen.")
     touched = _mark(db, dataset, run, targets, body.unmark, body.row_ids, user.username)
     audit.record(db, request, "kmk_unmarked" if body.unmark else "kmk_marked", user, f"dataset:{dataset.id}",
                  {"run": run.id, "targets": targets, "rows": touched})

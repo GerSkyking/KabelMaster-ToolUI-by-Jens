@@ -3,7 +3,7 @@
 import { CabFormat, DEFAULT_FORMATS, cabinetPayload, detect } from "./cabinet";
 import { ColCfg, ExportPayloadM, GlobalsM, buildHeader, buildPayload, buildStem } from "./exportModel";
 import { highlightPayload } from "./highlight";
-import { MatchOptions, Row, longerTermsContaining, matchedValues, searchRows, stringify } from "./localEngine";
+import { MatchOptions, Row, generatedWidth, longerTermsContaining, matchedValues, searchRows, stringify } from "./localEngine";
 
 type Config = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -40,7 +40,7 @@ export function batchPayload(rows: Row[], config: Config, globals: GlobalsM | un
     const sep = String(batch.separator || "*");
     hits = hits.map((r) => ({ id: r.id, data: { ...r.data, [name]: matchedValues(r, cols, term, opts).join(sep) } }));
     if (!columns.some((c) => c.name === name)) {
-      columns.push({ name, output_enabled: true, output_order: Math.max(-1, ...columns.map((c) => c.output_order)) + 1, width_px: 140 });
+      columns.push({ name, output_enabled: true, output_order: Math.max(-1, ...columns.map((c) => c.output_order)) + 1, width_px: generatedWidth(config, name, 140) });
     }
   }
   return buildPayload(hits, columns, config, buildHeader(globals, term), buildStem(globals, original, term));

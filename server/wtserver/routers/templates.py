@@ -40,13 +40,13 @@ def _out(t: Template, user: User, full: bool = False) -> dict[str, Any]:
 def _clean(name: str) -> str:
     cleaned = "".join(ch for ch in name if ch not in '<>:"/\\|?*').strip()
     if not cleaned:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Ungültiger Vorlagenname.")
+        raise HTTPException(422, "Ungültiger Vorlagenname.")
     return cleaned
 
 
 def _check(body: TemplateIn) -> None:
     if body.tab_id not in TAB_IDS:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unbekannter Reiter.")
+        raise HTTPException(422, "Unbekannter Reiter.")
     if len(str(body.data)) > MAX_BYTES:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Vorlage ist zu groß.")
 

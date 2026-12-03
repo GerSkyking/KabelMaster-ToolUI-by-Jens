@@ -1,3 +1,4 @@
+import { confirmDialog } from "../dialog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorText } from "../api";
 import { renderMarkdown, toggleTask } from "../markdown";
@@ -29,10 +30,10 @@ export function Notes({ projectId, canEdit }: { projectId: number; canEdit: bool
 
   const dirty = draft !== null && saved !== null && (draft.title !== saved.title || draft.body !== saved.body);
   const html = useMemo(() => renderMarkdown(draft?.body ?? ""), [draft?.body]);
-  const discardOk = () => !dirty || confirm("Ungespeicherte Änderungen verwerfen?");
+  const discardOk = async () => !dirty || confirmDialog("Ungespeicherte Änderungen verwerfen?", { ok: "Verwerfen", danger: true });
 
   const open = async (id: number) => {
-    if (!discardOk()) return;
+    if (!(await discardOk())) return;
     setError("");
     try {
       const note = await api<NoteFull>(`${base}/${id}`);
@@ -45,8 +46,8 @@ export function Notes({ projectId, canEdit }: { projectId: number; canEdit: bool
     }
   };
 
-  const create = () => {
-    if (!discardOk()) return;
+  const create = async () => {
+    if (!(await discardOk())) return;
     const next: Draft = { id: null, title: "", body: "", version: null };
     setDraft(next);
     setSaved(next);
@@ -83,7 +84,7 @@ export function Notes({ projectId, canEdit }: { projectId: number; canEdit: bool
   };
 
   const remove = async () => {
-    if (!draft || draft.id === null || !confirm("Notiz endgültig löschen?")) return;
+    if (!draft || draft.id === null || !(await confirmDialog("Notiz endgültig löschen?", { ok: "Löschen", danger: true }))) return;
     setError("");
     try {
       await api(`${base}/${draft.id}`, { method: "DELETE" });
@@ -106,7 +107,7 @@ export function Notes({ projectId, canEdit }: { projectId: number; canEdit: bool
     <section className="card notes">
       <div className="inline">
         <h2>Notizen</h2>
-        {canEdit && <button onClick={create}>Neue Notiz</button>}
+        {canEdit && <button onClick={() => void create()}>Neue Notiz</button>}
       </div>
       {error && <p className="error">{error}</p>}
       <div className="notes-layout">
@@ -127,14 +128,14 @@ export function Notes({ projectId, canEdit }: { projectId: number; canEdit: bool
         {draft ? (
           <div className="note-editor" onKeyDown={onKey}>
             {editing && canEdit ? (
-              <input className="wide" placeholder="Titel" value={draft.title}
+              <input className="wide" aria-label="Titel der Notiz" placeholder="Titel" value={draft.title}
                      onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
             ) : (
               <h3>{draft.title || "Ohne Titel"}</h3>
             )}
             <div className={editing && canEdit ? "note-split" : ""}>
               {editing && canEdit && (
-                <textarea value={draft.body} rows={16} spellCheck
+                <textarea aria-label="Text der Notiz" value={draft.body} rows={16} spellCheck
                           placeholder={"# Überschrift\n- Liste\n- [ ] Aufgabe\n\n**fett**, *kursiv*, `code`, [Link](https://…)"}
                           onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
               )}

@@ -1,3 +1,4 @@
+import { confirmDialog } from "../dialog";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, errorText } from "../api";
@@ -174,14 +175,14 @@ function EventForm({ ev, scope, selected, projects, onDone, onCancel, onError }:
     } catch (err) { onError(errorText(err)); }
   };
   const remove = async () => {
-    if (!ev || !confirm(`„${ev.title}“ löschen?`)) return;
+    if (!ev || !(await confirmDialog(`„${ev.title}“ löschen?`, { ok: "Löschen", danger: true }))) return;
     try { await api(`/api/schedule/events/${ev.id}`, { method: "DELETE" }); onDone(); } catch (err) { onError(errorText(err)); }
   };
   return (
     <form className="card" onSubmit={(e) => void submit(e)}>
       <h2>{fresh ? "Neuer Eintrag" : "Eintrag bearbeiten"}</h2>
       <div className="inline-form">
-        <input className="wide" required placeholder="Titel, z. B. Rohbau Halle 2" value={f.title} onChange={set("title")} maxLength={200} />
+        <input className="wide" required aria-label="Titel" placeholder="Titel, z. B. Rohbau Halle 2" value={f.title} onChange={set("title")} maxLength={200} />
         <select value={f.kind} onChange={set("kind")} aria-label="Art">{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select value={f.color} onChange={set("color")} aria-label="Farbe">{COLORS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
       </div>
@@ -196,7 +197,7 @@ function EventForm({ ev, scope, selected, projects, onDone, onCancel, onError }:
         )}
       </div>
       <div className="inline-form">
-        <input className="wide" placeholder="Notiz (optional)" value={f.note} onChange={set("note")} maxLength={500} />
+        <input className="wide" aria-label="Notiz" placeholder="Notiz (optional)" value={f.note} onChange={set("note")} maxLength={500} />
         <button className="primary">Speichern</button><button type="button" onClick={onCancel}>Abbrechen</button>
         {!fresh && <button type="button" className="danger" onClick={() => void remove()}>Löschen</button>}
       </div>
@@ -240,7 +241,7 @@ function Feeds({ cal, scope, canWrite, projects, onChanged, onError }: {
             {canWrite && (
               <span className="actions">
                 <button disabled={busy} onClick={() => void run(() => api(`/api/schedule/feeds/${f.id}/refresh`, { method: "POST" }))}>Jetzt aktualisieren</button>
-                <button className="danger" disabled={busy} onClick={() => confirm(`Kalender „${f.name}“ entfernen?`) && void run(() => api(`/api/schedule/feeds/${f.id}`, { method: "DELETE" }))}>Entfernen</button>
+                <button className="danger" disabled={busy} onClick={() => void confirmDialog(`Kalender „${f.name}“ entfernen?`, { ok: "Entfernen", danger: true }).then((yes): unknown => yes && run(() => api(`/api/schedule/feeds/${f.id}`, { method: "DELETE" })))}>Entfernen</button>
               </span>
             )}
           </li>
@@ -249,8 +250,8 @@ function Feeds({ cal, scope, canWrite, projects, onChanged, onError }: {
       </ul>
       {canWrite && (
         <form className="inline-form" onSubmit={add}>
-          <input required placeholder="Name, z. B. Urlaub Team" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
-          <input className="wide" required type="url" placeholder="https://…/calendar.ics" value={url} onChange={(e) => setUrl(e.target.value)} maxLength={1000} />
+          <input required aria-label="Name des Kalenders" placeholder="Name, z. B. Urlaub Team" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
+          <input className="wide" required aria-label="Kalender-Adresse" type="url" placeholder="https://…/calendar.ics" value={url} onChange={(e) => setUrl(e.target.value)} maxLength={1000} />
           <select value={color} onChange={(e) => setColor(e.target.value)} aria-label="Farbe">{COLORS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <select value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Gilt für">
             <option value="none">Für alle Projekte</option>

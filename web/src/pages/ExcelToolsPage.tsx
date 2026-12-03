@@ -212,7 +212,7 @@ function TransferTool() {
                   {c}
                 </label>
                 <span>→</span>
-                <input list="target-cols" value={take[c]?.name ?? c} disabled={!take[c]?.on}
+                <input aria-label={`Zielname für ${c}`} list="target-cols" value={take[c]?.name ?? c} disabled={!take[c]?.on}
                   onChange={(e) => setTake({ ...take, [c]: { on: true, name: e.target.value } })} />
               </li>
             ))}

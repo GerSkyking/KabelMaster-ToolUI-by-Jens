@@ -55,15 +55,15 @@ function SharePanel({ datasetId }: { datasetId: number }) {
     <section className="card">
       <h3>Temporärer Link für Externe</h3>
       <div className="inline-form">
-        <input placeholder="Bezeichnung (z. B. Kunde)" value={label} onChange={(e) => setLabel(e.target.value)} />
-        <select value={mode} onChange={(e) => setMode(e.target.value)}>
+        <input aria-label="Bezeichnung des Links" placeholder="Bezeichnung (z. B. Kunde)" value={label} onChange={(e) => setLabel(e.target.value)} />
+        <select aria-label="Berechtigung des Links" value={mode} onChange={(e) => setMode(e.target.value)}>
           <option value="view">nur ansehen</option><option value="edit">Werte eintragen</option>
         </select>
         <label>gültig <input type="number" min={1} value={hours} className="narrow" onChange={(e) => setHours(Number(e.target.value))} /> Std.</label>
         <button className="primary" onClick={() => void create()}>Link erstellen</button>
       </div>
       {created && (
-        <p className="ok">Link (wird nur jetzt angezeigt): <input readOnly value={created} onFocus={(e) => e.target.select()} className="wide" />
+        <p className="ok">Link (wird nur jetzt angezeigt): <input aria-label="Freigabe-Link" readOnly value={created} onFocus={(e) => e.target.select()} className="wide" />
           <button onClick={() => void navigator.clipboard?.writeText(created)}>Kopieren</button></p>
       )}
       {error && <p className="error">{error}</p>}
@@ -147,8 +147,9 @@ export function DatasetPage() {
         {meta?.projectId && <> / <Link to={`/projects/${meta.projectId}`}>{project?.name ?? "Projekt"}</Link></>}
         {meta && <> / <b>{meta.name}</b></>}
       </p>
+      <h1 className="sr-only">{meta?.name ?? "Liste"}</h1>
       {error && <p className="error">{error}</p>}
-      <nav className="tabs">
+      <nav className="tabs" aria-label="Werkzeuge">
         {TABS.map((t) => (
           <button key={t.id} className={tab === t.id ? "active" : ""} onClick={() => setParams(t.id === "cable" ? {} : { tab: t.id })}>
             {t.label}{t.id === "conflicts" && conflicts > 0 && <span className="badge">{conflicts}</span>}

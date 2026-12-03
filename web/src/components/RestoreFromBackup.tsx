@@ -1,3 +1,4 @@
+import { confirmDialog } from "../dialog";
 import { useEffect, useState } from "react";
 import { api, errorText, saveBlob, upload } from "../api";
 import { syncDataset, datasetBackend } from "../sync";
@@ -150,7 +151,7 @@ export function RestoreFromBackup({ datasetId, columns, onDone }: { datasetId: n
         <button disabled={busy || !file} onClick={() => void call(false)}>{busy ? "Bitte warten …" : "Vorschau"}</button>
         <button disabled={busy || !data?.found} onClick={() => void downloadList()} title="Die Liste aus dem Backup als Excel-Datei laden">Liste als Excel laden</button>
         <button className="primary" disabled={busy || !data?.found || data.applied || (!update && !addRows && !removeRows) || (!!d && d.items?.length === d.items_total && skip.length === d.items?.length)}
-          onClick={() => confirm("Liste jetzt aus dem Backup wiederherstellen? Der aktuelle Stand wird vorher automatisch gesichert.") && void call(true)}>
+          onClick={() => void confirmDialog("Liste jetzt aus dem Backup wiederherstellen? Der aktuelle Stand wird vorher automatisch gesichert.", { ok: "Wiederherstellen" }).then((yes): unknown => yes && call(true))}>
           Jetzt wiederherstellen
         </button>
       </div>

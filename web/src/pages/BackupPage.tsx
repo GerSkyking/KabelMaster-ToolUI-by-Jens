@@ -1,3 +1,4 @@
+import { confirmDialog } from "../dialog";
 import { useCallback, useEffect, useState } from "react";
 import { discardAction, flushActions, listActions, retryAction } from "../actions";
 import {
@@ -94,7 +95,7 @@ export function BackupPage() {
             {stuck.map((s) => (
               <li key={`${s.dsKey}-${s.id}`} className="pkg">
                 <div className="pkg-main"><b>{s.dsKey} · Zeile {s.id}</b><span className="muted">{s.fields}: {s.error}</span></div>
-                <button className="danger" disabled={busy} onClick={() => confirm("Diese Eingabe wirklich verwerfen?") && void run(() => discardOutboxEntry(s.dsKey, s.id).then(() => "Verworfen."))}>Verwerfen</button>
+                <button className="danger" disabled={busy} onClick={() => void confirmDialog("Diese Eingabe wirklich verwerfen?", { ok: "Verwerfen", danger: true }).then((yes): unknown => yes && run(() => discardOutboxEntry(s.dsKey, s.id).then(() => "Verworfen.")))}>Verwerfen</button>
               </li>
             ))}
           </ul>
@@ -111,7 +112,7 @@ export function BackupPage() {
                 <div className="pkg-meta">
                   <span className={`chip ${a.status === "failed" ? "off" : "warn"}`}>{a.status === "failed" ? "fehlgeschlagen" : "wartet"}</span>
                   {a.status === "failed" && <button onClick={() => void retryAction(a.aid!)}>Wiederholen</button>}
-                  <button className="danger" onClick={() => confirm("Aktion verwerfen?") && void discardAction(a.aid!)}>Verwerfen</button>
+                  <button className="danger" onClick={() => void confirmDialog("Aktion verwerfen?", { ok: "Verwerfen", danger: true }).then((yes): unknown => yes && discardAction(a.aid!))}>Verwerfen</button>
                 </div>
               </li>
             ))}

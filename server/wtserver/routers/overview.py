@@ -155,7 +155,7 @@ def _parse(value: str) -> date | None:
     try:
         return datetime.strptime(value, "%Y-%m-%d").date()
     except ValueError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Datum bitte als JJJJ-MM-TT angeben.") from exc
+        raise HTTPException(422, "Datum bitte als JJJJ-MM-TT angeben.") from exc
 
 
 def _txt(text: str, name: str) -> Response:

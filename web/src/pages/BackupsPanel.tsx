@@ -1,4 +1,5 @@
 // Sicherungen: erstellen, herunterladen, hochladen, Versionen vergleichen, Projekt wiederherstellen.
+import { confirmDialog } from "../dialog";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText, fetchGet, saveBlob } from "../api";
 
@@ -50,9 +51,9 @@ export function BackupsPanel() {
   const compare = () => run(async () => {
     setDiff(await api<Diff>("/api/admin/backups/compare", { method: "POST", body: { old: Number(a), new: b === "current" ? null : Number(b) } }));
   });
-  const restore = (id: number) => {
+  const restore = async (id: number) => {
     if (!slug.trim()) return setError("Bitte das Projektkürzel (Slug) angeben, das wiederhergestellt werden soll.");
-    if (!confirm(`Projekt „${slug}“ aus dieser Sicherung wiederherstellen? Der aktuelle Stand wird vorher automatisch gesichert.`)) return;
+    if (!(await confirmDialog(`Projekt „${slug}“ aus dieser Sicherung wiederherstellen? Der aktuelle Stand wird vorher automatisch gesichert.`, { ok: "Wiederherstellen" }))) return;
     void run(async () => {
       const r = await api<{ rows: number }>(`/api/admin/backups/${id}/restore`, { method: "POST", body: { project: slug.trim() } });
       setMessage(`${r.rows} Zeilen wiederhergestellt.`);
@@ -80,7 +81,7 @@ export function BackupsPanel() {
         <label className="check"><input type="checkbox" checked={withFiles} onChange={(e) => setWithFiles(e.target.checked)} />Excel-Dateien mitsichern</label>
         <button className="primary" onClick={() => void run(() => api("/api/admin/backups", { method: "POST", body: { include_files: withFiles } }), "Sicherung erstellt.")}>Jetzt sichern</button>
         <label className="upload-inline">Sicherung hochladen<input type="file" accept=".zip" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} /></label>
-        <input placeholder="Projektkürzel für Wiederherstellung" value={slug} onChange={(e) => setSlug(e.target.value)} />
+        <input aria-label="Projektkürzel für Wiederherstellung" placeholder="Projektkürzel für Wiederherstellung" value={slug} onChange={(e) => setSlug(e.target.value)} />
       </div>
       <div className="table-wrap tall">
         <table>
@@ -92,8 +93,8 @@ export function BackupsPanel() {
                 <td>{x.summary.projects} Projekte, {x.summary.datasets} Listen, {x.summary.rows} Zeilen</td><td>{kb(x.size)}</td>
                 <td className="actions">
                   <button onClick={() => void run(async () => saveBlob(await fetchGet(`/api/admin/backups/${x.id}/download`, x.filename)))}>Download</button>
-                  <button onClick={() => restore(x.id)}>Wiederherstellen</button>
-                  <button className="danger" onClick={() => confirm("Sicherung löschen?") && void run(() => api(`/api/admin/backups/${x.id}`, { method: "DELETE" }))}>Löschen</button>
+                  <button onClick={() => void restore(x.id)}>Wiederherstellen</button>
+                  <button className="danger" onClick={() => void confirmDialog("Sicherung löschen?", { ok: "Löschen", danger: true }).then((yes): unknown => yes && run(() => api(`/api/admin/backups/${x.id}`, { method: "DELETE" })))}>Löschen</button>
                 </td>
               </tr>
             ))}
@@ -104,12 +105,12 @@ export function BackupsPanel() {
 
       <h3>Versionen vergleichen</h3>
       <div className="inline-form">
-        <select value={a} onChange={(e) => setA(e.target.value)}>
+        <select aria-label="Erste Version" value={a} onChange={(e) => setA(e.target.value)}>
           <option value="">Älterer Stand …</option>
           {items.map((x) => <option key={x.id} value={x.id}>{new Date(x.created_at).toLocaleString("de-DE")} ({KIND[x.kind] ?? x.kind})</option>)}
         </select>
         <span>mit</span>
-        <select value={b} onChange={(e) => setB(e.target.value)}>
+        <select aria-label="Zweite Version" value={b} onChange={(e) => setB(e.target.value)}>
           <option value="current">aktuellem Stand</option>
           {items.map((x) => <option key={x.id} value={x.id}>{new Date(x.created_at).toLocaleString("de-DE")} ({KIND[x.kind] ?? x.kind})</option>)}
         </select>

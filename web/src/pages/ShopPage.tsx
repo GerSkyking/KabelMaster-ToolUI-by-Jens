@@ -1,3 +1,4 @@
+import { confirmDialog, notify, promptDialog } from "../dialog";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, download, errorText } from "../api";
@@ -55,7 +56,7 @@ export function ShopPage() {
           <option value="none">Ohne Projekt</option>
           {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        <input type="search" placeholder="Suchen (Name, Artikelnummer, Notiz) …" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="search" aria-label="Liste durchsuchen" placeholder="Suchen (Name, Artikelnummer, Notiz) …" value={q} onChange={(e) => setQ(e.target.value)} />
         <span className="segmented">
           <button className={view === "liste" ? "active" : ""} onClick={() => setView("liste")}>Liste</button>
           <button className={view === "bilder" ? "active" : ""} onClick={() => setView("bilder")}>Bilder</button>
@@ -106,9 +107,11 @@ function Needs({ scope, q, view, projects, canWrite, onError }: {
   };
   const flag = (r: Req, what: "pack" | "done", value: boolean) =>
     act(() => api(`/api/shop/requests/${r.id}/${what}`, { method: "POST", body: { value } }));
-  const remove = (r: Req) => confirm(`„${r.title}“ von der Liste nehmen?`) && act(() => api(`/api/shop/requests/${r.id}`, { method: "DELETE" }));
-  const edit = (r: Req) => {
-    const text = prompt(`Menge für „${r.title}“ (${r.unit})`, qtyText(r.qty));
+  const remove = async (r: Req) => {
+    if (await confirmDialog(`„${r.title}“ von der Liste nehmen?`, { ok: "Entfernen", danger: true })) await act(() => api(`/api/shop/requests/${r.id}`, { method: "DELETE" }));
+  };
+  const edit = async (r: Req) => {
+    const text = await promptDialog(`Menge für „${r.title}“ (${r.unit})`, qtyText(r.qty));
     if (text === null) return;
     const qty = num(text);
     if (!(qty > 0)) { onError("Menge muss größer als 0 sein."); return; }
@@ -247,7 +250,7 @@ function AddRequest({ scope, projects, onAdded, onError }: {
           {projects.filter((p) => p.role !== "viewer").map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
         <input type="date" value={due} min={today()} onChange={(e) => setDue(e.target.value)} aria-label="Bis wann" title="Bis wann (optional)" />
-        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Notiz (optional)" maxLength={500} />
+        <input value={note} onChange={(e) => setNote(e.target.value)} aria-label="Notiz" placeholder="Notiz (optional)" maxLength={500} />
         <button className="primary" disabled={busy}>Hinzufügen</button>
       </div>
       {!picked && text.trim() && hits.length === 0 && (
@@ -286,11 +289,11 @@ function Catalog({ scope, q, view, canWrite, onError }: {
     try {
       await api("/api/shop/requests", { method: "POST", body: { catalog_id: item.id, qty, project_id: target } });
       onError("");
-      alert(`„${item.name}“ steht jetzt auf der Liste${target ? "" : " (ohne Projekt)"}.`);
+      void notify(`„${item.name}“ steht jetzt auf der Liste${target ? "" : " (ohne Projekt)"}.`);
     } catch (e) { onError(errorText(e)); }
   };
   const remove = async (item: CatalogItem) => {
-    if (!confirm(`„${item.name}“ aus dem Katalog löschen? Bereits abgehakte Einträge im Archiv bleiben erhalten.`)) return;
+    if (!(await confirmDialog(`„${item.name}“ aus dem Katalog löschen? Bereits abgehakte Einträge im Archiv bleiben erhalten.`, { ok: "Löschen", danger: true }))) return;
     try { await api(`/api/shop/catalog/${item.id}`, { method: "DELETE" }); await load(); } catch (e) { onError(errorText(e)); }
   };
   const picture = async (item: CatalogItem, file: File | undefined) => {
@@ -371,11 +374,11 @@ function ItemForm({ item, onDone, onCancel, onError }: { item?: CatalogItem; onD
   return (
     <form className="card item-form" onSubmit={(e) => void submit(e)}>
       <div className="inline-form">
-        <input className="wide" required placeholder="Bezeichnung" value={f.name} onChange={set("name")} maxLength={200} />
-        <input placeholder="Artikelnummer" value={f.article_no} onChange={set("article_no")} maxLength={100} />
-        <input placeholder="Kategorie" value={f.category} onChange={set("category")} maxLength={100} />
-        <input className="narrow" placeholder="Einheit" value={f.unit} onChange={set("unit")} maxLength={30} />
-        <input placeholder="Notiz (z. B. Größe, Lieferant)" value={f.note} onChange={set("note")} maxLength={500} />
+        <input className="wide" required aria-label="Bezeichnung" placeholder="Bezeichnung" value={f.name} onChange={set("name")} maxLength={200} />
+        <input aria-label="Artikelnummer" placeholder="Artikelnummer" value={f.article_no} onChange={set("article_no")} maxLength={100} />
+        <input aria-label="Kategorie" placeholder="Kategorie" value={f.category} onChange={set("category")} maxLength={100} />
+        <input className="narrow" aria-label="Einheit" placeholder="Einheit" value={f.unit} onChange={set("unit")} maxLength={30} />
+        <input aria-label="Notiz zum Artikel" placeholder="Notiz (z. B. Größe, Lieferant)" value={f.note} onChange={set("note")} maxLength={500} />
         <button className="primary">Speichern</button><button type="button" onClick={onCancel}>Abbrechen</button>
       </div>
       {!item && <p className="muted small">Ein Bild kannst du danach durch Klick auf das Bildfeld hinzufügen (PNG, JPEG, GIF, WebP bis 3 MB).</p>}

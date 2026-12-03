@@ -4,7 +4,8 @@ WORKDIR /web
 COPY web/package.json web/package-lock.json* ./
 RUN npm ci || npm install
 COPY web/ ./
-RUN npm run build
+# Nur bündeln: die Typprüfung läuft in der CI (npm run build) und braucht sonst auf kleinen Servern zu viel Arbeitsspeicher
+RUN npx vite build
 
 # ---- Stufe 2: Server (FastAPI) mit eingebettetem Frontend ----
 FROM python:3.12-slim AS app

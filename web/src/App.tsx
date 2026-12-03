@@ -1,3 +1,4 @@
+import { confirmDialog } from "./dialog";
 import { ReactNode, Suspense, lazy, useEffect, useState } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { flushActions, pruneActions } from "./actions";
@@ -91,7 +92,7 @@ function useSignOut() {
   const { logout } = useAuth();
   return async () => {
     const pending = await keysWithPendingChanges().catch(() => []);
-    if (pending.length && !confirm("Es gibt noch Änderungen, die nicht zum Server übertragen wurden (z. B. weil du offline bist). Sie bleiben auf diesem Gerät gespeichert, werden aber erst nach erneuter Anmeldung übertragen. Trotzdem abmelden?")) return;
+    if (pending.length && !(await confirmDialog("Es gibt noch Änderungen, die nicht zum Server übertragen wurden (z. B. weil du offline bist). Sie bleiben auf diesem Gerät gespeichert, werden aber erst nach erneuter Anmeldung übertragen. Trotzdem abmelden?", { ok: "Abmelden" }))) return;
     await logout();
   };
 }
@@ -110,7 +111,9 @@ function Shell({ children }: { children: ReactNode }) {
   const items = visibleNav(edition, user?.role === "admin");
   const tabs = tabBarItems(items);
   const location = useLocation();
-  const moreActive = !tabs.some((t) => (t.to === "/" ? location.pathname === "/" : location.pathname.startsWith(t.to)));
+  // Projekt- und Listenseiten gehören zum Reiter „Projekte“, nicht zu „Mehr“
+  const isActive = (to: string) => (to === "/" ? location.pathname === "/" || /^\/(projects|datasets)\//.test(location.pathname) : location.pathname.startsWith(to));
+  const moreActive = !tabs.some((t) => isActive(t.to));
   return (
     <>
       <header className="top">
@@ -133,7 +136,7 @@ function Shell({ children }: { children: ReactNode }) {
       <main><Suspense fallback={<p className="muted pad">Lade …</p>}>{children}</Suspense></main>
       <nav className="tabbar" aria-label="Navigation">
         {tabs.map((t: NavItem) => (
-          <NavLink key={t.to} to={t.to} end={t.to === "/"}><Icon name={t.icon} /><span>{t.label}</span></NavLink>
+          <NavLink key={t.to} to={t.to} end={t.to === "/"} className={isActive(t.to) ? "active" : ""}><Icon name={t.icon} /><span>{t.label}</span></NavLink>
         ))}
         <NavLink to="/more" className={moreActive ? "active" : ""}><Icon name="more" /><span>Mehr</span></NavLink>
       </nav>

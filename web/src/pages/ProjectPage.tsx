@@ -1,3 +1,4 @@
+import { confirmDialog, promptDialog } from "../dialog";
 import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, download, errorText, upload } from "../api";
@@ -5,7 +6,7 @@ import { Notes } from "../components/Notes";
 import { UpdateFromFile } from "../components/UpdateFromFile";
 import { datasetBackend, syncDataset } from "../sync";
 import { ProjectOverview } from "./ProjectOverview";
-import type { ProjectSummary } from "./ProjectsPage";
+import { ROLE, type ProjectSummary } from "./ProjectsPage";
 
 interface FileInfo { name: string; size: number; modified: number; imported: boolean }
 interface UploadJob { name: string; loaded: number; total: number; state: "wait" | "run" | "done" | "error"; error?: string }
@@ -127,8 +128,8 @@ export function ProjectPage() {
     }
   };
 
-  const renameList = (listId: number, current: string) => {
-    const name = prompt("Neuer Name der Liste", current)?.trim();
+  const renameList = async (listId: number, current: string) => {
+    const name = (await promptDialog("Neuer Name der Liste", current))?.trim();
     if (!name || name === current) return;
     void run(() => api(`/api/datasets/${listId}`, { method: "PATCH", body: { name } }), "Liste umbenannt.");
   };
@@ -144,7 +145,7 @@ export function ProjectPage() {
     const ask = `Projekt „${project.name}“ mit ${project.datasets.length} Liste(n), allen Zeilen, Mitgliedern und Notizen löschen?\n\n` +
       "Das kann nicht rückgängig gemacht werden (eine Sicherung unter Verwaltung → Sicherungen schützt davor). " +
       "Die Dateien im Arbeitsverzeichnis bleiben auf dem Server liegen.";
-    if (!confirm(ask)) return;
+    if (!(await confirmDialog(ask, { title: "Projekt löschen", ok: "Endgültig löschen", danger: true }))) return;
     setError("");
     try {
       await api(`/api/projects/${id}`, { method: "DELETE" });
@@ -189,10 +190,10 @@ export function ProjectPage() {
           {project.datasets.map((d) => (
             <li key={d.id}>
               <Link to={`/datasets/${d.id}`}>{d.name}</Link>{" "}
-              {editor && <button onClick={() => renameList(d.id, d.name)}>Umbenennen</button>}
+              {editor && <button onClick={() => void renameList(d.id, d.name)}>Umbenennen</button>}
               {editor && <button className={updating === d.id ? "active" : ""} onClick={() => setUpdating(updating === d.id ? null : d.id)}>Aus Datei aktualisieren</button>}
               <button onClick={() => void run(() => syncDataset(datasetBackend(d.id)), `${d.name} für Offline-Nutzung geladen.`)}>Offline bereithalten</button>
-              {owner && <button className="danger" onClick={() => confirm(`Liste „${d.name}“ löschen?`) && void run(() => api(`/api/datasets/${d.id}`, { method: "DELETE" }))}>Löschen</button>}
+              {owner && <button className="danger" onClick={() => void confirmDialog(`Liste „${d.name}“ löschen?`, { ok: "Löschen", danger: true }).then((yes): unknown => yes && run(() => api(`/api/datasets/${d.id}`, { method: "DELETE" })))}>Löschen</button>}
               {updating === d.id && <ListUpdate listId={d.id} projectId={Number(id)} onClose={() => setUpdating(null)} />}
             </li>
           ))}
@@ -213,7 +214,7 @@ export function ProjectPage() {
                       {busy === f.name ? "Importiere …" : f.imported ? "Nochmals als neue Liste importieren" : "Als Liste importieren"}
                     </button>
                   )}
-                  {editor && <button className="danger" onClick={() => confirm(`Datei „${f.name}“ in den Papierkorb verschieben?`) && void run(() => api(`/api/projects/${id}/files/${encodeURIComponent(f.name)}`, { method: "DELETE" }))}>Löschen</button>}
+                  {editor && <button className="danger" onClick={() => void confirmDialog(`Datei „${f.name}“ in den Papierkorb verschieben?`, { ok: "Verschieben", danger: true }).then((yes): unknown => yes && run(() => api(`/api/projects/${id}/files/${encodeURIComponent(f.name)}`, { method: "DELETE" })))}>Löschen</button>}
               </span>
             </li>
           ))}
@@ -270,15 +271,15 @@ export function ProjectPage() {
         <ul className="plain">
           {members.map((m) => (
             <li key={m.user_id}>
-              {m.display_name || m.username} <span className="chip">{m.role}</span>
+              {m.display_name || m.username} <span className="chip">{ROLE[m.role] ?? m.role}</span>
               {owner && <button className="danger" onClick={() => void run(() => api(`/api/projects/${id}/members/${m.user_id}`, { method: "DELETE" }))}>Entfernen</button>}
             </li>
           ))}
         </ul>
         {owner && (
           <form onSubmit={addMember} className="inline-form">
-            <input placeholder="Benutzername" value={memberName} onChange={(e) => setMemberName(e.target.value)} required />
-            <select value={memberRole} onChange={(e) => setMemberRole(e.target.value)}>
+            <input aria-label="Benutzername des Mitglieds" placeholder="Benutzername" value={memberName} onChange={(e) => setMemberName(e.target.value)} required />
+            <select aria-label="Rolle im Projekt" value={memberRole} onChange={(e) => setMemberRole(e.target.value)}>
               <option value="viewer">Lesen</option><option value="editor">Bearbeiten</option><option value="bauleiter">Bauleiter</option><option value="owner">Besitzer</option>
             </select>
             <button>Hinzufügen</button>

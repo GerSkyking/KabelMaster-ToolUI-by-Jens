@@ -1,3 +1,4 @@
+import { confirmDialog, promptDialog } from "../dialog";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, download, errorText } from "../api";
@@ -85,12 +86,12 @@ export function WorklogPage() {
     } catch (err) { setError(errorText(err)); }
   };
   const edit = async (entry: Entry) => {
-    const next = prompt("Tätigkeit ändern", entry.text);
+    const next = await promptDialog("Tätigkeit ändern", entry.text, { type: "multiline" });
     if (next === null || !next.trim()) return;
     try { await api(`/api/worklog/${entry.id}`, { method: "PATCH", body: { text: next } }); await load(); } catch (e) { setError(errorText(e)); }
   };
   const remove = async (entry: Entry) => {
-    if (!confirm("Eintrag löschen?")) return;
+    if (!(await confirmDialog("Eintrag löschen?", { ok: "Löschen", danger: true }))) return;
     try { await api(`/api/worklog/${entry.id}`, { method: "DELETE" }); await load(); } catch (e) { setError(errorText(e)); }
   };
 
@@ -130,7 +131,7 @@ export function WorklogPage() {
           <input className="narrow" inputMode="decimal" placeholder="Std." value={hours} onChange={(e) => setHours(e.target.value)} aria-label="Stunden" title="Stunden (optional)" />
         </div>
         <div className="inline-form">
-          <textarea rows={2} required maxLength={5000} placeholder="Was wurde gemacht? z. B. Kabel W-120 bis W-180 gezogen, Schrank 3 beschriftet" value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea rows={2} required maxLength={5000} aria-label="Was wurde gemacht?" placeholder="Was wurde gemacht? z. B. Kabel W-120 bis W-180 gezogen, Schrank 3 beschriftet" value={text} onChange={(e) => setText(e.target.value)} />
           <button className="primary" disabled={!target}>Speichern</button>
         </div>
         {suggestMembers(text, members).length > 0 ? (

@@ -1,3 +1,4 @@
+import { confirmDialog } from "../dialog";
 import { PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api, errorText } from "../api";
@@ -60,7 +61,7 @@ export function BoardPage() {
   };
 
   const remove = async (note: Sticky) => {
-    if (note.text.trim() && !confirm("Notiz löschen?")) return;
+    if (note.text.trim() && !(await confirmDialog("Notiz löschen?", { ok: "Löschen", danger: true }))) return;
     try { await api(`/api/board/${note.id}`, { method: "DELETE" }); setNotes((l) => (l ?? []).filter((n) => n.id !== note.id)); } catch (e) { setError(errorText(e)); }
   };
 

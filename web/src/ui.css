@@ -54,7 +54,7 @@ label.check input[type="checkbox"], .check input { width: 20px; height: 20px; }
 details.card > summary { color: var(--text); font-weight: 600; min-height: 28px; line-height: 1.4; padding: 2px 0; }
 details.card[open] > summary { margin-bottom: 8px; }
 .template-block { border-top: 1px solid var(--line); padding: 10px 0 4px; display: grid; gap: 8px; }
-.template-block h4 { margin: 0; font-size: 0.9rem; color: var(--muted); font-weight: 600; }
+.template-block h4, .template-block h2 { margin: 0; font-size: 0.9rem; color: var(--muted); font-weight: 600; }
 
 /* ---- Lange Listen: nebeneinander und in begrenzter Höhe ---- */
 ul.term-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); gap: 6px; max-height: min(260px, 40dvh); overflow: auto; align-content: start; padding: 2px; }
@@ -184,3 +184,31 @@ div:not([class]) > .card + .card, .cards + .card { margin-top: 12px; }
 /* @Erwähnungen */
 mark.mention { background: color-mix(in srgb, #0a84ff 22%, transparent); color: inherit; border-radius: 4px; padding: 0 3px; font-weight: 600; }
 .mention-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+/* ---- Eigene Rückfragen und Eingaben (dialog.ts) ---- */
+.app-dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 20px; border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--panel); color: var(--text); box-shadow: 0 18px 48px rgba(0, 0, 0, 0.3); }
+.app-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.app-dialog form { display: grid; gap: 14px; }
+.app-dialog h2 { margin: 0; }
+.app-dialog-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.app-dialog input, .app-dialog textarea { width: 100%; }
+.app-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--gap); }
+.app-dialog-actions > button { flex: 1 1 130px; }
+button.primary.danger-fill { background: #c9001a; border-color: #c9001a; color: #fff; }
+
+/* ---- Antippen: am Handy und Tablet mindestens 44 px hoch ---- */
+@media (pointer: coarse), (max-width: 760px) {
+  :root { --h: 44px; }
+  .tabs button, .segmented-control button, .segmented button { height: 44px; min-height: 44px; }
+  button.link, .column-table th button.link { min-height: 44px; }
+  header.top .brand, .crumbs a { display: inline-flex; align-items: center; min-height: 44px; }
+  .subnav a { display: inline-flex; align-items: center; min-height: 44px; }
+  ul.plain a:not(.button) { display: inline-flex; align-items: center; min-height: 44px; }
+  summary, details.card > summary { min-height: 44px; line-height: 1.4; padding: 11px 0; }
+  .cal-head button, button.icon, ul.term-grid button.icon { min-width: 44px; }
+  .cards h3 a, .card > div > h3 a, .report-calendar .cal-day { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+  .report-calendar .cal-day { display: flex; justify-content: center; }
+  .swatches .swatch { width: 40px; height: 40px; min-height: 40px; }
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: -1px; }

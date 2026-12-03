@@ -1,4 +1,5 @@
-﻿// „Werkzeuge“: alle Reiter ohne Projekt – Datei vom Gerät wählen, sofort arbeiten; nichts wird hochgeladen.
+// „Werkzeuge“: alle Reiter ohne Projekt – Datei vom Gerät wählen, sofort arbeiten; nichts wird hochgeladen.
+import { confirmDialog } from "../dialog";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { saveBlob } from "../api";
@@ -125,7 +126,7 @@ export function ToolsPage() {
                 <div className="pkg-main"><Link to={`/tools/${l.key.slice(6)}?tab=${tab}`}><b>{l.name}</b></Link><span className="muted">{l.rowCount} Zeilen · {l.columns.length} Spalten</span></div>
                 <div className="pkg-meta">
                   <button onClick={() => void saveAsExcel(l.key)}>Als Excel speichern</button>
-                  <button className="danger" onClick={() => confirm(`„${l.name}“ von diesem Gerät entfernen? Eintragungen darin gehen verloren.`) && void deleteLocalList(l.key).then(load)}>Entfernen</button>
+                  <button className="danger" onClick={() => void confirmDialog(`„${l.name}“ von diesem Gerät entfernen? Eintragungen darin gehen verloren.`, { ok: "Entfernen", danger: true }).then((yes) => { if (yes) void deleteLocalList(l.key).then(load); })}>Entfernen</button>
                 </div>
               </li>
             ))}

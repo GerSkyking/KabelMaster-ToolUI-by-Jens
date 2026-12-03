@@ -61,7 +61,7 @@ def _order(start: str, end: str) -> str:
     if end:
         valid_day(end, "Ende")
         if end < start:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Das Ende liegt vor dem Start.")
+            raise HTTPException(422, "Das Ende liegt vor dem Start.")
     return end
 
 
@@ -157,11 +157,11 @@ def add_feed(
     try:
         url = ics.check_url(body.url.strip(), settings.calendar_allow_private)
     except ics.FeedError as e:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from None
+        raise HTTPException(422, str(e)) from None
     feed = CalendarFeed(project_id=body.project_id, name=body.name.strip(), url=url, color=body.color, created_by=user.username)
     _refresh(feed, settings)
     if feed.error:  # nicht speichern, wenn der Link nicht funktioniert: besser sofort melden
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, feed.error)
+        raise HTTPException(422, feed.error)
     db.add(feed)
     db.flush()
     audit.record(db, request, "calendar_feed_added", user, f"feed:{feed.id}", {"name": feed.name, "host": url.split('/')[2]})

@@ -58,7 +58,7 @@ export function SearchTool(props: ToolProps) {
         </div>
         <section className="card">
           <div className="inline-form">
-            <input type="search" className="wide" placeholder="Suchbegriff (mind. 3 Zeichen)" value={term} onChange={(e) => setTerm(e.target.value)} />
+            <input type="search" className="wide" aria-label="Suchbegriff" placeholder="Suchbegriff (mind. 3 Zeichen)" value={term} onChange={(e) => setTerm(e.target.value)} />
             <ExactToggle config={config} update={update} />
             <CsvButton table={table} name="Suche" />
             <FormatChoice formats={formats} onChange={setFormats} />

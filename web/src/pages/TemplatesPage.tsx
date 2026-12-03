@@ -1,4 +1,5 @@
 // Alle sichtbaren Vorlagen im Überblick: Vorlagen/<Benutzer>/<Name>, mit Sichtbarkeit und Stand der Übertragung.
+import { confirmDialog } from "../dialog";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { errorText } from "../api";
@@ -87,7 +88,7 @@ export function TemplatesPage() {
                     <button onClick={() => void change(t, () => updateTemplate(t.id, t.data, !t.shared))}>{t.shared ? "Nur für mich" : "Für alle freigeben"}</button>
                   )}
                   {canEdit(t) && (
-                    <button className="danger" onClick={() => confirm(`Vorlage „${t.name}“ löschen?`) && void change(t, () => deleteTemplate(t.id))}>Löschen</button>
+                    <button className="danger" onClick={() => void confirmDialog(`Vorlage „${t.name}“ löschen?`, { ok: "Löschen", danger: true }).then((yes): unknown => yes && change(t, () => deleteTemplate(t.id)))}>Löschen</button>
                   )}
                 </div>
                 {editing === t.id ? (

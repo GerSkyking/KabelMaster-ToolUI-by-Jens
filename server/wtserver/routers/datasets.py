@@ -115,7 +115,7 @@ def import_dataset(
         else:
             columns, rows = tabular.read_rows(path)
     except ExcelImportError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(422, str(exc)) from exc
 
     dataset = Dataset(project_id=project.id, name=body.name.strip() or default_name, source_file=path.name,
                       columns=columns, settings=settings_json)
@@ -227,12 +227,12 @@ def update_from_file(
         else:
             columns, new_rows = tabular.read_rows(path)
     except ExcelImportError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(422, str(exc)) from exc
 
     mapping = dataset.settings.get("mapping") or {}
     key_column = body.key or mapping.get("cable_id") or ""
     if key_column and (key_column not in columns or key_column not in dataset.columns):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
+        raise HTTPException(422,
                             f"Die Schlüsselspalte „{key_column}“ fehlt in der Datei oder in der Liste.")
     selected = set(body.only_columns) or None
     keep_columns = {mapping.get(k) for k in ("start", "end", "pulled_length", "date")} - {None, ""} if body.keep_inputs else set()
@@ -347,7 +347,7 @@ def restore_from_backup(
         try:
             data = backup_engine.load_archive(path)
         except backup_engine.BackupError as exc:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+            raise HTTPException(422, str(exc)) from exc
         item, options = backup_engine.find_dataset(data, dataset.project.slug, dataset.name, source)
         out: dict[str, Any] = {"options": options, "source": f"{dataset.project.slug}/{dataset.name}" if not source else source,
                                "found": item is not None, "created": data["manifest"].get("created"), "applied": False}
@@ -358,11 +358,11 @@ def restore_from_backup(
         try:
             wanted = [str(c) for c in json.loads(only_columns)] if only_columns else []
         except ValueError as exc:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Ungültige Spaltenauswahl.") from exc
+            raise HTTPException(422, "Ungültige Spaltenauswahl.") from exc
         try:
             rows_sel = {int(i) for i in json.loads(only_rows)} if only_rows else None
         except (ValueError, TypeError) as exc:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Ungültige Zeilenauswahl.") from exc
+            raise HTTPException(422, "Ungültige Zeilenauswahl.") from exc
         # Ohne Angabe: bei Spaltenauswahl keine Zeilen ergänzen/entfernen, sonst alles wie im Backup
         add = add_rows if add_rows is not None else not wanted
         remove = remove_rows if remove_rows is not None else not wanted
@@ -396,7 +396,7 @@ def export_backup_list(
         try:
             data = backup_engine.load_archive(path)
         except backup_engine.BackupError as exc:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+            raise HTTPException(422, str(exc)) from exc
     finally:
         path.unlink(missing_ok=True)
     item, _ = backup_engine.find_dataset(data, dataset.project.slug, dataset.name, source)

@@ -1,5 +1,6 @@
 // Vorlagen laden und speichern - in Projekten und Werkzeugen gleich: "nur für mich" oder "für alle", auch ohne Verbindung.
 // Oben immer "aktuelle Einstellungen speichern" (auch wenn es noch keine Vorlage gibt), darunter die vorhandenen.
+import { confirmDialog } from "../dialog";
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { errorText, saveBlob } from "../api";
@@ -78,7 +79,7 @@ export function TemplateBar({ tabId, config, columns, onApply }: { tabId: string
     return `Vorlage „${t.name}“ aktualisiert (${scopeLabel(t)}).${await syncAndReport(t.id)}`;
   });
   const remove = () => run(async () => {
-    if (!confirm(`Vorlage „${current!.name}“ löschen?${current!.shared ? " Sie ist für alle und verschwindet auch bei den anderen." : ""}`)) return "";
+    if (!(await confirmDialog(`Vorlage „${current!.name}“ löschen?${current!.shared ? " Sie ist für alle und verschwindet auch bei den anderen." : ""}`, { ok: "Löschen", danger: true }))) return "";
     const id = current!.id;
     deleteTemplate(id);
     setSelected("");
@@ -100,7 +101,7 @@ export function TemplateBar({ tabId, config, columns, onApply }: { tabId: string
       <summary>Vorlagen ({list.length}) – laden und speichern{applied ? ` · übernommen: ${applied}` : ""}</summary>
 
       <form className="template-block" onSubmit={(e) => { e.preventDefault(); saveNew(); }}>
-        <h4>Aktuelle Einstellungen als Vorlage speichern</h4>
+        <h2>Aktuelle Einstellungen als Vorlage speichern</h2>
         <div className="control-row">
           <label className="grow">Name
             <input ref={nameInput} placeholder="z. B. Siemens Standard" value={name} onChange={(e) => setName(e.target.value)} />
@@ -116,7 +117,7 @@ export function TemplateBar({ tabId, config, columns, onApply }: { tabId: string
       </form>
 
       <div className="template-block">
-        <h4>Vorhandene Vorlagen</h4>
+        <h2>Vorhandene Vorlagen</h2>
         {list.length ? (
           <ul className="plain template-list">
             {list.map((t) => (
