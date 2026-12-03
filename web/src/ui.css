@@ -180,3 +180,7 @@ div:not([class]) > .card + .card, .cards + .card { margin-top: 12px; }
 @media (max-width: 560px) { .template-content dl > div { grid-template-columns: 1fr; } }
 .template-editor { display: flex; flex-direction: column; gap: 12px; }
 .template-content .swatch-dot { display: inline-block; }
+
+/* @Erwähnungen */
+mark.mention { background: color-mix(in srgb, #0a84ff 22%, transparent); color: inherit; border-radius: 4px; padding: 0 3px; font-weight: 600; }
+.mention-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }

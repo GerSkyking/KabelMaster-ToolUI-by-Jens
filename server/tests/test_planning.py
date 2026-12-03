@@ -127,6 +127,28 @@ def test_worklog_site_manager_sees_all(admin):
     assert client.get("/api/worklog", params={"team": True}).status_code == 422
 
 
+def test_worklog_for_others_and_mentions(admin):
+    pid = _project(admin)
+    client = _viewer(admin, pid)
+    ids = {m["username"]: m["user_id"] for m in admin.get(f"/api/projects/{pid}/members").json()}
+    me = next(name for name in ids if name != "lese")
+    # nur die Bauleitung trägt für andere ein
+    assert client.post("/api/worklog", json={"project_id": pid, "day": "2026-10-19", "text": "x", "user_id": ids[me]}).status_code == 403
+    assert admin.post("/api/worklog", json={"project_id": pid, "day": "2026-10-19", "text": "x", "user_id": 999999}).status_code == 422
+    made = admin.post("/api/worklog", json={"project_id": pid, "day": "2026-10-19", "text": "Muffe gesetzt", "user_id": ids["lese"]}).json()
+    assert made["entered_by"] and not made["mine"] and made["editable"]
+    own = client.get("/api/worklog", params={"project_id": pid}).json()
+    assert [e["id"] for e in own] == [made["id"]] and own[0]["editable"]
+    assert admin.patch(f"/api/worklog/{made['id']}", json={"text": "Muffe gesetzt und geprüft"}).status_code == 200
+    # Erwähnungen: nur ganze Namen von Mitgliedern
+    admin.post("/api/worklog", json={"project_id": pid, "day": "2026-10-20", "text": "@LESE bitte Schrank 3 prüfen"})
+    admin.post("/api/worklog", json={"project_id": pid, "day": "2026-10-20", "text": "mail@lese.de und @leser nicht"})
+    found = client.get("/api/worklog/mentions", params={"project_id": pid}).json()
+    assert [e["text"] for e in found] == ["@LESE bitte Schrank 3 prüfen"]
+    assert found[0]["mentions"] == ["lese"] and not found[0]["editable"]
+    assert client.delete(f"/api/worklog/{found[0]['id']}").status_code == 404
+
+
 def test_worklog_counts_own_edits(admin, dataset):
     from tests.test_features import push, row_id, setup_cable
     setup_cable(admin, dataset)

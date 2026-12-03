@@ -1,9 +1,13 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, download, errorText } from "../api";
+import { Member, MentionText, insertMention, suggestMembers } from "../components/Mentions";
 import { PERIOD_LABEL, deDay, num, qtyText, today, useProjects, useStored } from "../planning";
 
-interface Entry { id: number; project_id: number; project: string; day: string; text: string; hours: number | null; author?: string; mine?: boolean }
+interface Entry {
+  id: number; project_id: number; project: string; day: string; text: string; hours: number | null;
+  author?: string; mine?: boolean; editable?: boolean; entered_by?: string | null; mentions?: string[];
+}
 interface Period { period: string; entries: number; hours: number; days: number; edits: number }
 type Group = "day" | "week" | "month" | "year";
 const GROUPS: [Group, string][] = [["day", "Tag"], ["week", "Woche"], ["month", "Monat"], ["year", "Jahr"]];
@@ -31,6 +35,18 @@ export function WorklogPage() {
   const [text, setText] = useState("");
   const [hours, setHours] = useState("");
   const [target, setTarget] = useState("");
+  const [forUser, setForUser] = useState(""); // leer = für mich
+  const [members, setMembers] = useState<Member[]>([]);
+  const [mentioned, setMentioned] = useState<Entry[]>([]);
+  const targetRole = projects.find((p) => String(p.id) === target)?.role;
+  const forOthers = targetRole === "owner" || targetRole === "bauleiter";
+  useEffect(() => {
+    setForUser(""); setMembers([]);
+    if (!target) return;
+    let current = true;
+    api<Member[]>(`/api/projects/${target}/members`).then((list) => { if (current) setMembers(list); }).catch(() => undefined);
+    return () => { current = false; };
+  }, [target]);
 
   const filter = useMemo(() => {
     const p = new URLSearchParams();
@@ -45,12 +61,13 @@ export function WorklogPage() {
   const load = useCallback(async () => {
     const request = ++latest.current;
     try {
-      const [list, sum] = await Promise.all([
+      const [list, sum, toMe] = await Promise.all([
         api<Entry[]>(`/api/worklog?${filter}`),
         team ? Promise.resolve<Period[]>([]) : api<Period[]>(`/api/worklog/summary?${filter}&group=${group}`),
+        team ? Promise.resolve<Entry[]>([]) : api<Entry[]>(`/api/worklog/mentions?${filter}`),
       ]);
       if (request !== latest.current) return;
-      setEntries(list); setPeriods(sum); setError("");
+      setEntries(list); setPeriods(sum); setMentioned(toMe); setError("");
     } catch (e) { if (request === latest.current) setError(errorText(e)); }
   }, [filter, group, team]);
   useEffect(() => void load(), [load]);
@@ -62,7 +79,7 @@ export function WorklogPage() {
     const h = hours.trim() ? num(hours) : null;
     if (h !== null && !(h >= 0 && h <= 24)) { setError("Stunden zwischen 0 und 24 angeben."); return; }
     try {
-      await api("/api/worklog", { method: "POST", body: { project_id: Number(target), day, text, hours: h } });
+      await api("/api/worklog", { method: "POST", body: { project_id: Number(target), day, text, hours: h, user_id: forUser ? Number(forUser) : null } });
       setText(""); setHours("");
       await load();
     } catch (err) { setError(errorText(err)); }
@@ -103,6 +120,12 @@ export function WorklogPage() {
           <select value={target} onChange={(e) => setTarget(e.target.value)} required aria-label="Projekt">
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
+          {forOthers && members.length > 0 && (
+            <select value={forUser} onChange={(e) => setForUser(e.target.value)} aria-label="Für wen" title="Für wen ist der Eintrag?">
+              <option value="">für mich</option>
+              {members.map((m) => <option key={m.user_id} value={m.user_id}>für {m.display_name || m.username}</option>)}
+            </select>
+          )}
           <input type="date" value={day} max={today()} onChange={(e) => setDay(e.target.value)} required aria-label="Tag" />
           <input className="narrow" inputMode="decimal" placeholder="Std." value={hours} onChange={(e) => setHours(e.target.value)} aria-label="Stunden" title="Stunden (optional)" />
         </div>
@@ -110,6 +133,15 @@ export function WorklogPage() {
           <textarea rows={2} required maxLength={5000} placeholder="Was wurde gemacht? z. B. Kabel W-120 bis W-180 gezogen, Schrank 3 beschriftet" value={text} onChange={(e) => setText(e.target.value)} />
           <button className="primary" disabled={!target}>Speichern</button>
         </div>
+        {suggestMembers(text, members).length > 0 ? (
+          <div className="mention-list" role="listbox" aria-label="Wen erwähnen?">
+            {suggestMembers(text, members).map((m) => (
+              <button type="button" key={m.user_id} onClick={() => setText(insertMention(text, m.username))}>
+                @{m.username}{m.display_name && m.display_name !== m.username ? ` · ${m.display_name}` : ""}
+              </button>
+            ))}
+          </div>
+        ) : <p className="muted small">Mit @Benutzername erwähnst du jemanden aus dem Projekt; die Person sieht den Eintrag unter „An dich“.</p>}
       </form>
 
       <div className="search-row">
@@ -144,6 +176,22 @@ export function WorklogPage() {
         )}
       </section>}
 
+      {!team && mentioned.length > 0 && (
+        <section className="card">
+          <h2>An dich <small className="muted">({mentioned.length})</small></h2>
+          <ul className="plain">
+            {mentioned.map((e) => (
+              <li key={e.id} className="log-entry">
+                <div>
+                  <span className="chip">{deDay(e.day)}</span><span className="chip">{e.author}</span><span className="chip">{e.project}</span>
+                  <div className="log-text"><MentionText text={e.text} names={e.mentions} /></div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="card">
         <h2>{team ? "Bautagebuch" : "Einträge"} {entries && <small className="muted">({entries.length}{totalHours ? `, ${qtyText(totalHours)} Std.` : ""})</small>}</h2>
         {entries === null && <p className="muted"><span className="spinner" /> Lade …</p>}
@@ -156,9 +204,10 @@ export function WorklogPage() {
                 <li key={e.id} className="log-entry">
                   <div>
                     <span className="chip">{team ? e.author : e.project}</span>{e.hours != null && <span className="chip">{qtyText(e.hours)} Std.</span>}
-                    <div className="log-text">{e.text}</div>
+                    <div className="log-text"><MentionText text={e.text} names={e.mentions} /></div>
+                    {e.entered_by && <small className="muted">eingetragen von {e.entered_by}</small>}
                   </div>
-                  {(!team || e.mine) && <span className="actions"><button onClick={() => void edit(e)}>Bearbeiten</button><button className="danger" onClick={() => void remove(e)}>Löschen</button></span>}
+                  {e.editable && <span className="actions"><button onClick={() => void edit(e)}>Bearbeiten</button><button className="danger" onClick={() => void remove(e)}>Löschen</button></span>}
                 </li>
               ))}
             </ul>

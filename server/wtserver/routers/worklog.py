@@ -1,9 +1,12 @@
 """Tagesbericht je Projekt: was habe ich heute gemacht? Standardmäßig sieht man die eigenen Einträge; die Bauleitung
 (Rolle Bauleiter oder Besitzer, Administratoren) sieht mit ``team=true`` die Einträge aller - als Grundlage für das
-Bautagebuch. Ändern und löschen kann jeder nur Eigenes. Die Auswertung zählt zusätzlich die eigenen Listen-Änderungen."""
+Bautagebuch. Die Bauleitung kann auch Einträge für andere Mitglieder anlegen; ``@benutzername`` erwähnt ein Mitglied,
+das den Eintrag dann unter "An dich" sieht. Ändern und löschen kann jeder nur Eigenes (und die Bauleitung, was sie
+selbst für andere angelegt hat). Die Auswertung zählt zusätzlich die eigenen Listen-Änderungen."""
 from __future__ import annotations
 
 import io
+import re
 from collections import defaultdict
 from datetime import date
 
@@ -16,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from wtserver.config import Settings, get_settings
 from wtserver.db import get_db
-from wtserver.models import Dataset, RowChange, User, WorkLog
+from wtserver.models import Dataset, ProjectMember, RowChange, User, WorkLog
 from wtserver.scope import day_end, day_start, member_project_ids, project_names, to_local, tzinfo, valid_day
 from wtserver.security import SITE_MANAGER_ROLES, current_user, get_project, project_role
 
@@ -28,6 +31,7 @@ class LogIn(BaseModel):
     day: str
     text: str = Field(min_length=1, max_length=5000)
     hours: float | None = Field(default=None, ge=0, le=24)
+    user_id: int | None = None  # für wen; leer = für mich
 
 
 class LogPatch(BaseModel):
@@ -36,9 +40,32 @@ class LogPatch(BaseModel):
     hours: float | None = Field(default=None, ge=0, le=24)
 
 
-def log_out(entry: WorkLog, names: dict[int, str]) -> dict:
-    return {"id": entry.id, "project_id": entry.project_id, "project": names.get(entry.project_id, ""),
-            "day": entry.day, "text": entry.text, "hours": entry.hours}
+def mentioned(text: str, username: str) -> bool:
+    """``@name`` als ganzes Wort (nicht Teil einer Mailadresse oder eines längeren Namens), Groß/Klein egal."""
+    return re.search(rf"(?<![\w@.-])@{re.escape(username)}(?![\w-]|\.\w)", text, re.IGNORECASE) is not None
+
+
+def _members(db: Session, project_ids: set[int]) -> dict[int, list[str]]:
+    out: dict[int, list[str]] = defaultdict(list)
+    stmt = select(ProjectMember.project_id, User.username).join(User, User.id == ProjectMember.user_id)
+    for project_id, username in db.execute(stmt.where(ProjectMember.project_id.in_(project_ids))):
+        out[project_id].append(username)
+    return out
+
+
+def _out(db: Session, user: User, rows: list[WorkLog]) -> list[dict]:
+    projects = {r.project_id for r in rows}
+    names = project_names(db, list(projects))
+    members = _members(db, projects)
+    authors = _authors(db, rows)
+    manages = {p: project_role(db, user, get_project(db, user, p)) in SITE_MANAGER_ROLES for p in projects}
+    return [{
+        "id": r.id, "project_id": r.project_id, "project": names.get(r.project_id, ""), "day": r.day,
+        "text": r.text, "hours": r.hours, "author": authors.get(r.user_id, "?"), "mine": r.user_id == user.id,
+        "entered_by": authors.get(r.entered_by) if r.entered_by else None,
+        "mentions": [name for name in members.get(r.project_id, []) if mentioned(r.text, name)],
+        "editable": r.user_id == user.id or (r.entered_by == user.id and manages[r.project_id]),
+    } for r in rows]
 
 
 def period_key(day: str, group: str) -> str:
@@ -74,32 +101,54 @@ def _entries(db: Session, user: User, project_id: int | None, date_from: str, da
 @router.get("")
 def list_logs(project_id: int | None = None, date_from: str = "", date_to: str = "", team: bool = False,
               user: User = Depends(current_user), db: Session = Depends(get_db)) -> list[dict]:
-    rows = _entries(db, user, project_id, date_from, date_to, team)
-    names = project_names(db, list({r.project_id for r in rows}))
-    if not team:
-        return [log_out(r, names) for r in rows]
-    authors = _authors(db, rows)
-    return [{**log_out(r, names), "author": authors.get(r.user_id, "?"), "mine": r.user_id == user.id} for r in rows]
+    return _out(db, user, _entries(db, user, project_id, date_from, date_to, team))
+
+
+@router.get("/mentions")
+def list_mentions(project_id: int | None = None, date_from: str = "", date_to: str = "",
+                  user: User = Depends(current_user), db: Session = Depends(get_db)) -> list[dict]:
+    """Einträge anderer, in denen ich mit @benutzername erwähnt bin."""
+    if project_id is not None:
+        get_project(db, user, project_id)
+        ids = [project_id]
+    else:
+        ids = member_project_ids(db, user)
+    stmt = select(WorkLog).where(WorkLog.project_id.in_(ids), WorkLog.user_id != user.id,
+                                 WorkLog.text.contains("@"))
+    if date_from:
+        stmt = stmt.where(WorkLog.day >= valid_day(date_from, "Von"))
+    if date_to:
+        stmt = stmt.where(WorkLog.day <= valid_day(date_to, "Bis"))
+    found = db.scalars(stmt.order_by(WorkLog.day.desc(), WorkLog.id.desc()).limit(5000))
+    return _out(db, user, [r for r in found if mentioned(r.text, user.username)])
 
 
 def _authors(db: Session, rows: list[WorkLog]) -> dict[int, str]:
-    ids = {r.user_id for r in rows}
+    ids = {i for r in rows for i in (r.user_id, r.entered_by) if i}
     return {u.id: u.display_name or u.username for u in db.scalars(select(User).where(User.id.in_(ids)))}
 
 
 @router.post("", status_code=201)
 def create_log(body: LogIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
-    get_project(db, user, body.project_id)  # jedes Mitglied darf für sich dokumentieren
-    entry = WorkLog(project_id=body.project_id, user_id=user.id, day=valid_day(body.day, "Tag"),
-                    text=body.text.strip(), hours=body.hours)
+    project = get_project(db, user, body.project_id)  # jedes Mitglied darf für sich dokumentieren
+    owner, entered_by = user.id, None
+    if body.user_id is not None and body.user_id != user.id:
+        if project_role(db, user, project) not in SITE_MANAGER_ROLES:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Für andere kann nur die Bauleitung eintragen.")
+        if not any(m.user_id == body.user_id for m in project.members):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Diese Person ist kein Mitglied des Projekts.")
+        owner, entered_by = body.user_id, user.id
+    entry = WorkLog(project_id=body.project_id, user_id=owner, entered_by=entered_by,
+                    day=valid_day(body.day, "Tag"), text=body.text.strip(), hours=body.hours)
     db.add(entry)
     db.commit()
-    return log_out(entry, project_names(db, [entry.project_id]))
+    return _out(db, user, [entry])[0]
 
 
 def _mine(db: Session, user: User, log_id: int) -> WorkLog:
     entry = db.get(WorkLog, log_id)
-    if entry is None or entry.user_id != user.id:  # fremde Einträge verraten wir nicht
+    # fremde Einträge verraten wir nicht; _out prüft mit, ob die Bauleitung ihren Eintrag für andere ändern darf
+    if entry is None or (entry.user_id != user.id and not (entry.entered_by == user.id and _out(db, user, [entry])[0]["editable"])):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Eintrag nicht gefunden.")
     return entry
 
@@ -115,7 +164,7 @@ def patch_log(log_id: int, body: LogPatch, user: User = Depends(current_user), d
     if "hours" in data:
         entry.hours = data["hours"]
     db.commit()
-    return log_out(entry, project_names(db, [entry.project_id]))
+    return _out(db, user, [entry])[0]
 
 
 @router.delete("/{log_id}", status_code=204, response_model=None)
@@ -177,7 +226,8 @@ def export(project_id: int | None = None, date_from: str = "", date_to: str = ""
     ws.title = "Bautagebuch" if team else "Tagesbericht"
     ws.append(["Tag", "Projekt", *(["Person"] if team else []), "Tätigkeit", "Stunden"])
     for r in sorted(rows, key=lambda r: (r.day, authors.get(r.user_id, ""), r.id)):
-        ws.append([r.day, names.get(r.project_id, ""), *([authors.get(r.user_id, "?")] if team else []), r.text, r.hours])
+        person = [authors.get(r.user_id, "?") + (f" (eingetragen von {authors.get(r.entered_by, '?')})" if r.entered_by else "")]
+        ws.append([r.day, names.get(r.project_id, ""), *(person if team else []), r.text, r.hours])
         for cell in ws[ws.max_row]:
             if isinstance(cell.value, str):
                 cell.data_type = "s"  # Eingaben nie als Formel ausführen ("=...")

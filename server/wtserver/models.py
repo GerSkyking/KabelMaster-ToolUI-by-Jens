@@ -311,6 +311,7 @@ class WorkLog(Base):
     project_id: Mapped[int] = mapped_column(Integer, index=True)
     user_id: Mapped[int] = mapped_column(Integer, index=True)
     day: Mapped[str] = mapped_column(String(10), index=True)  # JJJJ-MM-TT
+    entered_by: Mapped[int | None] = mapped_column(Integer, nullable=True)  # von der Bauleitung für user_id angelegt
     text: Mapped[str] = mapped_column(Text, default="")
     hours: Mapped[float | None] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
