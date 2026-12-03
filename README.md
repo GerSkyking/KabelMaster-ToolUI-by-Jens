@@ -41,6 +41,9 @@ Unter **Werkzeuge** (`/tools`) wählst du eine `.xlsx`- oder `.csv`-Datei vom Ge
 Schrank-Erkennung, Übersetzer, Kabelzug, Übersicht). Die Datei **bleibt auf dem Gerät**, wird nicht hochgeladen, nicht abgeglichen und funktioniert offline. Eintragungen
 sicherst du mit **Als Excel speichern** zurück. **Vorlagen** (Spalten, Suchbegriffe, Farben, KMK-Einstellungen) sind dieselben wie in Projekten (siehe *Vorlagen*) und werden bei Dateien mit denselben Spalten automatisch übernommen (sonst die zuletzt benutzten Einstellungen). Die Seite **Sicherung** sichert auch Werkzeug-Dateien und Vorlagen. Nicht möglich ohne Projekt: Konflikte, Verlauf, Exportläufe und `.xls`. Die Anmeldung bleibt nötig.
 
+**Vorschau** (Einzel-/Stapelsuche, Farbmarkierung, Schrank-Erkennung): umschaltbar zwischen *Liste*, *Druckansicht* (die Seiten der PDF) und *Excel*,
+mit Zoom, „Breite anpassen“, Vollbild, Scrollen in beide Richtungen und fest stehender Kopfzeile.
+
 ## Datensicherheit (nichts geht verloren)
 
 Mehrere unabhängige Schichten sichern Eingaben, die noch nicht beim Server sind (Seite **Sicherung** in der App, im Kopf zeigt „n wartet“ den Stand):

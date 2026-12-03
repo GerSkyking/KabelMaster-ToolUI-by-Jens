@@ -8,6 +8,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import "./install"; // Installations-Ereignis früh abfangen
 import "./styles.css";
 import "./planning.css";
+import "./ui.css"; // einheitliche Bedienelemente, gilt zuletzt
 
 registerSW({ immediate: true });
 // Browser bitten, den lokalen Speicher (Offline-Daten, nicht übertragene Änderungen) nicht von selbst zu löschen

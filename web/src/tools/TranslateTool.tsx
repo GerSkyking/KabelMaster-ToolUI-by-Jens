@@ -451,6 +451,7 @@ export function TranslateTool({ backend, datasetId, name, projectId, columns, se
       <section className="card">
         <h3>3. Was wohin geschrieben wird</h3>
         <p className="muted">Nur die hier zugeordneten Spalten werden verändert. Alle anderen Spalten der Liste bleiben unberührt.</p>
+        <div className="table-wrap">
         <table>
           <thead><tr><th>Spalte der Quelle</th><th></th><th>Spalte in dieser Liste</th><th>Wenn dort schon etwas steht</th><th></th></tr></thead>
           <tbody>
@@ -485,6 +486,7 @@ export function TranslateTool({ backend, datasetId, name, projectId, columns, se
             })}
           </tbody>
         </table>
+        </div>
         <div className="inline">
           <button onClick={addMapping} disabled={!info}>Zuordnung hinzufügen</button>
           <button onClick={mapSameNames} disabled={!info} title="Spalten der Quelle, die in der Liste gleich heißen">Gleichnamige Spalten zuordnen</button>

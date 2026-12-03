@@ -236,11 +236,12 @@ export function KmkTool(props: ToolProps) {
           </section>
           <section className="card">
             <h3>Beschrifter-Inhalt (Zeilen auf dem Schild)</h3>
-            <ul className="plain">
+            <ul className="plain order-list">
               {content.order.map((name) => (
                 <li key={name}>
-                  <input type="checkbox" checked={!!content.enabled[name]} onChange={(e) => setContent(content.order, { ...content.enabled, [name]: e.target.checked })} />
-                  {name} <button onClick={() => moveContent(name, -1)}>↑</button><button onClick={() => moveContent(name, 1)}>↓</button>
+                  <label className="check"><input type="checkbox" checked={!!content.enabled[name]} onChange={(e) => setContent(content.order, { ...content.enabled, [name]: e.target.checked })} /><span className="term-text">{name}</span></label>
+                  <button className="icon" aria-label={`${name} nach oben`} onClick={() => moveContent(name, -1)}>↑</button>
+                  <button className="icon" aria-label={`${name} nach unten`} onClick={() => moveContent(name, 1)}>↓</button>
                 </li>
               ))}
             </ul>
@@ -289,6 +290,7 @@ export function KmkTool(props: ToolProps) {
 
           <section className="card">
             <h3>Vorschau {preview ? `(${preview.labels} Beschrifter)` : ""}</h3>
+            <div className="label-scroll">
             {preview?.warnings.length ? <p className="warn">{preview.warnings.length} Beschrifter passen nicht in das Format.</p> : null}
             {preview?.duplicate_warnings?.length ? (
               <p className="warn">Achtung: Dieses Etikett kommt mehr als 4× vor, überzählige wurden weggelassen: {preview.duplicate_warnings.slice(0, 3).join("; ")}
@@ -307,6 +309,7 @@ export function KmkTool(props: ToolProps) {
               </div>
             ))}
             {preview && !preview.groups.length && <p className="muted">Keine Treffer – Suchbegriffe und Suchspalten prüfen.</p>}
+            </div>
           </section>
 
           <section className="card" hidden={!!backend.local}>

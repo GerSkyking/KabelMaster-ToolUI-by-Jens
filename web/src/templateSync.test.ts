@@ -1,7 +1,8 @@
 import "fake-indexeddb/auto";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  allTemplates, canEdit, deleteTemplate, listTemplates, pendingTemplates, saveTemplate, setTemplateUser, syncTemplates, updateTemplate,
+  allTemplates, canEdit, deleteTemplate, initialLocalConfig, listTemplates, pendingTemplates, rememberLastConfig, saveTemplate, setTemplateUser,
+  syncTemplates, updateTemplate,
 } from "./localTemplates";
 
 const store = new Map<string, string>();
@@ -37,6 +38,21 @@ beforeAll(() => {
   vi.stubGlobal("fetch", fakeFetch);
 });
 beforeEach(() => { store.clear(); server = []; online = true; reject = 0; nextId = 1; login({ id: 1, username: "anna", role: "user" }); });
+
+describe("zuletzt benutzte Einstellungen", () => {
+  it("übernehmen bei anderen Spalten die Reihenfolge der neuen Datei", () => {
+    rememberLastConfig("highlight", { columns: [{ name: "Ziel", output_order: 0, width_px: 90 }, { name: "Alt", output_order: 1 }] });
+    expect(initialLocalConfig("highlight", ["Nummer", "Ziel"]).data?.columns).toEqual([
+      { name: "Ziel", output_order: 1, width_px: 90 }, { name: "Alt", output_order: -1 },
+    ]);
+  });
+
+  it("behalten bei gleichen Spalten die eingestellte Reihenfolge", () => {
+    const config = { columns: [{ name: "B", output_order: 1 }, { name: "A", output_order: 0 }] };
+    rememberLastConfig("highlight", config);
+    expect(initialLocalConfig("highlight", ["B", "A"]).data).toEqual(config);
+  });
+});
 
 describe("Vorlagen: nur für mich / für alle", () => {
   it("merkt offline gespeicherte Vorlagen vor und überträgt sie später", async () => {

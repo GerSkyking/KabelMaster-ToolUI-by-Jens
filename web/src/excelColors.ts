@@ -52,6 +52,14 @@ export function contrast(a: RGB, b: RGB): number {
 
 export interface CssColors { background?: string; color?: string }
 
+/** Markierfarbe unverändert zeigen (wie im Druck) und die Schrift passend dunkel oder hell wählen - auch im Dunkelmodus. */
+export function markColors(background: string | null | undefined): CssColors | undefined {
+  if (!background) return undefined;
+  const rgb = parse(background);
+  if (!rgb) return { background };
+  return { background, color: contrast(rgb, [17, 17, 17]) >= contrast(rgb, [255, 255, 255]) ? "#111111" : "#ffffff" };
+}
+
 /**
  * Farben einer Zelle für die Anzeige. `adapted`: im Dunkelmodus werden helle Füllungen abgedunkelt (Farbton bleibt),
  * zu dunkle Schriftfarben aufgehellt; im Hellmodus werden helle Schriftfarben abgedunkelt. Der Text bleibt immer lesbar.

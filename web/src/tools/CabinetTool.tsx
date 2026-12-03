@@ -1,11 +1,12 @@
 // Schrank-Erkennung: Muster, erkannte Schränke, Einzel- oder Sammeldatei.
 import { useEffect, useMemo, useState } from "react";
 import { renderCombined, renderEach, saveFiles } from "../exportFiles";
-import { buildStem, payloadToPreview } from "../exportModel";
+import { buildStem } from "../exportModel";
+import { PreviewPane } from "../components/PreviewPane";
 import { cabinetTable, cabinetsOf } from "../localTools";
 import { useLocalRows } from "../useLocalRows";
 import {
-  ColumnPanel, Config, FormatChoice, GlobalFieldsPanel, Notice, OutputPanel, ResultTable, TablePayload, TemplateBar,
+  ColumnPanel, Config, FormatChoice, GlobalFieldsPanel, Notice, OutputPanel, TemplateBar,
   requestBody, useGlobals, useToolApi, useToolConfig,
 } from "./common";
 import type { ToolProps } from "./types";
@@ -30,8 +31,8 @@ export function CabinetTool(props: ToolProps) {
   const cab: Config = config.cabinet_config;
   const setCab = (change: Config) => update({ cabinet_config: { ...cab, ...change } });
   const list: Format[] = cab.formats;
-  const table = useMemo<TablePayload | null>(
-    () => (picked && detected.has(picked) ? payloadToPreview(cabinetTable(rows, config, globals, props.name, picked, detected.get(picked)!)) : null),
+  const table = useMemo(
+    () => (picked && detected.has(picked) ? cabinetTable(rows, config, globals, props.name, picked, detected.get(picked)!) : null),
     [rows, config, globals, props.name, picked, detected]);
 
   const changeView = (v: "settings" | "cabinets") => {
@@ -94,7 +95,7 @@ export function CabinetTool(props: ToolProps) {
             {!shownCabinets.length && <p className="muted">{cabinets.length ? "Kein Treffer." : "Keine Schränke erkannt. Muster unter „Einstellungen & Export“ prüfen."}</p>}
           </aside>
           <section className="card cab-table">
-            {picked ? <><h3>Schrank {picked}</h3><ResultTable table={table} /></> : <p className="muted">Schrank links auswählen.</p>}
+            {picked ? <><h3>Schrank {picked}</h3><PreviewPane payload={table} /></> : <p className="muted">Schrank links auswählen.</p>}
             <Notice error={api.error} />
           </section>
         </div>
@@ -138,17 +139,17 @@ export function CabinetTool(props: ToolProps) {
               <button className="primary" disabled={api.busy || !chosen.length || !formats.length} onClick={() => void exportAll(true)}>Sammeldatei</button>
             </div>
             <Notice error={api.error} />
-            <ul className="plain terms">
+            <ul className="plain term-grid">
               {cabinets.map((c) => (
                 <li key={c.name} className={picked === c.name ? "picked" : ""}>
-                  <input type="checkbox" checked={!skipped.has(c.name)} onChange={() => toggle(c.name)} />
+                  <input type="checkbox" aria-label={`${c.name} exportieren`} checked={!skipped.has(c.name)} onChange={() => toggle(c.name)} />
                   <button className="link" onClick={() => setPicked(picked === c.name ? "" : c.name)}>{c.name}</button>
-                  <span className="chip">{c.count} Zeilen</span>
+                  <span className="chip">{c.count}</span>
                 </li>
               ))}
             </ul>
           </section>
-          {picked && <section className="card"><h3>Schrank {picked}</h3><ResultTable table={table} /></section>}
+          {picked && <section className="card"><h3>Schrank {picked}</h3><PreviewPane payload={table} /></section>}
         </div>
       </div>
       </>

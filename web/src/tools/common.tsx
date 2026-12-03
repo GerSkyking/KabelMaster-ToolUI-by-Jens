@@ -137,7 +137,7 @@ export function GlobalFieldsPanel({ globals, onChange }: { globals: Globals; onC
         {(Object.keys(GLOBAL_LABELS) as (keyof Globals)[]).map((key) => (
           <label key={key}>
             {GLOBAL_LABELS[key]}
-            <span className="inline">
+            <span className="field-with-check">
               <input value={globals[key].value} onChange={(e) => onChange({ ...globals, [key]: { ...globals[key], value: e.target.value } })} />
               <input type="checkbox" title="in Export übernehmen" checked={globals[key].enabled}
                 onChange={(e) => onChange({ ...globals, [key]: { ...globals[key], enabled: e.target.checked } })} />
@@ -167,14 +167,14 @@ export function ColumnPanel({ config, update, search = true }: { config: Config;
   const all = (field: "search_enabled" | "output_enabled", value: boolean) => update({ columns: cols.map((c) => ({ ...c, [field]: value })) });
   return (
     <details className="card" open>
-      <summary>Spalten</summary>
+      <summary>Spalten ({cols.filter((c) => c.output_enabled).length} von {cols.length} in der Ausgabe)</summary>
       <div className="table-wrap tall">
-        <table>
+        <table className="column-table">
           <thead>
             <tr>
               <th>Spalte</th>
-              {search && <th>Suche <button className="link" onClick={() => all("search_enabled", true)}>alle</button> <button className="link" onClick={() => all("search_enabled", false)}>keine</button></th>}
-              <th>Ausgabe <button className="link" onClick={() => all("output_enabled", true)}>alle</button> <button className="link" onClick={() => all("output_enabled", false)}>keine</button></th>
+              {search && <th>Suche<span className="head-links"><button className="link" onClick={() => all("search_enabled", true)}>alle</button><button className="link" onClick={() => all("search_enabled", false)}>keine</button></span></th>}
+              <th>Ausgabe<span className="head-links"><button className="link" onClick={() => all("output_enabled", true)}>alle</button><button className="link" onClick={() => all("output_enabled", false)}>keine</button></span></th>
               <th>Reihenfolge</th>
             </tr>
           </thead>
@@ -184,7 +184,7 @@ export function ColumnPanel({ config, update, search = true }: { config: Config;
                 <td>{c.name}</td>
                 {search && <td><input type="checkbox" checked={c.search_enabled} onChange={(e) => set(c.name, { search_enabled: e.target.checked })} /></td>}
                 <td><input type="checkbox" checked={c.output_enabled} onChange={(e) => set(c.name, { output_enabled: e.target.checked })} /></td>
-                <td><button onClick={() => move(c.name, -1)}>↑</button> <button onClick={() => move(c.name, 1)}>↓</button></td>
+                <td className="move"><button className="icon" aria-label={`${c.name} nach oben`} onClick={() => move(c.name, -1)}>↑</button><button className="icon" aria-label={`${c.name} nach unten`} onClick={() => move(c.name, 1)}>↓</button></td>
               </tr>
             ))}
           </tbody>
@@ -237,28 +237,6 @@ export interface TablePayload {
   total: number;
   truncated: boolean;
   header: { left: string[]; center: string[]; right: string[] };
-}
-
-export function ResultTable({ table }: { table: TablePayload | null }) {
-  if (!table) return <p className="muted">Keine Vorschau.</p>;
-  const head = [table.header.left.join(" · "), table.header.center.join(" · "), table.header.right.join(" · ")];
-  return (
-    <div>
-      <p className="muted preview-head">{head.filter(Boolean).join("  |  ")} — {table.total} Zeile(n){table.truncated ? " (Vorschau gekürzt)" : ""}</p>
-      <div className="table-wrap tall">
-        <table>
-          <thead><tr>{table.columns.map((c, i) => <th key={i}>{c.name}</th>)}</tr></thead>
-          <tbody>
-            {table.rows.map((r, i) => (
-              <tr key={i} className={r.separator ? "sep-row" : ""} style={r.color ? { background: r.color } : undefined}>
-                {r.values.map((v, j) => <td key={j} style={r.cells[j] ? { background: r.cells[j]! } : undefined}>{v}</td>)}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
 }
 
 // ---- Server-Aufrufe (vorher lokale Änderungen übertragen) ----
@@ -324,7 +302,7 @@ export function useDebounced(run: () => void, deps: unknown[], delay = 500) {
 export function FormatChoice({ formats, onChange }: { formats: string[]; onChange: (f: string[]) => void }) {
   const toggle = (f: string) => onChange(formats.includes(f) ? formats.filter((x) => x !== f) : [...formats, f]);
   return (
-    <span className="inline">
+    <span className="format-choice">
       <label className="check"><input type="checkbox" checked={formats.includes("xlsx")} onChange={() => toggle("xlsx")} />Excel</label>
       <label className="check"><input type="checkbox" checked={formats.includes("pdf")} onChange={() => toggle("pdf")} />PDF</label>
     </span>
@@ -355,13 +333,14 @@ export function TermList({ terms, onChange, onPick, picked, counts }: {
         <button onClick={add} disabled={!text.trim()}>Hinzufügen</button>
         <button onClick={() => onChange([])} disabled={!terms.length}>Alle entfernen</button>
       </div>
-      <ul className="plain terms">
+      {terms.length > 6 && <p className="muted small">{terms.filter((t) => t.enabled).length} von {terms.length} aktiv</p>}
+      <ul className="plain term-grid">
         {terms.map((t, i) => (
           <li key={t.term} className={picked === t.term ? "picked" : ""}>
-            <input type="checkbox" checked={t.enabled} onChange={(e) => onChange(terms.map((x, j) => (j === i ? { ...x, enabled: e.target.checked } : x)))} />
-            <button className="link" onClick={() => onPick?.(t.term)}>{t.term}</button>
-            {counts && <span className="chip">{counts[t.term] ?? 0} Treffer</span>}
-            <button className="link" onClick={() => onChange(terms.filter((_, j) => j !== i))}>✕</button>
+            <input type="checkbox" aria-label={`${t.term} aktiv`} checked={t.enabled} onChange={(e) => onChange(terms.map((x, j) => (j === i ? { ...x, enabled: e.target.checked } : x)))} />
+            <button className="link term-text" title={t.term} onClick={() => onPick?.(t.term)}>{t.term}</button>
+            {counts && <span className="chip" title="Treffer">{counts[t.term] ?? 0}</span>}
+            <button className="icon" aria-label={`${t.term} entfernen`} onClick={() => onChange(terms.filter((_, j) => j !== i))}>✕</button>
           </li>
         ))}
       </ul>

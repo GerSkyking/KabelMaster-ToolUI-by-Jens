@@ -197,12 +197,21 @@ export function rememberLastConfig(tab: string, config: TemplateData): void {
   try { localStorage.setItem(lastKey(tab), JSON.stringify(config)); } catch { /* nur Komfort */ }
 }
 
+/** Hat die neue Datei andere Spalten als zuletzt, gilt ihre Spaltenreihenfolge; die übrigen Einstellungen je Spalte bleiben. */
+function followFileOrder(data: TemplateData, columns: string[]): TemplateData {
+  const cols = data.columns as { name: string; output_order: number }[] | undefined;
+  if (!cols) return data;
+  const same = cols.length === columns.length && cols.every((c) => columns.includes(c.name));
+  if (same) return data;
+  return { ...data, columns: cols.map((c) => ({ ...c, output_order: columns.indexOf(c.name) })) };
+}
+
 /** Startwerte eines Reiters für eine neu geöffnete Datei: passende Vorlage, sonst zuletzt benutzte Einstellungen. */
 export function initialLocalConfig(tab: string, columns: string[]): { data: TemplateData | null; from: string | null } {
   const tpl = matchingTemplate(tab, columns);
   if (tpl) return { data: tpl.data, from: tpl.name };
   const last = read<TemplateData | null>(lastKey(tab), null);
-  return { data: last, from: last ? "zuletzt benutzte Einstellungen" : null };
+  return { data: last && followFileOrder(last, columns), from: last ? "zuletzt benutzte Einstellungen" : null };
 }
 
 /** Für die Sicherung: ergänzt fehlende Vorlagen, überschreibt keine vorhandenen. */

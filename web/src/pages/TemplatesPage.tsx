@@ -1,5 +1,6 @@
 // Alle sichtbaren Vorlagen im Überblick: Vorlagen/<Benutzer>/<Name>, mit Sichtbarkeit und Stand der Übertragung.
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { errorText } from "../api";
 import { LocalTemplate, canEdit, deleteTemplate, isOwnTemplate, scopeLabel, updateTemplate, visibleTemplates } from "../localTemplates";
 import { syncAndReport, useTemplates } from "../tools/TemplateBar";
@@ -65,7 +66,14 @@ export function TemplatesPage() {
           </ul>
         </section>
       ))}
-      {!items.length && <p className="muted">Noch keine Vorlagen.</p>}
+      {!items.length && (
+        <section className="card">
+          <h3>Noch keine Vorlagen</h3>
+          <p>So legst du die erste an: ein Werkzeug öffnen (z. B. Farbmarkierung), eine Datei wählen, alles einstellen und oben unter
+            <b> Vorlagen → Speichern</b> sichern.</p>
+          <Link className="button" to="/tools?tab=highlight">Zu den Werkzeugen</Link>
+        </section>
+      )}
     </div>
   );
 }

@@ -4,10 +4,11 @@ import { saveBlob } from "../api";
 import { tableToCsv } from "../localEngine";
 import { payloadToPreview } from "../exportModel";
 import { renderEach, saveFiles } from "../exportFiles";
+import { PreviewPane } from "../components/PreviewPane";
 import { batchCounts, batchPayload, batchTerms, highlight, searchPayload } from "../localTools";
 import { useLocalRows } from "../useLocalRows";
 import {
-  ColumnPanel, Config, FormatChoice, GlobalFieldsPanel, Notice, OutputPanel, ResultTable, TablePayload, TemplateBar,
+  ColumnPanel, Config, FormatChoice, GlobalFieldsPanel, Notice, OutputPanel, TablePayload, TemplateBar,
   TermList, requestBody, useGlobals, useToolApi, useToolConfig,
 } from "./common";
 import type { ToolProps } from "./types";
@@ -65,7 +66,7 @@ export function SearchTool(props: ToolProps) {
                 () => (payload ? saveFiles(renderEach([{ name: term, payload }], formats), "Suche") : undefined))}>Exportieren</button>
           </div>
           <Notice error={api.error} />
-          <ResultTable table={table} />
+          <PreviewPane payload={payload} empty="Mindestens 3 Zeichen eingeben, dann erscheinen die Treffer." />
         </section>
       </div>
     </div>
@@ -81,8 +82,8 @@ export function BatchTool(props: ToolProps) {
   const batch = config.batch;
   // Zähler, Vorschau und Export rechnen im Gerät (offline-fähig); online liefert der Server die Dateien
   const counts = useMemo(() => Object.fromEntries(batchCounts(rows, config).map((t) => [t.term, t.count])), [rows, config]);
-  const table = useMemo<TablePayload | null>(
-    () => (picked ? payloadToPreview(batchPayload(rows, config, globals, props.name, picked)) : null), [rows, config, globals, props.name, picked]);
+  const pickedPayload = useMemo(() => (picked ? batchPayload(rows, config, globals, props.name, picked) : null), [rows, config, globals, props.name, picked]);
+  const table = useMemo<TablePayload | null>(() => (pickedPayload ? payloadToPreview(pickedPayload) : null), [pickedPayload]);
   const exportLocal = (terms: string[], zipName: string) => () =>
     saveFiles(renderEach(terms.map((t) => ({ name: t, payload: batchPayload(rows, config, globals, props.name, t) })), formats), zipName);
 
@@ -117,7 +118,7 @@ export function BatchTool(props: ToolProps) {
               onClick={() => void api.exportFile(requestBody(config, globals, { formats, term: picked }), picked, exportLocal([picked], picked))}>Nur „{picked}“</button>}
           </div>
           <Notice error={api.error} />
-          {picked ? <ResultTable table={table} /> : <p className="muted">Begriff anklicken, um die Treffer zu sehen.</p>}
+          <PreviewPane payload={pickedPayload} empty="Begriff anklicken, um die Treffer zu sehen." />
         </section>
       </div>
     </div>
@@ -130,7 +131,6 @@ export function HighlightTool(props: ToolProps) {
   const [formats, setFormats] = useState(["xlsx"]);
   const { rows } = useLocalRows(props.backend);
   const payload = useMemo(() => highlight(rows, config, globals, props.name), [rows, config, globals, props.name]);
-  const table = useMemo<TablePayload | null>(() => (payload ? payloadToPreview(payload) : null), [payload]);
   const colors: Config[] = config.colors;
   const ccols: Config[] = config.color_columns;
   const terms: Config[] = config.color_search_terms;
@@ -150,15 +150,15 @@ export function HighlightTool(props: ToolProps) {
           <section className="card">
             <h3>Farben</h3>
             {colors.map((c) => (
-              <div className="inline-form" key={c.id}>
-                <input type="color" value={c.color_hex} onChange={(e) => setColor(c.id, { color_hex: e.target.value })} />
+              <div className="color-row" key={c.id}>
+                <input type="color" aria-label="Farbe" value={c.color_hex} onChange={(e) => setColor(c.id, { color_hex: e.target.value })} />
                 <input value={c.name} onChange={(e) => setColor(c.id, { name: e.target.value })} />
                 <label>Deckkraft<input type="range" min={0} max={100} value={100 - c.alpha} onChange={(e) => setColor(c.id, { alpha: 100 - Number(e.target.value) })} /></label>
                 <select value={c.column_id ?? ""} onChange={(e) => setColor(c.id, { column_id: e.target.value ? Number(e.target.value) : null })}>
-                  <option value="">– keine Farbspalte –</option>
+                  <option value="">keine Spalte</option>
                   {ccols.map((cc) => <option key={cc.id} value={cc.id}>{cc.name}</option>)}
                 </select>
-                <button className="link" onClick={() => update({ colors: colors.filter((x) => x.id !== c.id), color_search_terms: terms.filter((t) => t.color_id !== c.id) })}>✕</button>
+                <button className="icon danger" aria-label="Farbe entfernen" onClick={() => update({ colors: colors.filter((x) => x.id !== c.id), color_search_terms: terms.filter((t) => t.color_id !== c.id) })}>✕</button>
               </div>
             ))}
             <button onClick={() => update({ colors: [...colors, { id: nextId(colors), name: `Farbe ${colors.length + 1}`, color_hex: "#00AAFF", alpha: 30, column_id: null }] })}>+ Farbe</button>
@@ -184,13 +184,13 @@ export function HighlightTool(props: ToolProps) {
                 setBulk("");
               }}>Hinzufügen</button>
             </div>
-            <ul className="plain terms">
+            <ul className="plain term-grid with-select">
               {terms.map((t, i) => (
                 <li key={i}>
-                  <input type="checkbox" checked={t.enabled} onChange={(e) => setTerm(i, { enabled: e.target.checked })} />
-                  <span>{t.term}</span>
+                  <label className="check"><input type="checkbox" checked={t.enabled} onChange={(e) => setTerm(i, { enabled: e.target.checked })} />
+                    <span className="swatch-dot" style={{ background: colors.find((c) => c.id === t.color_id)?.color_hex }} /><span className="term-text">{t.term}</span></label>
                   <select value={t.color_id} onChange={(e) => setTerm(i, { color_id: Number(e.target.value) })}>{colors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-                  <button className="link" onClick={() => update({ color_search_terms: terms.filter((_, j) => j !== i) })}>✕</button>
+                  <button className="icon" aria-label={`${t.term} entfernen`} onClick={() => update({ color_search_terms: terms.filter((_, j) => j !== i) })}>✕</button>
                 </li>
               ))}
             </ul>
@@ -209,7 +209,7 @@ export function HighlightTool(props: ToolProps) {
                 () => (payload ? saveFiles(renderEach([{ name: "Farbmarkierung", payload }], formats), "Farbmarkierung") : undefined))}>Exportieren</button>
           </div>
           <Notice error={api.error} />
-          <ResultTable table={table} />
+          <PreviewPane payload={payload} />
         </section>
       </div>
     </div>

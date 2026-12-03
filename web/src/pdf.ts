@@ -49,19 +49,30 @@ function pdfString(text: string): string {
   return s + ")";
 }
 
+/** Zeichenschritte in lesbarer Form: die Druckansicht der App zeichnet damit genau das, was im PDF landet. */
+export type PdfItem =
+  | { kind: "fill" | "stroke"; x: number; y: number; w: number; h: number; color: string; line?: number }
+  | { kind: "text"; text: string; x: number; y: number; font: PdfFont; size: number; color: string }
+  | { kind: "clip"; x: number; y: number; w: number; h: number }
+  | { kind: "unclip" };
+
 export class PdfPage {
   ops: string[] = [];
+  items: PdfItem[] = [];
   constructor(public width: number, public height: number) {}
   fillRect(x: number, y: number, w: number, h: number, hex: string): void {
+    this.items.push({ kind: "fill", x, y, w, h, color: hex });
     this.ops.push(`${color(hex)} rg ${num(x)} ${num(y)} ${num(w)} ${num(h)} re f`);
   }
   strokeRect(x: number, y: number, w: number, h: number, hex: string, lineWidth: number): void {
+    this.items.push({ kind: "stroke", x, y, w, h, color: hex, line: lineWidth });
     this.ops.push(`${color(hex)} RG ${num(lineWidth)} w ${num(x)} ${num(y)} ${num(w)} ${num(h)} re S`);
   }
   /** Linienenden/-ecken wie reportlab setLineCap(2)/setLineJoin(0) */
   squareStrokes(): void { this.ops.push("2 J 0 j"); }
   text(str: string, x: number, y: number, font: PdfFont, size: number, hex = "#000000"): void {
     if (!str) return;
+    this.items.push({ kind: "text", text: str, x, y, font, size, color: hex });
     this.ops.push(`BT ${color(hex)} rg /${font === "Helvetica" ? "F1" : "F2"} ${num(size)} Tf ${num(x)} ${num(y)} Td ${pdfString(str)} Tj ET`);
   }
   centered(str: string, cx: number, y: number, font: PdfFont, size: number, hex = "#000000"): void {
@@ -70,8 +81,8 @@ export class PdfPage {
   right(str: string, rx: number, y: number, font: PdfFont, size: number, hex = "#000000"): void {
     this.text(str, rx - stringWidth(str, font, size), y, font, size, hex);
   }
-  clipBegin(x: number, y: number, w: number, h: number): void { this.ops.push(`q ${num(x)} ${num(y)} ${num(w)} ${num(h)} re W n`); }
-  clipEnd(): void { this.ops.push("Q"); }
+  clipBegin(x: number, y: number, w: number, h: number): void { this.items.push({ kind: "clip", x, y, w, h }); this.ops.push(`q ${num(x)} ${num(y)} ${num(w)} ${num(h)} re W n`); }
+  clipEnd(): void { this.items.push({ kind: "unclip" }); this.ops.push("Q"); }
 }
 
 export class PdfDoc {

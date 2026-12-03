@@ -1,5 +1,6 @@
 // Vorlagen laden und speichern - in Projekten und Werkzeugen gleich: "nur für mich" oder "für alle", auch ohne Verbindung.
-import { useEffect, useState } from "react";
+// Oben immer "aktuelle Einstellungen speichern" (auch wenn es noch keine Vorlage gibt), darunter die vorhandenen.
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { errorText, saveBlob } from "../api";
 import { onLocalChange } from "../db";
@@ -37,6 +38,7 @@ export function TemplateBar({ tabId, config, columns, onApply }: { tabId: string
   const [name, setName] = useState("");
   const [shared, setShared] = useState(false);
   const [message, setMessage] = useState("");
+  const nameInput = useRef<HTMLInputElement>(null);
   const path = useLocation().pathname;
   const fileId = path.startsWith("/tools/") ? Number(path.split("/")[2]) : null;
   const applied = fileId === null ? null : readApplied(`uwkm:applied:${-fileId}:${tabId}`);
@@ -58,12 +60,19 @@ export function TemplateBar({ tabId, config, columns, onApply }: { tabId: string
       setMessage(errorText(e));
     }
   };
-  const saveNew = () => run(async () => {
-    const t = saveTemplate(tabId, name, payload(name.trim()), Date.now(), shared);
-    setSelected(t.id);
-    setName("");
-    return `Vorlage „${t.name}“ gespeichert (${scopeLabel(t)}).${await syncAndReport(t.id)}`;
-  });
+  const saveNew = () => {
+    if (!name.trim()) {
+      setMessage("Bitte zuerst einen Namen für die Vorlage eingeben.");
+      nameInput.current?.focus();
+      return;
+    }
+    void run(async () => {
+      const t = saveTemplate(tabId, name, payload(name.trim()), Date.now(), shared);
+      setSelected(t.id);
+      setName("");
+      return `Vorlage „${t.name}“ gespeichert (${scopeLabel(t)}).${await syncAndReport(t.id)}`;
+    });
+  };
   const overwrite = () => run(async () => {
     const t = updateTemplate(current!.id, payload(current!.name), shared);
     return `Vorlage „${t.name}“ aktualisiert (${scopeLabel(t)}).${await syncAndReport(t.id)}`;
@@ -82,38 +91,53 @@ export function TemplateBar({ tabId, config, columns, onApply }: { tabId: string
       onApply(data);
       setName(String(data.name ?? file.name.replace(/\.json$/i, "")));
       setSelected("");
-      return "Vorlage geladen und angewendet. Zum Behalten „Als neue Vorlage speichern“.";
+      return "Vorlage geladen und angewendet. Zum Behalten „Speichern“.";
     });
   };
 
   return (
     <details className="card templates">
-      <summary>Vorlagen laden und speichern{applied ? ` – übernommen: ${applied}` : ""}</summary>
-      <div className="inline-form">
-        <label>Vorlage
-          <select value={current ? selected : ""} onChange={(e) => choose(e.target.value)}>
-            <option value="">– wählen –</option>
-            {list.map((t) => <option key={t.id} value={t.id}>{label(t)}</option>)}
-          </select>
-        </label>
-        <button disabled={!current} onClick={() => void run(async () => { onApply(current!.data); return `Vorlage „${current!.name}“ angewendet.`; })}>Anwenden</button>
-        <button disabled={!current || !canEdit(current)} onClick={() => void overwrite()} title="Nur Besitzer oder Admin">Überschreiben</button>
-        <button className="danger" disabled={!current || !canEdit(current)} onClick={() => void remove()}>Löschen</button>
-      </div>
-      <div className="inline-form">
-        <input placeholder="Neuer Name" value={name} onChange={(e) => setName(e.target.value)} />
-        <label>Speichern für
-          <select value={shared ? "all" : "me"} onChange={(e) => setShared(e.target.value === "all")}>
-            <option value="me">Nur für mich</option>
-            <option value="all">Für alle</option>
-          </select>
-        </label>
-        <button disabled={!name.trim()} onClick={() => void saveNew()}>Als neue Vorlage speichern</button>
-        <button onClick={() => saveBlob({ blob: new Blob([JSON.stringify(payload(current?.name ?? "Vorlage"), null, 2)], { type: "application/json" }), filename: `${current?.name ?? "Vorlage"}.json` })}>JSON-Export</button>
-        <label className="upload-inline">JSON-Import<input type="file" accept=".json" onChange={(e) => { importJson(e.target.files?.[0]); e.target.value = ""; }} /></label>
+      <summary>Vorlagen ({list.length}) – laden und speichern{applied ? ` · übernommen: ${applied}` : ""}</summary>
+
+      <form className="template-block" onSubmit={(e) => { e.preventDefault(); saveNew(); }}>
+        <h4>Aktuelle Einstellungen als Vorlage speichern</h4>
+        <div className="control-row">
+          <label className="grow">Name
+            <input ref={nameInput} placeholder="z. B. Siemens Standard" value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <label>Sichtbar
+            <select value={shared ? "all" : "me"} onChange={(e) => setShared(e.target.value === "all")}>
+              <option value="me">Nur für mich</option>
+              <option value="all">Für alle</option>
+            </select>
+          </label>
+          <button type="submit" className="primary">Speichern</button>
+        </div>
+      </form>
+
+      <div className="template-block">
+        <h4>Vorhandene Vorlagen</h4>
+        {list.length ? (
+          <ul className="plain template-list">
+            {list.map((t) => (
+              <li key={t.id}>
+                <button className={selected === t.id ? "active" : ""} aria-pressed={selected === t.id} onClick={() => choose(t.id)}>
+                  <span className="term-text">{label(t)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="muted">Noch keine Vorlage für diesen Reiter. Stelle alles wie gewünscht ein und speichere es oben.</p>}
+        <div className="control-row">
+          <button className="primary" disabled={!current} onClick={() => void run(async () => { onApply(current!.data); return `Vorlage „${current!.name}“ angewendet.`; })}>Anwenden</button>
+          <button disabled={!current || !canEdit(current)} onClick={() => void overwrite()} title="Nur Besitzer oder Admin">Überschreiben</button>
+          <button className="danger" disabled={!current || !canEdit(current)} onClick={() => void remove()}>Löschen</button>
+          <button onClick={() => saveBlob({ blob: new Blob([JSON.stringify(payload(current?.name ?? "Vorlage"), null, 2)], { type: "application/json" }), filename: `${current?.name ?? "Vorlage"}.json` })}>JSON-Export</button>
+          <label className="button secondary-button">JSON-Import<input type="file" accept=".json" hidden onChange={(e) => { importJson(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        </div>
       </div>
       {current?.error && <p className="error">Nicht übertragen: {current.error}</p>}
-      {message && <p className="muted">{message}</p>}
+      {message && <p className="muted" role="status">{message}</p>}
     </details>
   );
 }
