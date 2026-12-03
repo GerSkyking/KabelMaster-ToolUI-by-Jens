@@ -28,7 +28,12 @@ export function columnLetter(index: number): string {
   return out;
 }
 
-export function PreviewPane({ payload, empty = "Keine Vorschau." }: { payload: ExportPayloadM | null; empty?: string }) {
+/** Spaltenbreiten ändern: nur Spalten, deren Breite in der Konfiguration steht (`can`), bekommen einen Ziehgriff. */
+export interface ColumnResize { can: (column: string) => boolean; set: (column: string, width: number) => void }
+const MIN_WIDTH = 30;
+const MAX_WIDTH = 1000;
+
+export function PreviewPane({ payload, empty = "Keine Vorschau.", resize }: { payload: ExportPayloadM | null; empty?: string; resize?: ColumnResize }) {
   const [view, setView] = useState<View>(readView);
   const [zoom, setZoom] = useState(1);
   const [full, setFull] = useState(false);
@@ -75,26 +80,66 @@ export function PreviewPane({ payload, empty = "Keine Vorschau." }: { payload: E
       </div>
       <p className="muted preview-head">{head}{head ? " — " : ""}{total} Zeile(n)</p>
       <div className={`preview-frame view-${view}`} ref={frame} tabIndex={0} aria-label="Vorschau, in beide Richtungen scrollbar">
-        {view === "print" ? <PrintView payload={payload} zoom={zoom} /> : <SheetView payload={payload} zoom={zoom} excel={view === "excel"} />}
+        {view === "print" ? <PrintView payload={payload} zoom={zoom} /> : <SheetView payload={payload} zoom={zoom} excel={view === "excel"} resize={resize} />}
       </div>
     </div>
   );
 }
 
-const SheetView = memo(function SheetView({ payload, zoom, excel }: { payload: ExportPayloadM; zoom: number; excel: boolean }) {
+const SheetView = memo(function SheetView({ payload, zoom, excel, resize }: { payload: ExportPayloadM; zoom: number; excel: boolean; resize?: ColumnResize }) {
   const rows = payload.rows.slice(0, PREVIEW_ROWS);
   const alt = payload.display.alternate_row_colors;
   let counter = 0;
+  const total = payload.columns.reduce((sum, c) => sum + c.width, excel ? 44 : 0);
+
+  // Beim Ziehen nur das DOM anpassen (flüssig auch bei vielen Zeilen), gespeichert wird beim Loslassen.
+  const drag = (index: number, e: React.PointerEvent<HTMLElement>) => {
+    e.preventDefault();
+    const handle = e.currentTarget;
+    const table = handle.closest("table")!;
+    const col = table.querySelectorAll("col")[index + (excel ? 1 : 0)];
+    const column = payload.columns[index];
+    const startX = e.clientX;
+    let latest = column.width;
+    const move = (ev: PointerEvent) => {
+      latest = Math.round(Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, column.width + (ev.clientX - startX) / zoom)));
+      col.style.width = `${latest}px`;
+      table.style.width = `${total - column.width + latest}px`;
+    };
+    const stop = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", stop);
+      handle.removeEventListener("pointercancel", stop);
+      if (latest !== column.width) resize!.set(column.name, latest);
+    };
+    handle.setPointerCapture(e.pointerId);
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", stop);
+    handle.addEventListener("pointercancel", stop);
+  };
+  const grip = (index: number) => {
+    const column = payload.columns[index];
+    if (!resize?.can(column.name)) return null;
+    return (
+      <span className="resizer" role="separator" aria-orientation="vertical" aria-label={`Breite von ${column.name} ändern`} tabIndex={0}
+        title="Ziehen ändert die Spaltenbreite (auch für Excel und PDF)" onPointerDown={(e) => drag(index, e)}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+          e.preventDefault();
+          resize.set(column.name, Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, column.width + (e.key === "ArrowRight" ? 10 : -10))));
+        }} />
+    );
+  };
   return (
     <div className="zoomed" style={{ zoom }}>
-      <table className={excel ? "sheet" : "list"}>
+      <table className={excel ? "sheet" : "list"} style={{ width: total }}>
         <colgroup>
           {excel && <col style={{ width: 44 }} />}
-          {payload.columns.map((c, i) => <col key={i} style={excel ? { width: c.width } : { minWidth: c.width }} />)}
+          {payload.columns.map((c, i) => <col key={i} style={{ width: c.width }} />)}
         </colgroup>
         <thead>
-          {excel && <tr className="letters"><th />{payload.columns.map((_, i) => <th key={i}>{columnLetter(i)}</th>)}</tr>}
-          <tr>{excel && <th className="rownum">1</th>}{payload.columns.map((c, i) => <th key={i}>{c.name}</th>)}</tr>
+          {excel && <tr className="letters"><th />{payload.columns.map((_, i) => <th key={i}>{columnLetter(i)}{grip(i)}</th>)}</tr>}
+          <tr>{excel && <th className="rownum">1</th>}{payload.columns.map((c, i) => <th key={i} title={c.name}>{c.name}{!excel && grip(i)}</th>)}</tr>
         </thead>
         <tbody>
           {rows.map((r, i) => {
@@ -102,7 +147,7 @@ const SheetView = memo(function SheetView({ payload, zoom, excel }: { payload: E
             return (
               <tr key={i} className={`${r.separator ? "sep-row" : ""} ${stripe ? "stripe" : ""}`}>
                 {excel && <th className="rownum">{i + 2}</th>}
-                {r.values.map((v, j) => <td key={j} style={markColors(r.color || r.cells?.[j])}>{v}</td>)}
+                {r.values.map((v, j) => <td key={j} title={v} style={markColors(r.color || r.cells?.[j])}>{v}</td>)}
               </tr>
             );
           })}

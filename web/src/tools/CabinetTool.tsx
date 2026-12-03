@@ -7,7 +7,7 @@ import { cabinetTable, cabinetsOf } from "../localTools";
 import { useLocalRows } from "../useLocalRows";
 import {
   ColumnPanel, Config, FormatChoice, GlobalFieldsPanel, Notice, OutputPanel, TemplateBar,
-  requestBody, useGlobals, useToolApi, useToolConfig,
+  columnResize, requestBody, useGlobals, useToolApi, useToolConfig,
 } from "./common";
 import type { ToolProps } from "./types";
 
@@ -95,7 +95,7 @@ export function CabinetTool(props: ToolProps) {
             {!shownCabinets.length && <p className="muted">{cabinets.length ? "Kein Treffer." : "Keine Schränke erkannt. Muster unter „Einstellungen & Export“ prüfen."}</p>}
           </aside>
           <section className="card cab-table">
-            {picked ? <><h3>Schrank {picked}</h3><PreviewPane payload={table} /></> : <p className="muted">Schrank links auswählen.</p>}
+            {picked ? <><h3>Schrank {picked}</h3><PreviewPane payload={table} resize={columnResize(config, update)} /></> : <p className="muted">Schrank links auswählen.</p>}
             <Notice error={api.error} />
           </section>
         </div>
@@ -149,7 +149,7 @@ export function CabinetTool(props: ToolProps) {
               ))}
             </ul>
           </section>
-          {picked && <section className="card"><h3>Schrank {picked}</h3><PreviewPane payload={table} /></section>}
+          {picked && <section className="card"><h3>Schrank {picked}</h3><PreviewPane payload={table} resize={columnResize(config, update)} /></section>}
         </div>
       </div>
       </>

@@ -1,5 +1,6 @@
 // Gemeinsame Bausteine der Werkzeug-Reiter (Konfiguration, Vorlagen, Tabellenvorschau, Export).
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ColumnResize } from "../components/PreviewPane";
 import { OfflineError, api, errorText, fetchFile, saveBlob } from "../api";
 import { Backend, syncDataset } from "../sync";
 import { TemplateBar } from "./TemplateBar";
@@ -147,6 +148,21 @@ export function GlobalFieldsPanel({ globals, onChange }: { globals: Globals; onC
       </div>
     </details>
   );
+}
+
+// ---- Spaltenbreiten per Ziehen in der Vorschau ----
+
+/** Ordnet die Überschrift der Vorschau der Daten- bzw. Farbspalte zu; deren `width_px` gilt auch für Excel und PDF. */
+export function columnResize(config: Config, update: (c: Config) => void): ColumnResize {
+  const cols: (ColumnCfg & { display_name?: string })[] = config.columns ?? [];
+  const colorCols: { name: string }[] = config.color_columns ?? [];
+  const isData = (c: ColumnCfg & { display_name?: string }, label: string) => (c.display_name || c.name) === label;
+  return {
+    can: (label) => cols.some((c) => isData(c, label)) || colorCols.some((c) => c.name === label),
+    set: (label, width) => update(cols.some((c) => isData(c, label))
+      ? { columns: cols.map((c) => (isData(c, label) ? { ...c, width_px: width } : c)) }
+      : { color_columns: colorCols.map((c) => (c.name === label ? { ...c, width_px: width } : c)) }),
+  };
 }
 
 // ---- Spalten und Ausgabe ----

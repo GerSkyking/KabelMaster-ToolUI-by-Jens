@@ -9,7 +9,7 @@ import { batchCounts, batchPayload, batchTerms, highlight, searchPayload } from 
 import { useLocalRows } from "../useLocalRows";
 import {
   ColumnPanel, Config, FormatChoice, GlobalFieldsPanel, Notice, OutputPanel, TablePayload, TemplateBar,
-  TermList, requestBody, useGlobals, useToolApi, useToolConfig,
+  TermList, columnResize, requestBody, useGlobals, useToolApi, useToolConfig,
 } from "./common";
 import type { ToolProps } from "./types";
 
@@ -66,7 +66,7 @@ export function SearchTool(props: ToolProps) {
                 () => (payload ? saveFiles(renderEach([{ name: term, payload }], formats), "Suche") : undefined))}>Exportieren</button>
           </div>
           <Notice error={api.error} />
-          <PreviewPane payload={payload} empty="Mindestens 3 Zeichen eingeben, dann erscheinen die Treffer." />
+          <PreviewPane payload={payload} resize={columnResize(config, update)} empty="Mindestens 3 Zeichen eingeben, dann erscheinen die Treffer." />
         </section>
       </div>
     </div>
@@ -118,7 +118,7 @@ export function BatchTool(props: ToolProps) {
               onClick={() => void api.exportFile(requestBody(config, globals, { formats, term: picked }), picked, exportLocal([picked], picked))}>Nur „{picked}“</button>}
           </div>
           <Notice error={api.error} />
-          <PreviewPane payload={pickedPayload} empty="Begriff anklicken, um die Treffer zu sehen." />
+          <PreviewPane payload={pickedPayload} resize={columnResize(config, update)} empty="Begriff anklicken, um die Treffer zu sehen." />
         </section>
       </div>
     </div>
@@ -209,7 +209,7 @@ export function HighlightTool(props: ToolProps) {
                 () => (payload ? saveFiles(renderEach([{ name: "Farbmarkierung", payload }], formats), "Farbmarkierung") : undefined))}>Exportieren</button>
           </div>
           <Notice error={api.error} />
-          <PreviewPane payload={payload} />
+          <PreviewPane payload={payload} resize={columnResize(config, update)} />
         </section>
       </div>
     </div>
