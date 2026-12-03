@@ -22,7 +22,10 @@ API_KEY_PREFIX = "wtk_"
 _hasher = PasswordHasher()
 
 # Rolle -> Rang; ein Recht verlangt mindestens den angegebenen Rang
-PROJECT_RANK = {"viewer": 1, "editor": 2, "owner": 3}
+# "bauleiter" darf wie ein Bearbeiter arbeiten und sieht zusätzlich die Tagesberichte aller Mitglieder
+PROJECT_RANK = {"viewer": 1, "editor": 2, "bauleiter": 2, "owner": 3}
+# Rollen, die die Tagesberichte des ganzen Projekts sehen (Bautagebuch)
+SITE_MANAGER_ROLES = ("bauleiter", "owner")
 
 
 def hash_password(password: str) -> str:

@@ -28,7 +28,7 @@ export const TOOL_OF_TAB: Record<string, string> = {
   single_search: "search", batch_search: "batch", highlight: "highlight", kmk: "kmk", cabinet: "cabinet",
 };
 
-function defaults(columns: string[]): Config {
+export function defaults(columns: string[]): Config {
   return {
     columns: columns.map((name, i) => ({ name, search_enabled: true, output_enabled: true, output_order: i, width_px: 120 })),
     sort: { column: null, ascending: true },

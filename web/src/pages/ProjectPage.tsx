@@ -164,7 +164,8 @@ export function ProjectPage() {
 
   if (!project) return <p className="muted">{error || "Lade …"}</p>;
   const owner = project.role === "owner";
-  const editor = owner || project.role === "editor";
+  const manager = owner || project.role === "bauleiter";
+  const editor = manager || project.role === "editor";
 
   return (
     <div>
@@ -177,7 +178,7 @@ export function ProjectPage() {
         <a href="#uebersicht">Übersicht</a><a href="#listen">Listen</a><a href="#dateien">Dateien</a>
         <a href="#notizen">Notizen</a><a href="#mitglieder">Mitglieder</a>
         <Link to={`/projects/${id}/board`}>Whiteboard</Link><Link to={`/schedule?project=${id}`}>Kalender</Link>
-        <Link to={`/shop?project=${id}`}>Einkauf</Link><Link to={`/worklog?project=${id}`}>Tagesbericht</Link>{owner && <a href="#einstellungen">Einstellungen</a>}
+        <Link to={`/shop?project=${id}`}>Einkauf</Link><Link to={`/worklog?project=${id}`}>Tagesbericht</Link>{manager && <Link to={`/worklog?project=${id}&view=team`}>Bautagebuch</Link>}{owner && <a href="#einstellungen">Einstellungen</a>}
       </nav>
 
       <div id="uebersicht"><ProjectOverview projectId={Number(id)} canEdit={editor} /></div>
@@ -278,7 +279,7 @@ export function ProjectPage() {
           <form onSubmit={addMember} className="inline-form">
             <input placeholder="Benutzername" value={memberName} onChange={(e) => setMemberName(e.target.value)} required />
             <select value={memberRole} onChange={(e) => setMemberRole(e.target.value)}>
-              <option value="viewer">Lesen</option><option value="editor">Bearbeiten</option><option value="owner">Besitzer</option>
+              <option value="viewer">Lesen</option><option value="editor">Bearbeiten</option><option value="bauleiter">Bauleiter</option><option value="owner">Besitzer</option>
             </select>
             <button>Hinzufügen</button>
           </form>

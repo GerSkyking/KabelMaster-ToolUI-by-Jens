@@ -1,5 +1,6 @@
-"""Persönlicher Tagesbericht je Projekt: was habe ich heute gemacht? Nur die eigenen Einträge sind sichtbar.
-Die Auswertung fasst nach Tag, Woche, Monat oder Jahr zusammen und zählt zusätzlich die eigenen Listen-Änderungen."""
+"""Tagesbericht je Projekt: was habe ich heute gemacht? Standardmäßig sieht man die eigenen Einträge; die Bauleitung
+(Rolle Bauleiter oder Besitzer, Administratoren) sieht mit ``team=true`` die Einträge aller - als Grundlage für das
+Bautagebuch. Ändern und löschen kann jeder nur Eigenes. Die Auswertung zählt zusätzlich die eigenen Listen-Änderungen."""
 from __future__ import annotations
 
 import io
@@ -17,7 +18,7 @@ from wtserver.config import Settings, get_settings
 from wtserver.db import get_db
 from wtserver.models import Dataset, RowChange, User, WorkLog
 from wtserver.scope import day_end, day_start, member_project_ids, project_names, to_local, tzinfo, valid_day
-from wtserver.security import current_user, get_project
+from wtserver.security import SITE_MANAGER_ROLES, current_user, get_project, project_role
 
 router = APIRouter(prefix="/api/worklog", tags=["worklog"])
 
@@ -48,13 +49,21 @@ def period_key(day: str, group: str) -> str:
     return {"day": day, "month": day[:7], "year": day[:4]}[group]
 
 
-def _own(db: Session, user: User, project_id: int | None, date_from: str, date_to: str) -> list[WorkLog]:
-    if project_id is not None:
-        get_project(db, user, project_id)
-        ids = [project_id]
+def _entries(db: Session, user: User, project_id: int | None, date_from: str, date_to: str,
+             team: bool = False) -> list[WorkLog]:
+    if team:
+        if project_id is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Für das Bautagebuch bitte ein Projekt wählen.")
+        if project_role(db, user, get_project(db, user, project_id)) not in SITE_MANAGER_ROLES:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Alle Tagesberichte sieht nur die Bauleitung.")
+        stmt = select(WorkLog).where(WorkLog.project_id == project_id)
     else:
-        ids = member_project_ids(db, user)
-    stmt = select(WorkLog).where(WorkLog.user_id == user.id, WorkLog.project_id.in_(ids))
+        if project_id is not None:
+            get_project(db, user, project_id)
+            ids = [project_id]
+        else:
+            ids = member_project_ids(db, user)
+        stmt = select(WorkLog).where(WorkLog.user_id == user.id, WorkLog.project_id.in_(ids))
     if date_from:
         stmt = stmt.where(WorkLog.day >= valid_day(date_from, "Von"))
     if date_to:
@@ -63,11 +72,19 @@ def _own(db: Session, user: User, project_id: int | None, date_from: str, date_t
 
 
 @router.get("")
-def list_logs(project_id: int | None = None, date_from: str = "", date_to: str = "",
+def list_logs(project_id: int | None = None, date_from: str = "", date_to: str = "", team: bool = False,
               user: User = Depends(current_user), db: Session = Depends(get_db)) -> list[dict]:
-    rows = _own(db, user, project_id, date_from, date_to)
+    rows = _entries(db, user, project_id, date_from, date_to, team)
     names = project_names(db, list({r.project_id for r in rows}))
-    return [log_out(r, names) for r in rows]
+    if not team:
+        return [log_out(r, names) for r in rows]
+    authors = _authors(db, rows)
+    return [{**log_out(r, names), "author": authors.get(r.user_id, "?"), "mine": r.user_id == user.id} for r in rows]
+
+
+def _authors(db: Session, rows: list[WorkLog]) -> dict[int, str]:
+    ids = {r.user_id for r in rows}
+    return {u.id: u.display_name or u.username for u in db.scalars(select(User).where(User.id.in_(ids)))}
 
 
 @router.post("", status_code=201)
@@ -131,7 +148,7 @@ def summary(
     date_from: str = "", date_to: str = "",
     user: User = Depends(current_user), db: Session = Depends(get_db), settings: Settings = Depends(get_settings),
 ) -> list[dict]:
-    rows = _own(db, user, project_id, date_from, date_to)
+    rows = _entries(db, user, project_id, date_from, date_to)
     periods: dict[str, dict] = {}
 
     def slot(key: str) -> dict:
@@ -150,17 +167,21 @@ def summary(
 
 
 @router.get("/export")
-def export(project_id: int | None = None, date_from: str = "", date_to: str = "",
+def export(project_id: int | None = None, date_from: str = "", date_to: str = "", team: bool = False,
            user: User = Depends(current_user), db: Session = Depends(get_db)) -> Response:
-    rows = _own(db, user, project_id, date_from, date_to)
+    rows = _entries(db, user, project_id, date_from, date_to, team)
+    authors = _authors(db, rows) if team else {}
     names = project_names(db, list({r.project_id for r in rows}))
     wb = Workbook()
     ws = wb.active
-    ws.title = "Tagesbericht"
-    ws.append(["Tag", "Projekt", "Tätigkeit", "Stunden"])
-    for r in sorted(rows, key=lambda r: (r.day, r.id)):
-        ws.append([r.day, names.get(r.project_id, ""), r.text, r.hours])
+    ws.title = "Bautagebuch" if team else "Tagesbericht"
+    ws.append(["Tag", "Projekt", *(["Person"] if team else []), "Tätigkeit", "Stunden"])
+    for r in sorted(rows, key=lambda r: (r.day, authors.get(r.user_id, ""), r.id)):
+        ws.append([r.day, names.get(r.project_id, ""), *([authors.get(r.user_id, "?")] if team else []), r.text, r.hours])
+        for cell in ws[ws.max_row]:
+            if isinstance(cell.value, str):
+                cell.data_type = "s"  # Eingaben nie als Formel ausführen ("=...")
     buf = io.BytesIO()
     wb.save(buf)
     return Response(buf.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": 'attachment; filename="tagesbericht.xlsx"'})
+                    headers={"Content-Disposition": f'attachment; filename="{"bautagebuch" if team else "tagesbericht"}.xlsx"'})

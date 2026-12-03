@@ -2,6 +2,8 @@
 import io
 from datetime import date
 
+from openpyxl import load_workbook
+
 from tests.test_api import login
 from wtserver import ics
 
@@ -103,6 +105,26 @@ def test_worklog_private_and_summary(admin):
     other = admin.get("/api/worklog", params={"project_id": pid}).json()
     assert own["id"] not in [e["id"] for e in other]
     assert admin.delete(f"/api/worklog/{own['id']}").status_code == 404
+
+
+def test_worklog_site_manager_sees_all(admin):
+    pid = _project(admin)
+    admin.post("/api/worklog", json={"project_id": pid, "day": "2026-10-19", "text": "=1+1", "hours": 2})
+    client = _viewer(admin, pid)
+    client.post("/api/worklog", json={"project_id": pid, "day": "2026-10-19", "text": "Kabel gezogen"})
+    team = {"project_id": pid, "team": True}
+    assert client.get("/api/worklog", params=team).status_code == 403
+    assert client.get("/api/worklog/export", params=team).status_code == 403
+    assert admin.put(f"/api/projects/{pid}/members", json={"username": "lese", "role": "bauleiter"}).status_code < 300
+    rows = client.get("/api/worklog", params=team).json()
+    assert sorted(r["text"] for r in rows) == ["=1+1", "Kabel gezogen"]
+    assert [r["mine"] for r in rows if r["text"] == "=1+1"] == [False]
+    other = next(r for r in rows if not r["mine"])
+    assert client.delete(f"/api/worklog/{other['id']}").status_code == 404  # lesen ja, ändern nein
+    sheet = load_workbook(io.BytesIO(client.get("/api/worklog/export", params=team).content)).active
+    cells = [c for row in sheet.iter_rows(min_row=2) for c in row if c.value == "=1+1"]
+    assert sheet.title == "Bautagebuch" and cells and cells[0].data_type == "s"
+    assert client.get("/api/worklog", params={"team": True}).status_code == 422
 
 
 def test_worklog_counts_own_edits(admin, dataset):

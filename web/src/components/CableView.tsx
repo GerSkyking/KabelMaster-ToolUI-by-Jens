@@ -1,6 +1,6 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  GroupBy, Mapping, MAPPING_FIELDS, analyze, computeLength, crossSections, display, excelLetter, formatNumber, mappingComplete,
+  GroupBy, Mapping, MAPPING_FIELDS, analyze, computeLength, crossSections, display, excelLetter, formatNumber, mappingComplete, suggestMapping,
   parseNumber, percent, plausibility, rowState, sectionLabel, shortDate, RowState,
 } from "../cable";
 import type { LocalRow } from "../db";
@@ -114,6 +114,19 @@ export function CableView({ backend, actions }: { backend: Backend; actions?: Re
   const [endText, setEndText] = useState("");
   const [dateText, setDateText] = useState("");
   const dirty = useRef(false);
+  const [autoNote, setAutoNote] = useState("");
+
+  // Noch nie zugeordnet: Spalten anhand der Überschriften vorbelegen (nur Zuordnung, keine Daten)
+  const unmapped = !!state && canEdit && !backend.share && state.settings.mapping === undefined && rows.length > 0;
+  useEffect(() => {
+    if (!unmapped) return;
+    const found = suggestMapping(columns, rows.map((r) => r.data));
+    if (!Object.keys(found).length) return;
+    void ds.updateSettings({ mapping: found });
+    setAutoNote(`Spalten automatisch zugeordnet – bitte prüfen. ${mappingComplete(found, columns) ? "" : "Noch fehlende Spalten kannst du unten anlegen."}`);
+    setShowSettings(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unmapped]);
   const startRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
@@ -528,6 +541,30 @@ th{background:#eee}thead{display:table-header-group}tr{page-break-inside:avoid}t
     await ds.updateSettings({ mapping: { ...mapping, [key]: column || undefined } });
   };
 
+  const labelsOf = (found: Mapping) =>
+    MAPPING_FIELDS.filter((f) => found[f.key]).map((f) => `${f.label} = „${found[f.key]}“`).join(", ");
+  const autoAssign = async () => {
+    const found = suggestMapping(columns, rows.map((r) => r.data), mapping);
+    if (!Object.keys(found).length) { setAutoNote("Keine weiteren passenden Spalten erkannt."); return; }
+    await ds.updateSettings({ mapping: { ...mapping, ...found } });
+    setAutoNote(`Automatisch zugeordnet, bitte prüfen: ${labelsOf(found)}.`);
+  };
+  /** Eingabespalten, die in Kabellisten meist fehlen */
+  const missingInputs = MAPPING_FIELDS.filter((f) => ["start", "end", "pulled_length", "date"].includes(f.key)
+    && !(mapping[f.key] && columns.includes(mapping[f.key]!)));
+  const createMissing = async () => {
+    const added: Mapping = {};
+    const taken = [...columns];
+    for (const f of missingInputs) {
+      let name = f.newName, n = 2;
+      while (taken.includes(name)) name = `${f.newName} (${n++})`;
+      taken.push(name);
+      added[f.key] = await ds.addColumn(name);
+    }
+    await ds.updateSettings({ mapping: { ...mapping, ...added } });
+    setAutoNote(`Angelegt: ${missingInputs.map((f) => f.newName).join(", ")}.`);
+  };
+
   if (!ds.loaded) return <p className="muted">Lade …</p>;
   if (!state) {
     return (
@@ -569,6 +606,13 @@ th{background:#eee}thead{display:table-header-group}tr{page-break-inside:avoid}t
         <fieldset className="card settings">
           <legend>Spaltenzuordnung und Optionen</legend>
           {!complete && <p className="warn">Bitte zuordnen, welche Spalte welche Bedeutung hat.</p>}
+          <div className="control-row">
+            <button onClick={() => void autoAssign()}>Automatisch zuordnen</button>
+            {missingInputs.length > 0 && (
+              <button onClick={() => void createMissing()}>Fehlende Spalten anlegen ({missingInputs.map((f) => f.newName).join(", ")})</button>
+            )}
+          </div>
+          {autoNote && <p className="muted" role="status">{autoNote}</p>}
           <div className="grid2">
             {MAPPING_FIELDS.map((f) => (
               <label key={f.key}>

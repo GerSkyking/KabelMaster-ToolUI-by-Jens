@@ -32,6 +32,56 @@ export const MAPPING_FIELDS: { key: keyof Mapping; label: string; required: bool
   { key: "labeled2", label: "Beschriftet Ziel 2", required: false, newName: "beschriftet Ziel 2" },
 ];
 
+// ---- Spalten automatisch zuordnen ----
+
+const normHeader = (s: string) =>
+  s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "");
+
+type Content = "meters" | "text";
+/** Je Feld die Überschriften (normalisiert), die beste zuerst. Die Reihenfolge der Felder entscheidet bei Überschneidungen. */
+const GUESSES: [keyof Mapping, RegExp[], Content?][] = [
+  ["labeled1", [/^beschriftet(ziel)?1$/]],
+  ["labeled2", [/^beschriftet(ziel)?2$/]],
+  ["forecast", [/^prognosti/]],
+  ["date", [/^(zug)?datum$/, /^(gezogen|verlegt)am$/]],
+  ["target1", [/^ziel1$/, /^ziel1/, /^quelle$/, /^von(ziel|ort)?$/], "text"],
+  ["target2", [/^ziel2$/, /^ziel2/, /^senke$/, /^(nach|bis)(ziel|ort)?$/], "text"],
+  ["target_length", [/^soll/, /^(kabel)?laenge.*(ganzezahl|ohneeinheit)/, /^(kabel)?laenge(m|inm)?$/, /^(kabel)?laenge/]],
+  ["pulled_length", [/^gezogene?(m|meter|laenge)?$/, /^ist(laenge|m|meter)?$/, /^verlegte?(laenge|m|meter)?$/], "meters"],
+  ["start", [/^von(m|meter|meterzahl)?$/, /^(anfang|start)(m|meter|meterzahl)?$/, /^meter(von|anfang)$/], "meters"],
+  ["end", [/^bis(m|meter|meterzahl)?$/, /^ende?(m|meter|meterzahl)?$/, /^meter(bis|ende)$/], "meters"],
+  ["cross_section", [/^querschnitt/, /^(kabel|leitungs)?typ(bezeichnung)?$/, /^(kabel|leitungs)art$/, /^aderzahl/]],
+  ["cable_id", [/^kabel(nummer|nr|name|bezeichnung|id|kennzeichen|kennzeichnung)?$/, /^(bezeichnung|bmk|name|kennzeichen)$/, /^w?nummer$/]],
+];
+
+const METERS_RE = /^\s*-?\d+(?:[.,]\d+)?\s*m?\s*$/i;
+
+/**
+ * Schlägt anhand der Überschriften (und Beispielwerte) vor, welche Spalte welche Bedeutung hat. Bereits gültig
+ * zugeordnete Felder bleiben, jede Spalte wird nur einmal verwendet. Liefert nur die neu zugeordneten Felder.
+ */
+export function suggestMapping(columns: string[], rows: Row[] = [], current: Mapping = {}): Mapping {
+  const used = new Set(Object.values(current).filter((c): c is string => !!c && columns.includes(c)));
+  const out: Mapping = {};
+  const fits = (column: string, content?: Content) => {
+    if (!content) return true;
+    const values = rows.slice(0, 200).map((r) => String(r[column] ?? "").trim()).filter(Boolean);
+    const numeric = values.filter((v) => METERS_RE.test(v)).length;
+    return content === "meters" ? numeric === values.length : !values.length || numeric < values.length;
+  };
+  for (const [key, patterns, content] of GUESSES) {
+    if (current[key] && columns.includes(current[key]!)) continue;
+    for (const pattern of patterns) {
+      const found = columns.find((c) => !used.has(c) && pattern.test(normHeader(c)) && fits(c, content));
+      if (!found) continue;
+      out[key] = found;
+      used.add(found);
+      break;
+    }
+  }
+  return out;
+}
+
 const NUMBER_RE = /-?\d+(?:[.,]\d+)?/;
 
 export function parseNumber(value: unknown): number | null {

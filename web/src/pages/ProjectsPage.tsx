@@ -11,7 +11,7 @@ export interface ProjectSummary {
   datasets: { id: number; name: string }[];
 }
 
-const ROLE: Record<string, string> = { owner: "Besitzer", editor: "Bearbeiten", viewer: "Lesen" };
+const ROLE: Record<string, string> = { owner: "Besitzer", bauleiter: "Bauleiter", editor: "Bearbeiten", viewer: "Lesen" };
 const MAX_LISTS = 5;
 
 export function ProjectsPage() {

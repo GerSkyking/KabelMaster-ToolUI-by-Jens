@@ -41,7 +41,7 @@ export function HelpPage() {
             Erledigtes wandert ins <i>Archiv</i> mit Auswertung (häufigste Artikel, je Monat, je Person, je Projekt) und Excel-Export. „Bilder“ zeigt statt der Liste Kacheln mit Foto.</li>
           <li><b>Whiteboard:</b> Haftnotizen frei verschieben; eines je Projekt und ein gemeinsames zur Planung über alle Projekte. Andere sehen Änderungen nach wenigen Sekunden.</li>
           <li><b>Kalender:</b> Phasen, Termine, Urlaub und Meilensteine je Projekt. Externe Kalender (iCal-/ICS-Link von Nextcloud, Google, Outlook) lassen sich einbinden und erscheinen schreibgeschützt.</li>
-          <li><b>Tagesbericht:</b> persönliche Notizen, was du im Projekt gemacht hast (nur du siehst sie), mit Auswertung nach Tag, Woche, Monat und Jahr.</li>
+          <li><b>Tagesbericht:</b> deine Notizen, was du im Projekt gemacht hast, mit Auswertung nach Tag, Woche, Monat und Jahr. Die Bauleitung (Mitglieder mit Rolle <i>Bauleiter</i> oder <i>Besitzer</i>) sieht unter <i>Bautagebuch</i> die Einträge aller und exportiert sie nach Excel.</li>
         </ul>
       </section>
 

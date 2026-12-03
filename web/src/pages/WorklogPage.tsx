@@ -1,19 +1,25 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, download, errorText } from "../api";
 import { PERIOD_LABEL, deDay, num, qtyText, today, useProjects, useStored } from "../planning";
 
-interface Entry { id: number; project_id: number; project: string; day: string; text: string; hours: number | null }
+interface Entry { id: number; project_id: number; project: string; day: string; text: string; hours: number | null; author?: string; mine?: boolean }
 interface Period { period: string; entries: number; hours: number; days: number; edits: number }
 type Group = "day" | "week" | "month" | "year";
 const GROUPS: [Group, string][] = [["day", "Tag"], ["week", "Woche"], ["month", "Monat"], ["year", "Jahr"]];
 const weekday = (s: string) => new Date(`${s}T00:00:00`).toLocaleDateString("de-DE", { weekday: "long" });
 
-/** Persönlicher Tagesbericht: was habe ich im Projekt gemacht? Nur für mich sichtbar, mit Auswertung. */
+/** Tagesbericht: was habe ich im Projekt gemacht? Mit Auswertung; die Bauleitung sieht zusätzlich alle Einträge (Bautagebuch). */
 export function WorklogPage() {
   const projects = useProjects();
   const [params, setParams] = useSearchParams();
   const scope = params.get("project") ?? "all";
+  const role = projects.find((p) => String(p.id) === scope)?.role;
+  const manager = role === "owner" || role === "bauleiter";
+  const team = manager && params.get("view") === "team";
+  const show = (project: string, view: boolean) => setParams({
+    ...(project === "all" ? {} : { project }), ...(view ? { view: "team" } : {}),
+  });
   const [group, setGroup] = useStored<Group>("worklog.group", "week");
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [periods, setPeriods] = useState<Period[]>([]);
@@ -31,18 +37,22 @@ export function WorklogPage() {
     if (scope !== "all") p.set("project_id", scope);
     if (from) p.set("date_from", from);
     if (to) p.set("date_to", to);
+    if (team) p.set("team", "true");
     return p;
-  }, [scope, from, to]);
+  }, [scope, from, to, team]);
 
+  const latest = useRef(0); // nur die Antwort auf die letzte Anfrage zählt (Ansicht kann inzwischen gewechselt sein)
   const load = useCallback(async () => {
+    const request = ++latest.current;
     try {
       const [list, sum] = await Promise.all([
         api<Entry[]>(`/api/worklog?${filter}`),
-        api<Period[]>(`/api/worklog/summary?${filter}&group=${group}`),
+        team ? Promise.resolve<Period[]>([]) : api<Period[]>(`/api/worklog/summary?${filter}&group=${group}`),
       ]);
+      if (request !== latest.current) return;
       setEntries(list); setPeriods(sum); setError("");
-    } catch (e) { setError(errorText(e)); }
-  }, [filter, group]);
+    } catch (e) { if (request === latest.current) setError(errorText(e)); }
+  }, [filter, group, team]);
   useEffect(() => void load(), [load]);
   useEffect(() => { if (!target && projects.length) setTarget(scope !== "all" ? scope : String(projects[0].id)); }, [projects, scope, target]);
   useEffect(() => { if (scope !== "all") setTarget(scope); }, [scope]);
@@ -77,7 +87,15 @@ export function WorklogPage() {
   return (
     <div className="worklog">
       <h1>Tagesbericht</h1>
-      <p className="muted">Nur für dich sichtbar: was hast du heute im Projekt geschafft? Daraus entsteht deine Auswertung nach Tag, Woche, Monat und Jahr. Deine Änderungen in den Listen werden automatisch mitgezählt.</p>
+      <p className="muted">Was hast du heute im Projekt geschafft? Deine Einträge sehen du und die Bauleitung des Projekts (Bauleiter, Besitzer, Administratoren). Daraus entsteht deine Auswertung nach Tag, Woche, Monat und Jahr; deine Änderungen in den Listen werden automatisch mitgezählt.</p>
+      {manager && (
+        <p>
+          <span className="segmented">
+            <button className={team ? "" : "active"} onClick={() => show(scope, false)}>Meine Einträge</button>
+            <button className={team ? "active" : ""} onClick={() => show(scope, true)}>Bautagebuch (alle)</button>
+          </span>
+        </p>
+      )}
 
       <form className="card" onSubmit={(e) => void submit(e)}>
         <h2>Eintrag hinzufügen</h2>
@@ -95,17 +113,17 @@ export function WorklogPage() {
       </form>
 
       <div className="search-row">
-        <select value={scope} onChange={(e) => setParams(e.target.value === "all" ? {} : { project: e.target.value })} aria-label="Projekt filtern">
+        <select value={scope} onChange={(e) => show(e.target.value, params.get("view") === "team")} aria-label="Projekt filtern">
           <option value="all">Alle Projekte</option>
           {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
         <label>von <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label>bis <input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
-        <button onClick={() => void download(`/api/worklog/export?${filter}`, "tagesbericht.xlsx").catch((e) => setError(errorText(e)))}>Excel-Export</button>
+        <button onClick={() => void download(`/api/worklog/export?${filter}`, team ? "bautagebuch.xlsx" : "tagesbericht.xlsx").catch((e) => setError(errorText(e)))}>Excel-Export</button>
       </div>
       {error && <p className="error">{error}</p>}
 
-      <section className="card">
+      {!team && <section className="card">
         <div className="inline">
           <h2>Auswertung</h2>
           <span className="segmented">
@@ -124,23 +142,23 @@ export function WorklogPage() {
             </table>
           </div>
         )}
-      </section>
+      </section>}
 
       <section className="card">
-        <h2>Einträge {entries && <small className="muted">({entries.length}{totalHours ? `, ${qtyText(totalHours)} Std.` : ""})</small>}</h2>
+        <h2>{team ? "Bautagebuch" : "Einträge"} {entries && <small className="muted">({entries.length}{totalHours ? `, ${qtyText(totalHours)} Std.` : ""})</small>}</h2>
         {entries === null && <p className="muted"><span className="spinner" /> Lade …</p>}
         {entries?.length === 0 && <p className="muted">Noch keine Einträge. Oben den ersten anlegen.</p>}
         {byDay.map(([d, list]) => (
           <div key={d} className="log-day">
-            <h3>{weekday(d)}, {deDay(d)}</h3>
+            <h3>{weekday(d)}, {deDay(d)}{team && list.some((e) => e.hours) ? <small className="muted"> · {qtyText(list.reduce((s, e) => s + (e.hours ?? 0), 0))} Std.</small> : null}</h3>
             <ul className="plain">
               {list.map((e) => (
                 <li key={e.id} className="log-entry">
                   <div>
-                    <span className="chip">{e.project}</span>{e.hours != null && <span className="chip">{qtyText(e.hours)} Std.</span>}
+                    <span className="chip">{team ? e.author : e.project}</span>{e.hours != null && <span className="chip">{qtyText(e.hours)} Std.</span>}
                     <div className="log-text">{e.text}</div>
                   </div>
-                  <span className="actions"><button onClick={() => void edit(e)}>Bearbeiten</button><button className="danger" onClick={() => void remove(e)}>Löschen</button></span>
+                  {(!team || e.mine) && <span className="actions"><button onClick={() => void edit(e)}>Bearbeiten</button><button className="danger" onClick={() => void remove(e)}>Löschen</button></span>}
                 </li>
               ))}
             </ul>

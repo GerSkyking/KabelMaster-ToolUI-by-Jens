@@ -80,13 +80,30 @@ export function saveTemplate(tab: string, name: string, data: TemplateData, now 
 }
 
 /** Vorhandene Vorlage überschreiben (Inhalt und, bei eigenen, die Sichtbarkeit). */
-export function updateTemplate(id: string, data: TemplateData, shared?: boolean, now = Date.now()): LocalTemplate {
-  const old = allTemplates().find((t) => t.id === id);
+export function updateTemplate(id: string, data: TemplateData, shared?: boolean, now = Date.now(), rename?: string): LocalTemplate {
+  const list = allTemplates();
+  const old = list.find((t) => t.id === id);
   if (!old || !canEdit(old)) throw new Error("Diese Vorlage kann nicht geändert werden.");
-  const next: LocalTemplate = { ...old, data: { ...data, name: old.name, tab_id: old.tab_id }, updatedAt: now };
+  const name = rename === undefined ? old.name : cleanName(rename);
+  if (!name) throw new Error("Bitte einen Namen angeben.");
+  if (name !== old.name && list.some((t) => t.id !== id && t.tab_id === old.tab_id && t.name === name && t.ownerId === old.ownerId)) {
+    throw new Error("Es gibt bereits eine Vorlage mit diesem Namen.");
+  }
+  const next: LocalTemplate = { ...old, name, data: { ...data, name, tab_id: old.tab_id }, updatedAt: now };
   if (!user || (old.ownerId === undefined && shared === undefined)) return put(next);
   if (old.ownerId === undefined) return put(queued({ ...next, owner: user.username, ownerId: user.id, shared }));
   return put(queued({ ...next, shared: isMine(old) && shared !== undefined ? shared : old.shared }));
+}
+
+/** Kopie als eigene Vorlage (angemeldet: "nur für mich"), auch von Vorlagen anderer. */
+export function copyTemplate(id: string, now = Date.now()): LocalTemplate {
+  const list = allTemplates();
+  const old = list.find((t) => t.id === id);
+  if (!old) throw new Error("Vorlage nicht gefunden.");
+  const taken = new Set(list.filter((t) => t.tab_id === old.tab_id && isMine(t)).map((t) => t.name));
+  let name = `${old.name} (Kopie)`, n = 2;
+  while (taken.has(name)) name = `${old.name} (Kopie ${n++})`;
+  return saveTemplate(old.tab_id, name, JSON.parse(JSON.stringify(old.data)) as TemplateData, now, user ? false : undefined);
 }
 
 export function deleteTemplate(id: string): void {

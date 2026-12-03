@@ -30,7 +30,7 @@ class ProjectIn(BaseModel):
 
 class MemberIn(BaseModel):
     username: str
-    role: str = Field(pattern="^(owner|editor|viewer)$")
+    role: str = Field(pattern="^(owner|bauleiter|editor|viewer)$")
 
 
 def project_dir(settings: Settings, project: Project) -> Path:

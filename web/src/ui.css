@@ -169,3 +169,14 @@ body.no-scroll { overflow: hidden; }
 
 /* Karten, die direkt untereinander stehen, bekommen Abstand (in Rastern regelt das der gap). */
 div:not([class]) > .card + .card, .cards + .card { margin-top: 12px; }
+
+/* Vorlagen: Inhalt und Bearbeiten unter der jeweiligen Zeile */
+.template-content, .template-editor { flex-basis: 100%; width: 100%; min-width: 0; }
+.template-content summary { cursor: pointer; }
+.template-content dl { margin: 8px 0 0; }
+.template-content dl > div { display: grid; grid-template-columns: minmax(130px, 200px) 1fr; gap: 4px 12px; padding: 4px 0; }
+.template-content dt { font-weight: 600; }
+.template-content dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .template-content dl > div { grid-template-columns: 1fr; } }
+.template-editor { display: flex; flex-direction: column; gap: 12px; }
+.template-content .swatch-dot { display: inline-block; }

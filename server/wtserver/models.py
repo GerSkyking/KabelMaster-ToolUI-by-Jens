@@ -58,7 +58,7 @@ class ProjectMember(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    role: Mapped[str] = mapped_column(String(20), default="viewer")  # owner | editor | viewer
+    role: Mapped[str] = mapped_column(String(20), default="viewer")  # owner | bauleiter | editor | viewer
 
     project: Mapped[Project] = relationship(back_populates="members")
     user: Mapped[User] = relationship()
@@ -304,7 +304,7 @@ class BoardNote(Base):
 
 
 class WorkLog(Base):
-    """Persönlicher Tagesbericht: was ich an einem Tag im Projekt gemacht habe. Nur der Autor sieht ihn."""
+    """Tagesbericht: was ich an einem Tag im Projekt gemacht habe. Ihn sehen der Autor und die Bauleitung des Projekts."""
     __tablename__ = "work_logs"
 
     id: Mapped[int] = mapped_column(primary_key=True)

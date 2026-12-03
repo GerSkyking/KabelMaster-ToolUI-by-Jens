@@ -138,7 +138,10 @@ Projektseite: Listen umbenennen, Name/Beschreibung ändern, Sprungleiste. Unter 
 - **Whiteboard** (`/board`, `/projects/<id>/board`): verschiebbare Haftnotizen, je Projekt oder gemeinsam; Abgleich per Abfrage alle 5 s (keine Echtzeit-Verbindung).
 - **Kalender** (`/schedule`): Phasen, Termine, Urlaub, Meilensteine; externe Kalender per ICS-Link (Server holt sie ab, Cache 6 h, nur http(s); Adressen im internen Netz sind
   gesperrt, außer `CALENDAR_ALLOW_PRIVATE=true`). Unterstützt Datum/Uhrzeit, ganztägig, einfache Wiederholungen (täglich/wöchentlich/monatlich/jährlich); komplexe Regeln und Einzel-Ausnahmen nicht.
-- **Tagesbericht** (`/worklog`): persönliche Einträge je Projekt (nur für den Autor sichtbar), Auswertung nach Tag/Woche/Monat/Jahr inklusive Zahl der eigenen Listen-Änderungen, Excel-Export.
+- **Tagesbericht** (`/worklog`): eigene Einträge je Projekt, Auswertung nach Tag/Woche/Monat/Jahr inklusive Zahl der eigenen Listen-Änderungen, Excel-Export.
+- **Bautagebuch:** Projektmitglieder mit der Rolle *Bauleiter* oder *Besitzer* (und Administratoren) sehen die Tagesberichte aller Mitglieder nach Tagen, mit Namen und Stundensumme, und exportieren sie nach Excel. Ändern kann jeder nur eigene Einträge. Die Rolle vergibt der Besitzer unter *Mitglieder*; ein Bauleiter darf sonst dasselbe wie *Bearbeiten*.
+- **Vorlagen** (`/templates`): Inhalt aufklappen, kopieren (als eigene Vorlage) und direkt bearbeiten.
+- **Kabelzug:** Beim ersten Öffnen werden die Spalten anhand der Überschriften zugeordnet; fehlende Eingabespalten (Von, Bis, Gezogen, Datum) lassen sich mit einem Klick anlegen.
   Zeitzone der Auswertung: `TIMEZONE` (Standard Europe/Berlin). Neue Tabellen legt die Migration 0005 beim Start an.
 
 ### Übersetzer und Excel-Mappen mit mehreren Blättern
