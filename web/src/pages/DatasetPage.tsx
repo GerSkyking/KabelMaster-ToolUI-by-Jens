@@ -1,3 +1,4 @@
+import { cachedProject } from "../projectCache";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, download } from "../api";
@@ -133,7 +134,7 @@ export function DatasetPage() {
 
   useEffect(() => {
     if (!meta?.projectId) return;
-    api<{ name: string }>(`/api/projects/${meta.projectId}`).then(setProject).catch(() => undefined);
+    api<{ name: string }>(`/api/projects/${meta.projectId}`).then(setProject).catch(async () => setProject((await cachedProject(meta.projectId!)) ?? null));
   }, [meta?.projectId]);
 
   const props: ToolProps | null = meta

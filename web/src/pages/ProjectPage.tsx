@@ -1,7 +1,8 @@
 import { confirmDialog, promptDialog } from "../dialog";
 import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, download, errorText, upload } from "../api";
+import { OfflineError, api, download, errorText, upload } from "../api";
+import { cachedProject } from "../projectCache";
 import { Notes } from "../components/Notes";
 import { UpdateFromFile } from "../components/UpdateFromFile";
 import { datasetBackend, syncDataset } from "../sync";
@@ -41,6 +42,7 @@ export function ProjectPage() {
   const [choice, setChoice] = useState<{ file: string; sheets: string[] } | null>(null);
   const [jobs, setJobs] = useState<UploadJob[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [offlineCopy, setOfflineCopy] = useState<ProjectSummary | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -50,7 +52,11 @@ export function ProjectPage() {
       setProjectDescription(loaded.description);
       setFiles(await api<FileInfo[]>(`/api/projects/${id}/files`));
       setMembers(await api<Member[]>(`/api/projects/${id}/members`));
+      setOfflineCopy(null);
     } catch (e) {
+      // ohne Verbindung wenigstens die Listen aus der zuletzt geladenen Projektliste anbieten
+      const cached = e instanceof OfflineError ? await cachedProject(Number(id)) : undefined;
+      if (cached) setOfflineCopy(cached);
       setError(e instanceof Error ? e.message : String(e));
     }
   }, [id]);
@@ -163,6 +169,19 @@ export function ProjectPage() {
     });
   };
 
+  if (!project && offlineCopy) return (
+    <div>
+      <h1>{offlineCopy.name}</h1>
+      <p className="warn">Offline - nur die Listen sind verfügbar. Dateien, Notizen und Mitglieder brauchen den Server.</p>
+      <section className="card">
+        <h2>Listen</h2>
+        <ul className="plain">
+          {offlineCopy.datasets.map((d) => <li key={d.id}><Link to={`/datasets/${d.id}`}>{d.name}</Link></li>)}
+          {!offlineCopy.datasets.length && <li className="muted">Noch keine Liste.</li>}
+        </ul>
+      </section>
+    </div>
+  );
   if (!project) return <p className="muted">{error || "Lade …"}</p>;
   const owner = project.role === "owner";
   const manager = owner || project.role === "bauleiter";
