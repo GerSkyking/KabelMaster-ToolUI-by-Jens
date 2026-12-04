@@ -37,8 +37,8 @@ describe("Zusatzspalten der Farbmarkierung", () => {
 
   it("schreibt in Excel =ABS(Von-Bis) je Zeile", () => {
     const xml = new TextDecoder().decode(buildXlsx([payloadToSheet("Export", p)]));
-    expect(xml).toContain("<f>ABS(E2-F2)</f>");
-    expect(xml).toContain("<f>ABS(E3-F3)</f>");
+    expect(xml).toContain('<f>IF(OR(E2="",F2=""),"",ABS(E2-F2))</f>');
+    expect(xml).toContain('<f>IF(OR(E3="",F3=""),"",ABS(E3-F3))</f>');
     expect(xml).toContain('fullCalcOnLoad="1"');
   });
 

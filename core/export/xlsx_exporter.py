@@ -109,7 +109,9 @@ class XlsxExporter:
         if col_index >= len(payload.columns) or payload.columns[col_index].abs_diff is None:
             return None
         start, end = payload.columns[col_index].abs_diff
-        return f"=ABS({get_column_letter(start + 1)}{row}-{get_column_letter(end + 1)}{row})"
+        a, b = f"{get_column_letter(start + 1)}{row}", f"{get_column_letter(end + 1)}{row}"
+        # Leere Von/Bis-Zellen enthalten Leertext: ohne WENN zeigt Excel #WERT!.
+        return f'=IF(OR({a}="",{b}=""),"",ABS({a}-{b}))'
 
     @staticmethod
     def _resolve_cell_fill(row, col_index: int, use_alternate: bool):

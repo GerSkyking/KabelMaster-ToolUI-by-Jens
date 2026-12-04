@@ -42,8 +42,8 @@ def test_autosum_empty_in_payload_formula_in_excel(tmp_path: Path):
     target = tmp_path / "out.xlsx"
     XlsxExporter().export(payload, target)
     sheet = load_workbook(target).active
-    assert sheet["D2"].value == "=ABS(E2-F2)"
-    assert sheet["D3"].value == "=ABS(E3-F3)"
+    assert sheet["D2"].value == '=IF(OR(E2="",F2=""),"",ABS(E2-F2))'
+    assert sheet["D3"].value == '=IF(OR(E3="",F3=""),"",ABS(E3-F3))'
     assert sheet["E2"].value in (None, "")
 
 

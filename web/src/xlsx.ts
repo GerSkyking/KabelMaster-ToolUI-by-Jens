@@ -161,7 +161,11 @@ function sheetXml(sheet: XlsxSheet, st: Styles): string {
       if (!group) fill = st.fill(r.color) || st.fill(r.cells?.[ci]) || (alt ? st.fill("#F0F0F0") : 0);
       const style = st.xf(font, fill, wrap && !group);
       const diff = sheet.columns[ci]?.absDiff;
-      if (diff) return `<c r="${columnLetter(ci)}${rn}"${style ? ` s="${style}"` : ""}><f>ABS(${columnLetter(diff[0])}${rn}-${columnLetter(diff[1])}${rn})</f></c>`;
+      if (diff) {
+        const [a, b] = diff.map((i) => `${columnLetter(i)}${rn}`);
+        // Leere Von/Bis-Zellen enthalten Leertext: ohne WENN zeigt Excel #WERT!.
+        return `<c r="${columnLetter(ci)}${rn}"${style ? ` s="${style}"` : ""}><f>IF(OR(${a}="",${b}=""),"",ABS(${a}-${b}))</f></c>`;
+      }
       const text = sheet.maskFormulas && typeof v === "string" ? mask(v) : v;
       return cell(ci, rn, text, style);
     }).join("");
