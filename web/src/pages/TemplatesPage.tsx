@@ -38,7 +38,12 @@ function Content({ template }: { template: LocalTemplate }) {
 }
 
 export function TemplatesPage() {
-  const items = useTemplates(visibleTemplates);
+  const all = useTemplates(visibleTemplates);
+  const [filter, setFilter] = useState("");
+  // Auswahl oben: nur Werkzeuge, zu denen es Vorlagen gibt; verschwindet die letzte, gilt wieder "Alle".
+  const used = Object.keys(TAB).filter((id) => all.some((t) => t.tab_id === id));
+  const tab = used.includes(filter) ? filter : "";
+  const items = tab ? all.filter((t) => t.tab_id === tab) : all;
   const [message, setMessage] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const group = (t: LocalTemplate) => (t.ownerId === undefined ? DEVICE : `Vorlagen/${t.owner}`);
@@ -63,6 +68,15 @@ export function TemplatesPage() {
         der Besitzer und bei Vorlagen für alle auch Administratoren. Gespeichert wird direkt im jeweiligen Reiter; die Vorlagen sind auch
         ohne Verbindung verfügbar.
       </p>
+      {used.length > 0 && (
+        <div className="tabs" role="group" aria-label="Nach Werkzeug filtern">
+          {["", ...used].map((id) => (
+            <button key={id || "all"} className={tab === id ? "active" : ""} aria-pressed={tab === id} onClick={() => setFilter(id)}>
+              {id ? TAB[id] : "Alle"} ({id ? all.filter((t) => t.tab_id === id).length : all.length})
+            </button>
+          ))}
+        </div>
+      )}
       {message && <p className="muted">{message}</p>}
       {groups.map((g) => (
         <section className="card" key={g}>
