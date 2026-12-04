@@ -133,6 +133,82 @@ def _cache_formula(sheet: str, ref: str, value: str | float | int) -> str:
     return sheet[: match.start()] + cell + sheet[match.end():]
 
 
+def _number(sheet: str, ref: str) -> float | None:
+    match = re.search(rf'<c r="{ref}"[^>]*?(?<!/)>(?:(?!</c>).)*?<v>([^<]*)</v>', sheet, re.S)
+    try:
+        return float(match.group(1)) if match else None
+    except ValueError:
+        return None
+
+
+def _name_list(template: Path) -> tuple[dict[tuple[str, str], tuple[int, str, str]], Counter]:
+    """Auswahlliste der Vorlage (Blatt „Daten“, Zeilen 2-101): (Nachname, Vorname) -> (Position, Auswahltext, Funktion),
+    dazu die Anzahl je Nachname. Ohne dieses Blatt bleiben beide leer."""
+    from openpyxl import load_workbook
+
+    found: dict[tuple[str, str], tuple[int, str, str]] = {}
+    lasts: Counter = Counter()
+    try:
+        book = load_workbook(template, read_only=True, data_only=True)
+        rows = book["Daten"].iter_rows(min_row=2, max_row=101, max_col=3, values_only=True)
+        for position, row in enumerate(rows, start=1):
+            first, last, function = (str(v).strip() if v is not None else "" for v in (*row, None, None, None)[:3])
+            if not last:
+                continue
+            lasts[last.casefold()] += 1
+            # wie die Formel in Spalte D: GLÄTTEN(Vorname & " " & Nachname)
+            found.setdefault((last.casefold(), first.casefold()), (position, " ".join(f"{first} {last}".split()), function))
+        book.close()
+    except Exception:  # noqa: BLE001 - ohne Namensliste wird jede Person wie ein eingetippter Name behandelt
+        return {}, Counter()
+    return found, lasts
+
+
+def _fill_persons(sheet: str, template: Path, persons: list[dict], duplicates: set[str], default_hours: float | None) -> str:
+    """Spalten K-M so ausfüllen, wie man es in Excel von Hand täte: Auswahl aus der Liste, „Funktion abweichend“ und
+    „Std. abweichend“ nur bei Abweichung. Dazu die Formelergebnisse für Vorschauprogramme."""
+    if default_hours is not None and re.search(r'<c r="L3"', sheet):
+        sheet = _set_cell(sheet, "L3", default_hours)
+    standard = _number(sheet, "L3")
+    listed, lasts = _name_list(template)
+    names = display_names(persons, duplicates)
+    for slot in range(MAX_PERSONS):
+        person = persons[slot] if slot < len(persons) else None
+        row = 11 + slot
+        choice = override_function = override_hours = None
+        position: int | str = ""
+        shown_name = shown_function = ""
+        shown_hours: float | str = ""
+        if person:
+            last, first = person.get("last", ""), person.get("first", "")
+            entry = listed.get((last.strip().casefold(), first.strip().casefold()))
+            if entry:
+                position, choice, expected = entry
+                shown_name = last.strip()
+                if lasts[shown_name.casefold()] > 1 and first.strip():
+                    shown_name = f"{shown_name}, {first.strip()[0]}."
+            else:
+                choice = shown_name = names[slot]
+                expected = "Leiharbeiter"
+            shown_function = person["function"]
+            if shown_function != expected:
+                override_function = shown_function
+            hours = person.get("hours")
+            shown_hours = hours or 0
+            if hours is None or standard is None or hours != standard:
+                override_hours = shown_hours  # ohne Stunden: 0, sonst setzte die Formel den Standard ein
+        sheet = _set_cell(sheet, f"K{row}", choice)
+        sheet = _set_cell(sheet, f"L{row}", override_function)
+        sheet = _set_cell(sheet, f"M{row}", override_hours)
+        sheet = _cache_formula(sheet, f"N{row}", position)
+        name_col, function_col, hours_col = ("B", "C", "D") if slot < 8 else ("F", "G", "H")
+        shown = 11 + slot % 8
+        sheet = _cache_formula(sheet, f"{name_col}{shown}", shown_name)
+        sheet = _cache_formula(sheet, f"{function_col}{shown}", shown_function)
+        sheet = _cache_formula(sheet, f"{hours_col}{shown}", shown_hours)
+    return sheet
+
+
 def _relations(files: dict[str, bytes], part: str) -> dict[str, str]:
     folder, name = posixpath.split(part)
     rels = files.get(posixpath.join(folder, "_rels", name + ".rels"), b"").decode("utf-8")
@@ -183,7 +259,8 @@ def _check_boxes(files: dict[str, bytes], sheet_path: str, checked: set[str]) ->
         files[part] = re.sub(r'<v:shape id="(Wetter_\w+)".*?</v:shape>', shape, vml, flags=re.S).encode("utf-8")
 
 
-def build_xlsx(template: Path, report: dict, duplicates: set[str] = frozenset()) -> bytes:
+def build_xlsx(template: Path, report: dict, duplicates: set[str] = frozenset(),
+               default_hours: float | None = None) -> bytes:
     """``report``: number, day, closed_by, closed_day und die Formulardaten unter ``data``."""
     data = report["data"]
     try:
@@ -204,18 +281,7 @@ def build_xlsx(template: Path, report: dict, duplicates: set[str] = frozenset())
     sheet = _set_cell(sheet, "F8", data.get("temp_to"))
 
     persons = data.get("persons", [])[:MAX_PERSONS]
-    names = display_names(persons, duplicates)
-    for slot in range(MAX_PERSONS):
-        person = persons[slot] if slot < len(persons) else None
-        row = 11 + slot
-        sheet = _set_cell(sheet, f"K{row}", names[slot] if person else None)
-        sheet = _set_cell(sheet, f"L{row}", person["function"] if person else None)
-        sheet = _set_cell(sheet, f"M{row}", person.get("hours") if person else None)
-        name_col, function_col, hours_col = ("B", "C", "D") if slot < 8 else ("F", "G", "H")
-        shown = 11 + slot % 8
-        sheet = _cache_formula(sheet, f"{name_col}{shown}", names[slot] if person else "")
-        sheet = _cache_formula(sheet, f"{function_col}{shown}", person["function"] if person else "")
-        sheet = _cache_formula(sheet, f"{hours_col}{shown}", (person.get("hours") or 0) if person else "")
+    sheet = _fill_persons(sheet, template, persons, duplicates, default_hours)
     for row, (_, count, hours) in zip(range(20, 25), workforce(persons)):
         sheet = _cache_formula(sheet, f"C{row}", count)
         sheet = _cache_formula(sheet, f"D{row}", hours)

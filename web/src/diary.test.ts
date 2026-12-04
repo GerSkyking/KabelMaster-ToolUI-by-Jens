@@ -17,7 +17,7 @@ describe("Bautagebuch", () => {
 
   it("ordnet Tagesberichte der Personenliste zu und übernimmt nichts doppelt", () => {
     const people = fromWorklog([{ name: "Anna Beispiel", hours: 6 }, { name: "Muster", hours: null }, { name: "Carl Neu", hours: 2 }], config);
-    expect(people.map((p) => [p.last, p.function, p.hours])).toEqual([["Beispiel", "Meister", "6"], ["Muster", "Leiharbeiter", "8"], ["Neu", "Facharbeiter", "2"]]);
+    expect(people.map((p) => [p.last, p.function, p.hours])).toEqual([["Beispiel", "Meister", "6"], ["Muster", "Leiharbeiter", "8"], ["Neu", "Leiharbeiter", "2"]]);
     expect(addPersons(people, [{ first: "anna", last: "BEISPIEL", function: "Meister", hours: "1" }])).toHaveLength(3);
     const text = addWorklogText("Trasse gebaut", [{ name: "a", text: "Trasse gebaut" }, { name: "b", text: "Kabel gezogen" }, { name: "c", text: "Kabel gezogen" }]);
     expect(text).toBe("Trasse gebaut\nKabel gezogen");

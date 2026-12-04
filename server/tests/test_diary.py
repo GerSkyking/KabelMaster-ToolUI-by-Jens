@@ -133,7 +133,10 @@ def test_excel_pdf_zip_and_template(admin):
     assert response.status_code == 200, response.text
     sheet = load_workbook(io.BytesIO(response.content))[diary_docs.SHEET]
     assert sheet["D3"].value == 1 and sheet["G2"].value == "A-1" and sheet["F8"].value == 7.5
-    assert sheet["K11"].value == "Beispiel" and sheet["L12"].value == "Auszubildender" and sheet["M12"].value == 6.5
+    # Person aus der Liste: Auswahltext wie in „Daten“, nichts Abweichendes eintragen
+    assert (sheet["K11"].value, sheet["L11"].value, sheet["M11"].value) == ("Anna Beispiel", None, None)
+    assert sheet["L3"].value == 8
+    assert sheet["L12"].value == "Auszubildender" and sheet["M12"].value == 6.5
     assert sheet["K13"].value is None
     assert sheet["A26"].value == "=1+1" and sheet["A26"].data_type != "f"  # Eingaben sind nie Formeln
     assert sheet["A27"].value == "Kabel <gezogen> & geprüft"

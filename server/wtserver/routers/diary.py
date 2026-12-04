@@ -233,7 +233,8 @@ def _render(db: Session, settings: Settings, project: Project, report: DiaryRepo
         if not template.is_file():
             raise HTTPException(409, "Für Excel zuerst die Vorlage hochladen (Administrator, unter Stammdaten).")
         try:
-            return diary_docs.build_xlsx(template, _as_dict(settings, report), duplicates)
+            return diary_docs.build_xlsx(template, _as_dict(settings, report), duplicates,
+                                         _config(db, project.id)["default_hours"])
         except diary_docs.TemplateError as exc:
             raise HTTPException(422, str(exc)) from None
     folder = _photo_folder(settings, project, report.id)

@@ -117,7 +117,10 @@ export function fromWorklog(list: Suggestion["worklog_persons"], config: Config)
     const full = config.persons.find((p) => [`${p.first} ${p.last}`, `${p.last}, ${p.first}`, `${p.last} ${p.first}`].map(norm).includes(wanted));
     const byLast = config.persons.filter((p) => norm(p.last) === norm(last));
     const found = full ?? (byLast.length === 1 ? byLast[0] : undefined);
-    const person = found ?? { first: tokens.slice(0, -1).join(" "), last, function: "Facharbeiter" };
+    // Wie in der Vorlage: wer nicht in der Liste steht, zählt als Leiharbeiter. Bei mehreren gleichen Nachnamen mit
+    // derselben Funktion gilt diese.
+    const shared = byLast.length > 1 && byLast.every((p) => p.function === byLast[0].function) ? byLast[0].function : "Leiharbeiter";
+    const person = found ?? { first: tokens.slice(0, -1).join(" "), last, function: shared };
     return { ...person, hours: text(hours ?? config.default_hours) };
   });
 }
