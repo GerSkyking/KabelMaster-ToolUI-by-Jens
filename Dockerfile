@@ -1,5 +1,7 @@
 # ---- Stufe 1: Frontend (React-PWA) bauen ----
 FROM node:22-alpine AS web
+# Kein Hinweis auf neue npm-Versionen beim Bauen - npm gehört zum Basis-Image
+ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 WORKDIR /web
 COPY web/package.json web/package-lock.json* ./
 RUN npm ci
