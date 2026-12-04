@@ -1,6 +1,6 @@
 import { confirmDialog } from "./dialog";
 import { ReactNode, Suspense, lazy, useEffect, useState } from "react";
-import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
 import { flushActions, pruneActions } from "./actions";
 import { useAuth } from "./auth";
 import { PendingSummary, pendingSummary, startMirror } from "./backup";
@@ -9,6 +9,7 @@ import { pruneJournal } from "./journal";
 import { Icon } from "./components/Icon";
 import { hasFeature, useEdition } from "./edition";
 import { Menu } from "./components/Menu";
+import { ProjectLayout } from "./components/ProjectBar";
 import { GROUP_LABEL, NavItem, grouped, headerItems, tabBarItems, visibleNav } from "./navigation";
 import { LoginPage } from "./pages/LoginPage";
 import { MorePage } from "./pages/MorePage";
@@ -180,6 +181,15 @@ function Page({ feature, children }: { feature?: string; children: ReactNode }) 
   return <RequireAuth><Shell>{body}</Shell></RequireAuth>;
 }
 
+/** Gesamtansicht mit ?project=7 (alte Links, Auswahlfeld) führt in das Projekt, damit die Projektleiste sichtbar bleibt. */
+function ToProject({ section, children }: { section: string; children: ReactNode }) {
+  const [params] = useSearchParams();
+  const id = params.get("project") ?? "";
+  if (!/^\d+$/.test(id)) return <>{children}</>;
+  const view = params.get("view") === "team" ? "?view=team" : "";
+  return <Navigate to={`/projects/${id}/${section}${view}`} replace />;
+}
+
 function More() {
   const { user } = useAuth();
   const edition = useEdition();
@@ -193,14 +203,19 @@ export function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/s/:token" element={<Suspense fallback={<p className="muted pad">Lade …</p>}><SharePage /></Suspense>} />
       <Route path="/" element={<Page><ProjectsPage /></Page>} />
-      <Route path="/projects/:id" element={<Page><ProjectPage /></Page>} />
+      <Route path="/projects/:id" element={<Page><ProjectLayout /></Page>}>
+        <Route path="board" element={<Guarded feature="board"><BoardPage /></Guarded>} />
+        <Route path="shop" element={<Guarded feature="shop"><ShopPage /></Guarded>} />
+        <Route path="schedule" element={<Guarded feature="schedule"><SchedulePage /></Guarded>} />
+        <Route path="worklog" element={<Guarded feature="worklog"><WorklogPage /></Guarded>} />
+        <Route path=":section?" element={<ProjectPage />} />
+      </Route>
       <Route path="/datasets/:id" element={<Page><DatasetPage /></Page>} />
       <Route path="/excel" element={<Page feature="tools"><ExcelToolsPage /></Page>} />
-      <Route path="/shop" element={<Page feature="shop"><ShopPage /></Page>} />
+      <Route path="/shop" element={<Page feature="shop"><ToProject section="shop"><ShopPage /></ToProject></Page>} />
       <Route path="/board" element={<Page feature="board"><BoardPage /></Page>} />
-      <Route path="/projects/:id/board" element={<Page feature="board"><BoardPage /></Page>} />
-      <Route path="/schedule" element={<Page feature="schedule"><SchedulePage /></Page>} />
-      <Route path="/worklog" element={<Page feature="worklog"><WorklogPage /></Page>} />
+      <Route path="/schedule" element={<Page feature="schedule"><ToProject section="schedule"><SchedulePage /></ToProject></Page>} />
+      <Route path="/worklog" element={<Page feature="worklog"><ToProject section="worklog"><WorklogPage /></ToProject></Page>} />
       <Route path="/templates" element={<Page feature="templates"><TemplatesPage /></Page>} />
       <Route path="/packages" element={<Page><PackagesPage /></Page>} />
       <Route path="/tools" element={<Page feature="tools"><ToolsPage /></Page>} />

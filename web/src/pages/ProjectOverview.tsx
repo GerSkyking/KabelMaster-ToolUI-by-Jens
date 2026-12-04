@@ -87,7 +87,7 @@ export function ProjectOverview({ projectId, canEdit }: { projectId: number; can
   if (!data) return error ? <p className="error">{error}</p> : null;
   return (
     <section className="card">
-      <h2>Übersicht</h2>
+      <h2>Stand der Listen</h2>
       {error && <p className="error">{error}</p>}
       {data.datasets.map((d) => (
         <div key={d.id}>
@@ -101,7 +101,7 @@ export function ProjectOverview({ projectId, canEdit }: { projectId: number; can
           <div className="inline-form">
             <button onClick={() => void exportForecast()}>Prognose als Excel (alle Listen)</button>
           </div>
-          <h3>Tagesbericht</h3>
+          <h3>Kabelzug-Bericht</h3>
           <ReportCalendar daysUrl={`/api/projects/${projectId}/report/days`} localDays={localDays} start={start} end={end} reloadKey={data}
             onChange={(a, b) => { setStart(a); setEnd(b); }} />
           <div className="inline-form">

@@ -1,10 +1,10 @@
 import { Menu } from "../components/Menu";
-import { cachedProject } from "../projectCache";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, download } from "../api";
 import { useAuth } from "../auth";
 import { CableView } from "../components/CableView";
+import { ProjectBar } from "../components/ProjectBar";
 import { UpdateFromFile } from "../components/UpdateFromFile";
 import { DatasetState, getDb } from "../db";
 import { datasetBackend } from "../sync";
@@ -107,7 +107,6 @@ export function DatasetPage() {
   const [error, setError] = useState("");
   const [meta, setMeta] = useState<DatasetState | null>(null);
   const [conflicts, setConflicts] = useState(0);
-  const [project, setProject] = useState<{ name: string } | null>(null);
   const requested = params.get("tab");
   const tab: TabId = TABS.some((t) => t.id === requested) ? (requested as TabId) : "cable";
 
@@ -133,20 +132,15 @@ export function DatasetPage() {
     return () => { alive = false; window.clearInterval(timer); window.clearInterval(fast); window.clearTimeout(stopFast); };
   }, [backend.key, datasetId, tab]);
 
-  useEffect(() => {
-    if (!meta?.projectId) return;
-    api<{ name: string }>(`/api/projects/${meta.projectId}`).then(setProject).catch(async () => setProject((await cachedProject(meta.projectId!)) ?? null));
-  }, [meta?.projectId]);
-
   const props: ToolProps | null = meta
     ? { backend, datasetId, name: meta.name, projectId: meta.projectId, columns: meta.columns, creator: user?.display_name || user?.username || "", mapping: (meta.settings.mapping ?? {}) as Record<string, string | undefined>, settings: meta.settings as Record<string, unknown> }
     : null;
 
   return (
-    <div>
+    <div className={meta?.projectId ? "project-body" : undefined}>
+      {meta?.projectId && <ProjectBar projectId={meta.projectId} active="listen" />}
       <p className="crumbs">
-        <Link to="/">Projekte</Link>
-        {meta?.projectId && <> / <Link to={`/projects/${meta.projectId}`}>{project?.name ?? "Projekt"}</Link></>}
+        {meta?.projectId ? <Link to={`/projects/${meta.projectId}/listen`}>Listen</Link> : <Link to="/">Projekte</Link>}
         {meta && <> / <b>{meta.name}</b></>}
       </p>
       <h1 className="sr-only">{meta?.name ?? "Liste"}</h1>

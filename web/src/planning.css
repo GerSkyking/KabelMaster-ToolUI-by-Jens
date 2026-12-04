@@ -37,10 +37,75 @@ ul.shop-grid .shop-row { display: flex; flex-direction: column; gap: 8px; border
 .swatch.on { border-color: var(--text); }
 
 /* Tagesbericht */
-.log-day h3 { margin-top: 12px; text-transform: capitalize; }
-.log-entry { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid var(--line); }
-.log-entry .inline, .worklog .inline { justify-content: space-between; }
-.log-text { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 4px; }
+.worklog { max-width: 900px; margin: 0 auto; }
+.log-form { display: grid; gap: var(--s2); }
+.log-form h2, .log-form .inline-form { margin-bottom: 0; }
+.log-form textarea, .log-edit textarea { width: 100%; resize: vertical; }
+.log-edit { display: grid; gap: var(--s2); width: 100%; }
+.log-edit .inline-form { margin: 0; }
+.log-day h3 { margin: var(--s4) 0 0; padding-bottom: 6px; font-size: var(--fs-md); text-transform: capitalize; border-bottom: 2px solid var(--line); }
+.log-day ul.plain { gap: 0; }
+.log-entry { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: var(--s2) 0; border-bottom: 1px solid var(--line-soft); }
+.log-entry:last-child { border-bottom: none; }
+.log-main { flex: 1; min-width: 0; }
+.log-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.log-meta:empty { display: none; }
+.log-text { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 2px; }
+.print-only { display: none; }
+.log-section { margin: var(--s4) 0 var(--s2); font-size: var(--fs-lg); }
+.log-section small { display: block; font-size: var(--fs-sm); font-weight: 400; }
+
+/* Bautagebuch: Berichtsliste, Tagesblatt, Stammdaten */
+.diary-row { flex-wrap: wrap; align-items: center; }
+.diary-open { flex: 1 1 260px; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 2px; justify-items: start; text-align: left; height: auto; padding: var(--s2); border-color: transparent; background: transparent; font-weight: 400; }
+.diary-preview { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--fs-sm); }
+.diary-files { display: inline-flex; gap: var(--s2); }
+.diary-zip { margin-top: var(--s4); }
+.diary-sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+.diary-sheet .card-head { margin-bottom: 0; justify-content: flex-start; }
+.diary-sheet .card .card-head { justify-content: space-between; margin-bottom: var(--s2); }
+.diary-sheet h3 { margin: 0; }
+.diary-sheet .card > h3 { margin-bottom: var(--s2); }
+.diary-sheet .banner { margin: 0; }
+.diary-closed { justify-content: space-between; }
+.diary-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); border: none; margin: 0; padding: 0; min-width: 0; }
+.diary-texts textarea, .diary-sheet details textarea { display: block; width: 100%; resize: vertical; }
+.diary-texts > label, .diary-sheet details > label { display: grid; gap: 4px; margin-top: var(--s3); }
+.diary-persons { gap: 0; }
+.diary-persons li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: var(--s2); padding: 4px 0; border-bottom: 1px solid var(--line-soft); }
+.diary-persons label { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+.diary-persons label input { width: 64px; }
+.diary-persons.config li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; }
+.diary-persons.config { margin-bottom: var(--s2); }
+.diary-persons input { min-width: 0; }
+.diary-name { overflow-wrap: anywhere; }
+.diary-totals { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: var(--s2) 0 0; }
+.diary-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s3); }
+.diary-photos li { display: grid; gap: 4px; align-content: start; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.diary-photos img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-s); }
+.diary-actions { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: var(--s2); padding: var(--s2) 0; background: var(--bg); }
+.diary-actions .danger { margin-left: auto; }
+
+@media (max-width: 820px) {
+  .diary-actions { bottom: calc(65px + env(safe-area-inset-bottom)); }
+  .diary-persons li { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .diary-persons:not(.config) .diary-name { grid-column: 1 / -1; font-weight: 600; }
+  .diary-persons.config li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
+/* Bautagebuch drucken / als PDF speichern: nur Titel, Tage und Einträge */
+@media print {
+  /* auch im Dunkelmodus schwarz auf Weiß */
+  :root { --text: var(--paper-ink); --muted: var(--sheet-muted); --bg: var(--paper); --panel: var(--paper); --line: var(--sheet-line); --line-soft: var(--sheet-line); color-scheme: light; }
+  header.top, .tabbar, .project-head, .project-nav, .banner, .no-print, .log-entry .menu { display: none !important; }
+  .print-only { display: block; }
+  html, body { background: var(--paper); color: var(--paper-ink); }
+  main { padding: 0; max-width: none; }
+  .worklog { max-width: none; }
+  .worklog .card { box-shadow: none; padding: 0; background: none; }
+  .log-entry { break-inside: avoid; }
+  .log-day h3 { break-after: avoid; }
+}
 
 /* Kalender */
 .cal-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; align-items: start; }

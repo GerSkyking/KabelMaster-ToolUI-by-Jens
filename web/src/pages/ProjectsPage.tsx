@@ -78,7 +78,7 @@ export function ProjectsPage() {
                 {p.description && <p className="muted">{p.description}</p>}
                 <ul className="plain">
                   {p.datasets.slice(0, MAX_LISTS).map((d) => <li key={d.id}><Link to={`/datasets/${d.id}`}>{d.name}</Link></li>)}
-                  {p.datasets.length > MAX_LISTS && <li className="muted"><Link to={`/projects/${p.id}#listen`}>… {p.datasets.length - MAX_LISTS} weitere</Link></li>}
+                  {p.datasets.length > MAX_LISTS && <li className="muted"><Link to={`/projects/${p.id}/listen`}>… {p.datasets.length - MAX_LISTS} weitere</Link></li>}
                   {!p.datasets.length && <li className="muted">Noch keine Listen – im Projekt eine Excel-Datei hochladen.</li>}
                 </ul>
                 <div className="stat-line">

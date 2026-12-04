@@ -1,6 +1,7 @@
 /** Gemeinsame Hilfen für Einkauf, Whiteboard, Tagesbericht und Kalender. */
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { kvGet, kvSet } from "./db";
 
 export interface ProjectRef { id: number; name: string; role: string }
 
@@ -8,7 +9,10 @@ export interface ProjectRef { id: number; name: string; role: string }
 export function useProjects(): ProjectRef[] {
   const [list, setList] = useState<ProjectRef[]>([]);
   useEffect(() => {
-    api<ProjectRef[]>("/api/projects").then(setList).catch(() => setList([]));
+    api<ProjectRef[]>("/api/projects")
+      .then((projects) => { setList(projects); void kvSet("projects", projects).catch(() => undefined); })
+      // offline: zuletzt geladene Projekte, damit Tagesbericht und Bautagebuch bedienbar bleiben
+      .catch(async () => setList((await kvGet<ProjectRef[]>("projects").catch(() => undefined)) ?? []));
   }, []);
   return list;
 }

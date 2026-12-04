@@ -5,7 +5,9 @@ import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { OfflineError, api, download, errorText, upload } from "../api";
 import { cachedProject } from "../projectCache";
+import { hasFeature, useEdition } from "../edition";
 import { Notes } from "../components/Notes";
+import { PROJECTS_CHANGED } from "../components/ProjectBar";
 import { UpdateFromFile } from "../components/UpdateFromFile";
 import { datasetBackend, syncDataset } from "../sync";
 import { ProjectOverview } from "./ProjectOverview";
@@ -28,8 +30,10 @@ function ListUpdate({ listId, projectId, onClose }: { listId: number; projectId:
 }
 
 export function ProjectPage() {
-  const { id } = useParams();
+  const { id, section } = useParams();
+  const tab = ["listen", "dateien", "notizen", "mitglieder", "einstellungen"].includes(section ?? "") ? section! : "uebersicht";
   const navigate = useNavigate();
+  const edition = useEdition();
   const [project, setProject] = useState<ProjectSummary | null>(null);
   const [files, setFiles] = useState<FileInfo[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
@@ -63,6 +67,13 @@ export function ProjectPage() {
     }
   }, [id]);
   useEffect(() => void load(), [load]);
+
+  // Notizen bleiben nach dem ersten Öffnen erhalten (verborgen), damit ein ungespeicherter Entwurf beim Reiterwechsel nicht verloren geht
+  const [notesOpened, setNotesOpened] = useState(false);
+  useEffect(() => {
+    if (tab === "notizen") setNotesOpened(true);
+    setMessage(""); setError("");
+  }, [tab]);
 
   const run = async (action: () => Promise<unknown>, done = "") => {
     setError("");
@@ -145,7 +156,7 @@ export function ProjectPage() {
   const saveProject = (e: FormEvent) => {
     e.preventDefault();
     void run(() => api(`/api/projects/${id}`, { method: "PATCH", body: { name: projectName, description: projectDescription } }),
-      "Projekt gespeichert.");
+      "Projekt gespeichert.").then(() => window.dispatchEvent(new Event(PROJECTS_CHANGED)));
   };
 
   const deleteProject = async () => {
@@ -186,26 +197,27 @@ export function ProjectPage() {
   );
   if (!project) return <p className="muted">{error || "Lade …"}</p>;
   const owner = project.role === "owner";
-  const manager = owner || project.role === "bauleiter";
-  const editor = manager || project.role === "editor";
+  const editor = owner || project.role === "bauleiter" || project.role === "editor";
 
   return (
     <div>
-      <h1>{project.name}</h1>
-      {project.description && <p className="muted">{project.description}</p>}
+      <h1 className="sr-only">{project.name}</h1>
+      {tab === "uebersicht" && project.description && <p className="muted">{project.description}</p>}
       {message && <p className="ok">{message}</p>}
       {error && <p className="error">{error}</p>}
 
-      <nav className="subnav" aria-label="Abschnitte">
-        <a href="#uebersicht">Übersicht</a><a href="#listen">Listen</a><a href="#dateien">Dateien</a>
-        <a href="#notizen">Notizen</a><a href="#mitglieder">Mitglieder</a>
-        <Link to={`/projects/${id}/board`}>Whiteboard</Link><Link to={`/schedule?project=${id}`}>Kalender</Link>
-        <Link to={`/shop?project=${id}`}>Einkauf</Link><Link to={`/worklog?project=${id}`}>Tagesbericht</Link>{manager && <Link to={`/worklog?project=${id}&view=team`}>Bautagebuch</Link>}{owner && <a href="#einstellungen">Einstellungen</a>}
-      </nav>
+      {tab === "uebersicht" && (
+        <>
+          <div className="quick-actions">
+            {project.datasets.slice(0, 4).map((d) => <Link key={d.id} to={`/datasets/${d.id}`}><b>{d.name}</b><span>Liste öffnen</span></Link>)}
+            {hasFeature(edition, "worklog") && <Link to={`/projects/${id}/worklog`}><b>Tagesbericht</b><span>Eintrag schreiben</span></Link>}
+            <Link to={`/projects/${id}/${project.datasets.length ? "notizen" : "dateien"}`}><b>{project.datasets.length ? "Notizen" : "Dateien"}</b><span>{project.datasets.length ? "Infos zur Baustelle" : "Excel-Datei hochladen"}</span></Link>
+          </div>
+          <ProjectOverview projectId={Number(id)} canEdit={editor} />
+        </>
+      )}
 
-      <div id="uebersicht"><ProjectOverview projectId={Number(id)} canEdit={editor} /></div>
-
-      <section className="card" id="listen">
+      {tab === "listen" && <section className="card">
         <h2>Listen</h2>
         <ul className="plain item-list">
           {project.datasets.map((d) => (
@@ -224,11 +236,11 @@ export function ProjectPage() {
               {updating === d.id && <ListUpdate listId={d.id} projectId={Number(id)} onClose={() => setUpdating(null)} />}
             </li>
           ))}
-          {!project.datasets.length && <li className="muted">Noch keine Liste - Excel-Datei hochladen und importieren.</li>}
+          {!project.datasets.length && <li className="muted">Noch keine Liste - unter <Link to={`/projects/${id}/dateien`}>Dateien</Link> eine Excel-Datei hochladen und importieren.</li>}
         </ul>
-      </section>
+      </section>}
 
-      <section className="card" id="dateien">
+      {tab === "dateien" && <section className="card">
         <h2>Arbeitsverzeichnis (Dateien)</h2>
         <ul className="plain files item-list">
           {files.map((f) => (
@@ -292,11 +304,11 @@ export function ProjectPage() {
             })}
           </div>
         )}
-      </section>
+      </section>}
 
-      <div id="notizen"><Notes projectId={Number(id)} canEdit={editor} /></div>
+      {(notesOpened || tab === "notizen") && <div hidden={tab !== "notizen"}><Notes projectId={Number(id)} canEdit={editor} /></div>}
 
-      <section className="card" id="mitglieder">
+      {tab === "mitglieder" && <section className="card">
         <h2>Mitglieder</h2>
         <ul className="plain item-list">
           {members.map((m) => (
@@ -315,10 +327,11 @@ export function ProjectPage() {
             <button>Hinzufügen</button>
           </form>
         )}
-      </section>
+      </section>}
 
-      {owner && (
-        <section className="card" id="einstellungen">
+      {tab === "einstellungen" && !owner && <p className="muted">Einstellungen kann nur der Besitzer des Projekts ändern.</p>}
+      {tab === "einstellungen" && owner && (
+        <section className="card">
           <h2>Projekt-Einstellungen</h2>
           <form onSubmit={saveProject} className="inline-form">
             <label>Name<input className="wide" required maxLength={200} value={projectName} onChange={(e) => setProjectName(e.target.value)} /></label>
@@ -327,7 +340,7 @@ export function ProjectPage() {
           </form>
         </section>
       )}
-      {owner && (
+      {tab === "einstellungen" && owner && (
         <section className="card danger-zone">
           <h2>Projekt löschen</h2>
           <p className="muted">Entfernt das Projekt mit allen Listen, Notizen und Mitgliedern aus der Datenbank.</p>
