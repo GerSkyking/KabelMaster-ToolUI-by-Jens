@@ -1,3 +1,4 @@
+import { Menu } from "../components/Menu";
 import { cachedProject } from "../projectCache";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -164,12 +165,14 @@ export function DatasetPage() {
       <div hidden={tab !== "cable"}>
         <CableView
           backend={backend}
+          exportItems={
+            <button type="button" className="menu-item" onClick={() => download(`/api/datasets/${datasetId}/export`, `liste-${datasetId}.xlsx`).catch((e) => setError(String(e.message ?? e)))}>Excel-Datei<small>mit Farben und allen Spalten</small></button>
+          }
           actions={
-            <>
-              <button onClick={() => download(`/api/datasets/${datasetId}/export`, `liste-${datasetId}.xlsx`).catch((e) => setError(String(e.message ?? e)))}>Excel-Export</button>
-              <button onClick={() => setShowShare((v) => !v)}>Teilen</button>
-              {meta?.canEdit && meta.projectId && <button className={showUpdate ? "active" : ""} onClick={() => setShowUpdate((v) => !v)}>Aus Datei aktualisieren</button>}
-            </>
+            <Menu label="Liste">
+              <button type="button" className="menu-item" onClick={() => setShowShare((v) => !v)}>{showShare ? "Teilen ausblenden" : "Teilen …"}<small>Link für Externe</small></button>
+              {meta?.canEdit && meta.projectId && <button type="button" className="menu-item" onClick={() => setShowUpdate((v) => !v)}>{showUpdate ? "Aktualisieren ausblenden" : "Aus Datei aktualisieren …"}</button>}
+            </Menu>
           }
         />
       </div>

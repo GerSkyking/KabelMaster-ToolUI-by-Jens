@@ -6,9 +6,8 @@ import { App } from "./App";
 import { AuthProvider } from "./auth";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import "./install"; // Installations-Ereignis früh abfangen
-import "./styles.css";
-import "./planning.css";
-import "./ui.css"; // einheitliche Bedienelemente, gilt zuletzt
+import "./styles.css"; // Tokens, Bedienelemente, App-Hülle, Bereiche
+import "./planning.css"; // Einkauf, Whiteboard, Kalender, Tagesbericht
 
 registerSW({ immediate: true });
 // Browser bitten, den lokalen Speicher (Offline-Daten, nicht übertragene Änderungen) nicht von selbst zu löschen

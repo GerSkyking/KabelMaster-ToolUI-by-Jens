@@ -8,7 +8,8 @@ import { onLocalChange } from "./db";
 import { pruneJournal } from "./journal";
 import { Icon } from "./components/Icon";
 import { hasFeature, useEdition } from "./edition";
-import { NavItem, tabBarItems, visibleNav } from "./navigation";
+import { Menu } from "./components/Menu";
+import { GROUP_LABEL, NavItem, grouped, headerItems, tabBarItems, visibleNav } from "./navigation";
 import { LoginPage } from "./pages/LoginPage";
 import { MorePage } from "./pages/MorePage";
 import { ProjectsPage } from "./pages/ProjectsPage";
@@ -89,6 +90,11 @@ function PendingBadge() {
   return <Link to="/backup" className={`pending-badge ${sum?.actionsFailed ? "bad" : ""}`} title="Noch nicht abgeglichen – zur Sicherung">{n} wartet</Link>;
 }
 
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
+}
+
 function useSignOut() {
   const { logout } = useAuth();
   return async () => {
@@ -115,22 +121,41 @@ function Shell({ children }: { children: ReactNode }) {
   // Projekt- und Listenseiten gehören zum Reiter „Projekte“, nicht zu „Mehr“
   const isActive = (to: string) => (to === "/" ? location.pathname === "/" || /^\/(projects|datasets)\//.test(location.pathname) : location.pathname.startsWith(to));
   const moreActive = !tabs.some((t) => isActive(t.to));
+  const primary = headerItems(items);
+  const rest = items.filter((i) => !i.primary && i.to !== "/account");
+  const restActive = rest.some((i) => location.pathname.startsWith(i.to));
   return (
     <>
       <header className="top">
-        <Link to="/" className="brand"><span className="logo" aria-hidden="true">UW</span><span>Kabel-Master <small>ToolUI by Jens</small></span></Link>
+        <Link to="/" className="brand" aria-label="Kabel-Master – Projekte"><span className="logo" aria-hidden="true">UW</span><span className="brand-name">Kabel-Master<small>ToolUI by Jens</small></span></Link>
         <nav className="top-nav" aria-label="Hauptnavigation">
-          {items.filter((i) => i.to !== "/account").map((i, n) => (
-            <NavLink key={i.to} to={i.to} end={i.to === "/"} className={n >= 4 ? "secondary" : undefined}>{i.label}</NavLink>
+          {primary.map((i) => (
+            <NavLink key={i.to} to={i.to} end={i.to === "/"} className={isActive(i.to) ? "active" : ""}>{i.label}</NavLink>
           ))}
-          {/* Wenn nicht alles in eine Zeile passt: restliche Bereiche über „Mehr“ erreichbar statt abgeschnitten */}
-          <NavLink to="/more" className="more-link">Mehr</NavLink>
+          {rest.length > 0 && (
+            <Menu label="Mehr" align="start" className="nav-more" buttonClassName={`nav-trigger${restActive ? " active" : ""}`}>
+              {grouped(rest).map(([g, list]) => (
+                <div className="menu-group" key={g} role="group" aria-label={GROUP_LABEL[g]}>
+                  <span className="menu-group-label" aria-hidden="true">{GROUP_LABEL[g]}</span>
+                  {list.map((i) => (
+                    <NavLink key={i.to} to={i.to} className="menu-item"><Icon name={i.icon} size={18} />{i.label}</NavLink>
+                  ))}
+                </div>
+              ))}
+            </Menu>
+          )}
         </nav>
         <span className="spacer" />
         <PendingBadge />
         {edition.edition === "light" && <span className="chip">Light</span>}
-        <NavLink to="/account" className="who" title="Konto">{user?.display_name}</NavLink>
-        <button className="ghost signout" onClick={() => void signOut()}>Abmelden</button>
+        <Menu label={<><span className="avatar" aria-hidden="true">{initials(user?.display_name || user?.username || "")}</span><span className="who-name">{user?.display_name}</span></>}
+          className="user-menu" buttonClassName="ghost" title="Konto und Abmelden">
+          <div className="menu-group">
+            <span className="menu-group-label">Angemeldet als {user?.display_name || user?.username}</span>
+            <NavLink to="/account" className="menu-item"><Icon name="account" size={18} />Konto</NavLink>
+            <button type="button" className="menu-item danger" onClick={() => void signOut()}><Icon name="logout" size={18} />Abmelden</button>
+          </div>
+        </Menu>
       </header>
       {offline && <div className="banner warn">Offline-Modus: Der Server ist nicht erreichbar. Gespeicherte Daten und Pakete sind weiter nutzbar.</div>}
       {expired && !offline && <div className="banner warn">Die Sitzung ist abgelaufen. <Link to="/login">Neu anmelden</Link> - lokale Änderungen gehen nicht verloren.</div>}

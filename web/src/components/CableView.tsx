@@ -8,6 +8,7 @@ import type { LocalRow } from "../db";
 import { ColorMode, cellColors, hasColors, styleOf, useDark } from "../excelColors";
 import { Backend } from "../sync";
 import { useDataset } from "../useDataset";
+import { Menu } from "./Menu";
 import { SectionFilter } from "./SectionFilter";
 import { ROUTE_KEY, ROUTE_LABEL, TableLayoutPanel, useTableLayout } from "./TableLayout";
 
@@ -68,7 +69,8 @@ function csvCell(text: string): string {
 
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function CableView({ backend, actions }: { backend: Backend; actions?: ReactNode }) {
+/** actions: weitere Befehle neben „Export“ (z. B. ein Menü); exportItems: zusätzliche Einträge im Export-Menü (Klasse „menu-item“). */
+export function CableView({ backend, actions, exportItems }: { backend: Backend; actions?: ReactNode; exportItems?: ReactNode }) {
   const ds = useDataset(backend);
   const { state, rows } = ds;
   const columns = state?.columns ?? [];
@@ -585,13 +587,22 @@ th{background:#eee}thead{display:table-header-group}tr{page-break-inside:avoid}t
         {ds.pending > 0 && <span className="chip warn">{ds.pending} nicht übertragen</span>}
         {!canEdit && <span className="chip">nur lesen</span>}
         <span className="spacer" />
-        <button onClick={() => void ds.syncNow()} disabled={ds.syncing}>{ds.syncing ? "Sync …" : "Synchronisieren"}</button>
-        <button onClick={() => setShowAnalysis((v) => !v)}>Analyse</button>
-        <button className={showTable ? "active" : ""} onClick={() => setShowTable((v) => !v)}>Tabelle</button>
-        <button onClick={exportCsv} disabled={!visible.length} title="Aktuelle Liste (mit Filtern und Spaltenreihenfolge) als CSV für Excel">CSV</button>
-        <button onClick={printView} disabled={!visible.length} title="Aktuelle Liste drucken oder als PDF speichern">Drucken</button>
-        {canEdit && !backend.share && <button onClick={() => setShowSettings((v) => !v)}>Spalten</button>}
-        {actions}
+        <div className="toolbar-group">
+          <button onClick={() => void ds.syncNow()} disabled={ds.syncing}>{ds.syncing ? <><span className="spinner" /> Abgleich …</> : "Synchronisieren"}</button>
+        </div>
+        <div className="toolbar-group" role="group" aria-label="Ansicht">
+          <button className={showAnalysis ? "active" : ""} aria-pressed={showAnalysis} onClick={() => setShowAnalysis((v) => !v)}>Analyse</button>
+          <button className={showTable ? "active" : ""} aria-pressed={showTable} onClick={() => setShowTable((v) => !v)}>Tabelle</button>
+          {canEdit && !backend.share && <button className={showSettings ? "active" : ""} aria-pressed={showSettings} onClick={() => setShowSettings((v) => !v)}>Spalten</button>}
+        </div>
+        <div className="toolbar-group">
+          <Menu label="Export">
+            {exportItems}
+            <button type="button" className="menu-item" onClick={exportCsv} disabled={!visible.length}>CSV für Excel<small>aktuelle Filter und Spaltenreihenfolge</small></button>
+            <button type="button" className="menu-item" onClick={printView} disabled={!visible.length}>Drucken / PDF</button>
+          </Menu>
+          {actions}
+        </div>
       </div>
 
       {ds.expired && <div className="banner warn">Sitzung abgelaufen - Änderungen bleiben lokal gespeichert. <a href="/login">Neu anmelden</a></div>}
@@ -656,14 +667,16 @@ th{background:#eee}thead{display:table-header-group}tr{page-break-inside:avoid}t
           onClearShared={canEdit && !backend.share ? () => void ds.updateSettings({ table_layout: null }) : undefined} />
       )}
 
-      <div className="progress-strip" onClick={() => setShowAnalysis((v) => !v)}>
-        <div className="pct">{complete ? `${pct.toFixed(1).replace(".", ",")} %` : "–"}</div>
-        <div className="bar"><div style={{ width: `${pct}%` }} /></div>
-        <div className="muted">
+      {complete && (
+      <button type="button" className="progress-strip" aria-expanded={showAnalysis} title="Analyse ein-/ausblenden" onClick={() => setShowAnalysis((v) => !v)}>
+        <span className="pct">{complete ? `${pct.toFixed(1).replace(".", ",")} %` : "–"}</span>
+        <span className="bar"><span style={{ width: `${pct}%` }} /></span>
+        <span className="muted">
           {scoped && total ? <b>Auswahl: </b> : null}
           {total ? `${total.done} von ${total.total} gezogen · noch ${total.total - total.done} offen${analysis!.ignored ? ` · ${analysis!.ignored} ignoriert` : ""}` : "Spalten zuordnen für die Analyse"}
-        </div>
-      </div>
+        </span>
+      </button>
+      )}
 
       {showAnalysis && analysis && (
         <div className="card table-wrap">

@@ -1,3 +1,5 @@
+import { Icon } from "../components/Icon";
+import { Menu } from "../components/Menu";
 import { confirmDialog, promptDialog } from "../dialog";
 import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -205,14 +207,20 @@ export function ProjectPage() {
 
       <section className="card" id="listen">
         <h2>Listen</h2>
-        <ul className="plain">
+        <ul className="plain item-list">
           {project.datasets.map((d) => (
-            <li key={d.id}>
-              <Link to={`/datasets/${d.id}`}>{d.name}</Link>{" "}
-              {editor && <button onClick={() => void renameList(d.id, d.name)}>Umbenennen</button>}
-              {editor && <button className={updating === d.id ? "active" : ""} onClick={() => setUpdating(updating === d.id ? null : d.id)}>Aus Datei aktualisieren</button>}
-              <button onClick={() => void run(() => syncDataset(datasetBackend(d.id)), `${d.name} für Offline-Nutzung geladen.`)}>Offline bereithalten</button>
-              {owner && <button className="danger" onClick={() => void confirmDialog(`Liste „${d.name}“ löschen?`, { ok: "Löschen", danger: true }).then((yes): unknown => yes && run(() => api(`/api/datasets/${d.id}`, { method: "DELETE" })))}>Löschen</button>}
+            <li key={d.id} className="item-row">
+              <Link className="item-title" to={`/datasets/${d.id}`}>{d.name}</Link>
+              <span className="item-actions">
+                <button onClick={() => void run(() => syncDataset(datasetBackend(d.id)), `${d.name} für Offline-Nutzung geladen.`)}>Offline bereithalten</button>
+                {editor && <button className={updating === d.id ? "active" : ""} aria-pressed={updating === d.id} onClick={() => setUpdating(updating === d.id ? null : d.id)}>Aus Datei aktualisieren</button>}
+                {(editor || owner) && (
+                  <Menu label={<><Icon name="more" size={20} /><span className="sr-only">Weitere Aktionen für {d.name}</span></>} title="Weitere Aktionen" buttonClassName="icon no-caret">
+                    {editor && <button type="button" className="menu-item" onClick={() => void renameList(d.id, d.name)}>Umbenennen …</button>}
+                    {owner && <button type="button" className="menu-item danger" onClick={() => void confirmDialog(`Liste „${d.name}“ löschen?`, { ok: "Löschen", danger: true }).then((yes): unknown => yes && run(() => api(`/api/datasets/${d.id}`, { method: "DELETE" })))}>Löschen …</button>}
+                  </Menu>
+                )}
+              </span>
               {updating === d.id && <ListUpdate listId={d.id} projectId={Number(id)} onClose={() => setUpdating(null)} />}
             </li>
           ))}
@@ -222,7 +230,7 @@ export function ProjectPage() {
 
       <section className="card" id="dateien">
         <h2>Arbeitsverzeichnis (Dateien)</h2>
-        <ul className="plain files">
+        <ul className="plain files item-list">
           {files.map((f) => (
             <li key={f.name}>
               <span className="file-name"><b>{f.name}</b> <span className="muted">{size(f.size)} · {stamp(f.modified)}</span></span>
@@ -261,9 +269,12 @@ export function ProjectPage() {
                onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
                onDragLeave={() => setDragging(false)}
                onDrop={(e) => { e.preventDefault(); setDragging(false); void uploadFiles(Array.from(e.dataTransfer.files)); }}>
-            <label className="upload">Dateien hochladen oder hierher ziehen (.xlsx, .xls, .csv, .pdf)
-              <input type="file" multiple accept=".xlsx,.xls,.csv,.pdf" onChange={onPick} />
-            </label>
+            <div className="dropzone-body">
+              <label className="button secondary-button">Dateien wählen …
+                <input type="file" multiple accept=".xlsx,.xls,.csv,.pdf" hidden onChange={onPick} />
+              </label>
+              <span className="muted">oder hierher ziehen · .xlsx, .xls, .csv, .pdf</span>
+            </div>
             {jobs.map((job, i) => {
               const pct = job.total ? Math.round((job.loaded / job.total) * 100) : 0;
               return (
@@ -287,11 +298,11 @@ export function ProjectPage() {
 
       <section className="card" id="mitglieder">
         <h2>Mitglieder</h2>
-        <ul className="plain">
+        <ul className="plain item-list">
           {members.map((m) => (
-            <li key={m.user_id}>
-              {m.display_name || m.username} <span className="chip">{ROLE[m.role] ?? m.role}</span>
-              {owner && <button className="danger" onClick={() => void run(() => api(`/api/projects/${id}/members/${m.user_id}`, { method: "DELETE" }))}>Entfernen</button>}
+            <li key={m.user_id} className="item-row">
+              <span className="item-title">{m.display_name || m.username} <span className="chip">{ROLE[m.role] ?? m.role}</span></span>
+              {owner && <span className="item-actions"><button className="danger" onClick={() => void run(() => api(`/api/projects/${id}/members/${m.user_id}`, { method: "DELETE" }))}>Entfernen</button></span>}
             </li>
           ))}
         </ul>
