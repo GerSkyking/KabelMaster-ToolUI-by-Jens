@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from wtserver import audit, tabular
 from wtserver.config import Settings, get_settings
 from wtserver.db import get_db
-from wtserver.models import BoardNote, CalendarFeed, Dataset, Project, ProjectMember, ScheduleEvent, ShopRequest, User, WorkLog, purge_datasets
+from wtserver.models import BoardNote, CalendarFeed, Dataset, DiaryConfig, DiaryPhoto, DiaryReport, Project, ProjectMember, ScheduleEvent, ShopRequest, User, WorkLog, purge_datasets
 from wtserver.security import PROJECT_RANK, current_user, find_user_by_name, get_project, project_role
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
@@ -129,7 +129,9 @@ def delete_project(
     project = get_project(db, user, project_id, "owner")
     audit.record(db, request, "project_deleted", user, f"project:{project.id}", {"slug": project.slug})
     purge_datasets(db, [d.id for d in project.datasets])
-    for model in (ShopRequest, BoardNote, WorkLog, ScheduleEvent, CalendarFeed):
+    reports = select(DiaryReport.id).where(DiaryReport.project_id == project.id)
+    db.execute(delete(DiaryPhoto).where(DiaryPhoto.report_id.in_(reports)))
+    for model in (ShopRequest, BoardNote, WorkLog, ScheduleEvent, CalendarFeed, DiaryReport, DiaryConfig):
         db.execute(delete(model).where(model.project_id == project.id))
     db.delete(project)
     db.commit()

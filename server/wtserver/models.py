@@ -318,6 +318,48 @@ class WorkLog(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
+class DiaryConfig(Base):
+    """Bautagebuch-Stammdaten eines Projekts: Auftrag, Baustelle, Standard-Stunden und Personenliste."""
+    __tablename__ = "diary_configs"
+
+    project_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    order_no: Mapped[str] = mapped_column(String(100), default="")
+    site1: Mapped[str] = mapped_column(String(200), default="")
+    site2: Mapped[str] = mapped_column(String(200), default="")
+    default_hours: Mapped[float] = mapped_column(Float, default=8.0)
+    persons: Mapped[list] = mapped_column(JsonType, default=list)  # [{first, last, function}]
+
+
+class DiaryReport(Base):
+    """Ein Bautagebuch-Blatt. ``version`` verhindert stilles Überschreiben, ``closed`` sperrt den Bericht."""
+    __tablename__ = "diary_reports"
+    __table_args__ = (UniqueConstraint("project_id", "number", name="uq_diary_number"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(Integer, index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    day: Mapped[str] = mapped_column(String(10), index=True)  # JJJJ-MM-TT
+    data: Mapped[dict] = mapped_column(JsonType, default=dict)
+    closed: Mapped[bool] = mapped_column(Boolean, default=False)
+    closed_by: Mapped[str] = mapped_column(String(255), default="")
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    created_by: Mapped[str] = mapped_column(String(255), default="")
+    updated_by: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class DiaryPhoto(Base):
+    __tablename__ = "diary_photos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    report_id: Mapped[int] = mapped_column(Integer, index=True)
+    filename: Mapped[str] = mapped_column(String(80))
+    caption: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class ScheduleEvent(Base):
     """Eintrag im Zeitplan/Kalender eines Projekts (project_id None = für alle sichtbar). Datumsangaben JJJJ-MM-TT."""
     __tablename__ = "schedule_events"

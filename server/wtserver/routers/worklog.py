@@ -32,6 +32,8 @@ class LogIn(BaseModel):
     text: str = Field(min_length=1, max_length=5000)
     hours: float | None = Field(default=None, ge=0, le=24)
     user_id: int | None = None  # für wen; leer = für mich
+    author_id: int | None = None  # offline geschrieben von: wird nur unter diesem Konto angenommen
+    once: bool = False  # aus der Offline-Warteschlange: denselben Eintrag bei einer Wiederholung nicht doppeln
 
 
 class LogPatch(BaseModel):
@@ -130,6 +132,8 @@ def _authors(db: Session, rows: list[WorkLog]) -> dict[int, str]:
 
 @router.post("", status_code=201)
 def create_log(body: LogIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    if body.author_id is not None and body.author_id != user.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Diesen Eintrag hat ein anderes Konto geschrieben. Bitte damit anmelden.")
     project = get_project(db, user, body.project_id)  # jedes Mitglied darf für sich dokumentieren
     owner, entered_by = user.id, None
     if body.user_id is not None and body.user_id != user.id:
@@ -138,8 +142,15 @@ def create_log(body: LogIn, user: User = Depends(current_user), db: Session = De
         if not any(m.user_id == body.user_id for m in project.members):
             raise HTTPException(422, "Diese Person ist kein Mitglied des Projekts.")
         owner, entered_by = body.user_id, user.id
+    day, text = valid_day(body.day, "Tag"), body.text.strip()
+    if body.once:
+        same = db.scalar(select(WorkLog).where(
+            WorkLog.project_id == body.project_id, WorkLog.user_id == owner, WorkLog.day == day, WorkLog.text == text,
+            WorkLog.hours.is_(None) if body.hours is None else WorkLog.hours == body.hours).limit(1))
+        if same is not None:
+            return _out(db, user, [same])[0]
     entry = WorkLog(project_id=body.project_id, user_id=owner, entered_by=entered_by,
-                    day=valid_day(body.day, "Tag"), text=body.text.strip(), hours=body.hours)
+                    day=day, text=text, hours=body.hours)
     db.add(entry)
     db.commit()
     return _out(db, user, [entry])[0]

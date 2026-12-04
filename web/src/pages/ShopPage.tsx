@@ -1,6 +1,6 @@
 import { confirmDialog, notify, promptDialog } from "../dialog";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { api, download, errorText } from "../api";
 import { ProjectRef, deDay, deWhen, num, qtyText, today, useProjects, useStored } from "../planning";
 
@@ -37,7 +37,8 @@ function Thumb({ url, name, big }: { url: string; name: string; big?: boolean })
 export function ShopPage() {
   const projects = useProjects();
   const [params, setParams] = useSearchParams();
-  const scope = params.get("project") ?? "all";
+  const { id: inProject } = useParams();
+  const scope = inProject ?? params.get("project") ?? "all";
   const [tab, setTab] = useState<Tab>("bedarf");
   const [view, setView] = useStored<View>("shop.view", "liste");
   const [q, setQ] = useState("");
@@ -48,14 +49,16 @@ export function ShopPage() {
 
   return (
     <div className="shop">
-      <h1>Einkauf &amp; Packliste</h1>
-      <p className="muted">Was muss nächste Woche mit auf die Baustelle, was ist zu prüfen? Abhaken, wer es gepackt und mitgebracht hat – abgehakte Einträge landen im Archiv.</p>
+      <h1 className={inProject ? "sr-only" : undefined}>Einkauf &amp; Packliste</h1>
+      {!inProject && <p className="muted">Was muss mit auf die Baustelle, was ist zu prüfen? Abgehaktes landet im Archiv.</p>}
       <div className="search-row">
-        <select value={scope} onChange={(e) => setParams(e.target.value === "all" ? {} : { project: e.target.value })} aria-label="Projekt">
-          <option value="all">Alle Projekte</option>
-          <option value="none">Ohne Projekt</option>
-          {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
+        {!inProject && (
+          <select value={scope} onChange={(e) => setParams(e.target.value === "all" ? {} : { project: e.target.value })} aria-label="Projekt">
+            <option value="all">Alle Projekte</option>
+            <option value="none">Ohne Projekt</option>
+            {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        )}
         <input type="search" aria-label="Liste durchsuchen" placeholder="Suchen (Name, Artikelnummer, Notiz) …" value={q} onChange={(e) => setQ(e.target.value)} />
         <span className="segmented">
           <button className={view === "liste" ? "active" : ""} onClick={() => setView("liste")}>Liste</button>
@@ -240,8 +243,10 @@ function AddRequest({ scope, projects, onAdded, onError }: {
             </ul>
           )}
         </div>
-        <input className="narrow" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} aria-label="Menge" />
-        <span className="muted">{picked?.unit ?? "Stk"}</span>
+        <span className="inline">
+          <input className="narrow" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} aria-label="Menge" />
+          <span className="muted">{picked?.unit ?? "Stk"}</span>
+        </span>
         <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Art">
           <option value="bringen">mitbringen</option><option value="pruefen">prüfen</option>
         </select>
@@ -425,8 +430,10 @@ function Archive({ scope, q, view, onError }: { scope: string; q: string; view: 
   return (
     <>
       <div className="search-row">
-        <label>von <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-        <label>bis <input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <span className="date-range">
+          <label>von <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+          <label>bis <input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        </span>
         <button onClick={() => void download(`/api/shop/export?${query()}`, "einkauf.xlsx").catch((e) => onError(errorText(e)))}>Als Excel exportieren</button>
       </div>
       {sum && (

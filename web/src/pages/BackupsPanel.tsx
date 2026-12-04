@@ -1,4 +1,5 @@
 // Sicherungen: erstellen, herunterladen, hochladen, Versionen vergleichen, Projekt wiederherstellen.
+import { FileButton } from "../components/Controls";
 import { confirmDialog } from "../dialog";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText, fetchGet, saveBlob } from "../api";
@@ -80,7 +81,7 @@ export function BackupsPanel() {
       <div className="inline-form">
         <label className="check"><input type="checkbox" checked={withFiles} onChange={(e) => setWithFiles(e.target.checked)} />Excel-Dateien mitsichern</label>
         <button className="primary" onClick={() => void run(() => api("/api/admin/backups", { method: "POST", body: { include_files: withFiles } }), "Sicherung erstellt.")}>Jetzt sichern</button>
-        <label className="upload-inline">Sicherung hochladen<input type="file" accept=".zip" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        <FileButton label="Sicherung hochladen" accept=".zip" onFiles={([f]) => upload(f)} />
         <input aria-label="Projektkürzel für Wiederherstellung" placeholder="Projektkürzel für Wiederherstellung" value={slug} onChange={(e) => setSlug(e.target.value)} />
       </div>
       <div className="table-wrap tall">

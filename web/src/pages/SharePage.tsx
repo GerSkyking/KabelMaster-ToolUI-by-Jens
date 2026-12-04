@@ -9,7 +9,7 @@ export function SharePage() {
   const backend = useMemo(() => shareBackend(token), [token]);
   return (
     <>
-      <header className="top"><span className="brand">UW Kabel-Master ToolUI by Jens</span><span className="spacer" /><span className="muted">Gastzugang</span></header>
+      <header className="top"><span className="brand"><span className="logo" aria-hidden="true">UW</span><span className="brand-name">Kabel-Master<small>ToolUI by Jens</small></span></span><span className="spacer" /><span className="muted">Gastzugang</span></header>
       <main><CableView backend={backend} /></main>
     </>
   );

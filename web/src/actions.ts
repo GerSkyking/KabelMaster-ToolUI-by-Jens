@@ -1,5 +1,5 @@
 ﻿// Dauerhafte Aktions-Warteschlange für Dinge, die nur der Server ausführen kann (Konflikt entscheiden, Rückgängig,
-// KMK-Lauf abhaken). Offline wird vorgemerkt; bei Verbindung wird der Reihe nach ausgeführt. Nichts geht still verloren:
+// KMK-Lauf abhaken, Tagesbericht anlegen). Offline wird vorgemerkt; bei Verbindung wird der Reihe nach ausgeführt. Nichts geht still verloren:
 // Fehlgeschlagene Aktionen bleiben mit Fehlertext sichtbar und lassen sich wiederholen oder bewusst verwerfen.
 import { ApiError, OfflineError, api } from "./api";
 import { ActionType, QueuedAction, getDb, notifyLocalChange } from "./db";
@@ -29,6 +29,7 @@ export function endpointFor(a: QueuedAction): { path: string; body?: unknown } {
     case "undo_batch": return { path: `/api/datasets/${p.datasetId}/history/batches/${encodeURIComponent(String(p.batch))}/undo` };
     case "revert_change": return { path: `/api/datasets/${p.datasetId}/history/changes/${p.changeId}/revert` };
     case "mark_run": return { path: `/api/kmk/runs/${p.runId}/mark`, body: { targets: p.targets, unmark: !!p.unmark } };
+    case "worklog_create": return { path: "/api/worklog", body: { ...p, once: true } };
   }
 }
 

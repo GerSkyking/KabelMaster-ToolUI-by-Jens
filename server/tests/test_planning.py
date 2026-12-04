@@ -107,6 +107,17 @@ def test_worklog_private_and_summary(admin):
     assert admin.delete(f"/api/worklog/{own['id']}").status_code == 404
 
 
+def test_worklog_queued_entry_only_once_and_same_account(admin):
+    pid = _project(admin)
+    me = admin.get("/api/auth/me").json()["id"]
+    body = {"project_id": pid, "day": "2026-10-01", "text": "offline notiert", "hours": None, "once": True, "author_id": me}
+    first = admin.post("/api/worklog", json=body)
+    assert first.status_code == 201
+    assert admin.post("/api/worklog", json=body).json()["id"] == first.json()["id"]  # Wiederholung doppelt nicht
+    assert len(admin.get("/api/worklog", params={"project_id": pid}).json()) == 1
+    assert admin.post("/api/worklog", json={**body, "text": "anderes Konto", "author_id": me + 99}).status_code == 403
+
+
 def test_worklog_site_manager_sees_all(admin):
     pid = _project(admin)
     admin.post("/api/worklog", json={"project_id": pid, "day": "2026-10-19", "text": "=1+1", "hours": 2})

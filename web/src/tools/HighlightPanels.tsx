@@ -1,4 +1,5 @@
 // Farben, Zusatzspalten und Suchbegriffe der Farbmarkierung - im Werkzeug und beim Bearbeiten einer Vorlage.
+import { RemoveButton } from "../components/Controls";
 import { useState } from "react";
 import type { Config } from "./common";
 import { ColorCol, ColumnKind, kindOf } from "../highlight";
@@ -31,7 +32,7 @@ export function HighlightPanels({ config, update }: { config: Config; update: (p
                   <option value="">keine Spalte</option>
                   {nameCols.map((cc) => <option key={cc.id} value={cc.id}>{cc.name}</option>)}
                 </select>}
-                <button className="icon danger" aria-label="Farbe entfernen" onClick={() => update({ colors: colors.filter((x) => x.id !== c.id), color_search_terms: terms.filter((t) => t.color_id !== c.id) })}>✕</button>
+                <RemoveButton label="Farbe entfernen" onClick={() => update({ colors: colors.filter((x) => x.id !== c.id), color_search_terms: terms.filter((t) => t.color_id !== c.id) })} />
               </div>
             ))}
             <button onClick={() => update({ colors: [...colors, { id: nextId(colors), name: `Farbe ${colors.length + 1}`, color_hex: "#00AAFF", alpha: 30, column_id: null }] })}>+ Farbe</button>
@@ -48,11 +49,11 @@ export function HighlightPanels({ config, update }: { config: Config; update: (p
                       <input aria-label="Name der Zusatzspalte" value={cc.name} onChange={(e) => update({ color_columns: ccols.map((x) => (x.id === cc.id ? { ...x, name: e.target.value } : x)) })} />
                       <span className="chip">{KIND_LABEL[kindOf(cc as ColorCol)]}</span>
                     </span>
-                    <button className="icon" aria-label={cc.group !== undefined ? `Autosumme mit ${cc.name} entfernen` : `Spalte ${cc.name} entfernen`} title={cc.group !== undefined ? "Entfernt alle drei Spalten der Autosumme" : "Spalte entfernen"}
+                    <RemoveButton label={cc.group !== undefined ? `Autosumme mit ${cc.name} entfernen` : `Spalte ${cc.name} entfernen`} title={cc.group !== undefined ? "Entfernt alle drei Spalten der Autosumme" : "Spalte entfernen"}
                       onClick={() => {
                         const gone = (x: Config) => x.id === cc.id || (cc.group !== undefined && x.group === cc.group);
                         update({ color_columns: ccols.filter((x) => !gone(x)), colors: colors.map((c) => (ccols.some((x) => gone(x) && x.id === c.column_id) ? { ...c, column_id: null } : c)) });
-                      }}>✕</button>
+                      }} />
                   </li>
                 ))}
               </ul>
@@ -86,7 +87,7 @@ export function HighlightPanels({ config, update }: { config: Config; update: (p
                   <label className="check"><input type="checkbox" checked={t.enabled} onChange={(e) => setTerm(i, { enabled: e.target.checked })} />
                     <span className="swatch-dot" style={{ background: colors.find((c) => c.id === t.color_id)?.color_hex }} /><span className="term-text">{t.term}</span></label>
                   <select aria-label={`Farbe für ${t.term}`} value={t.color_id} onChange={(e) => setTerm(i, { color_id: Number(e.target.value) })}>{colors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-                  <button className="icon" aria-label={`${t.term} entfernen`} onClick={() => update({ color_search_terms: terms.filter((_, j) => j !== i) })}>✕</button>
+                  <RemoveButton label={`${t.term} entfernen`} onClick={() => update({ color_search_terms: terms.filter((_, j) => j !== i) })} />
                 </li>
               ))}
             </ul>

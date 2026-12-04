@@ -25,7 +25,7 @@ const signed = (n: number) => `${n > 0 ? "+" : ""}${fmt(n)}`;
 
 export function OverviewTable({ overview }: { overview: DatasetOverview }) {
   if (!overview.ready || !overview.sections || !overview.total) {
-    return <p className="muted">Für „{overview.name}“ fehlt die Spaltenzuordnung (Reiter Kabelzug → Spalten).</p>;
+    return <p className="muted">Für „{overview.name}“ fehlt die Spaltenzuordnung (Liste öffnen → Kabelzug → Spalten).</p>;
   }
   const rows = [...overview.sections, overview.total];
   return (
@@ -150,7 +150,7 @@ export function OverviewTab({ backend, datasetId, name, columns, mapping, settin
         </div>
       </section>
       <section className="card">
-        <h3>Tagesbericht (TXT)</h3>
+        <h3>Kabelzug-Bericht (TXT)</h3>
         <p className="muted">Pro Tag: gezogene Kabel und Meter je Querschnitt, darunter jedes Kabel mit seiner Länge. Tag im Kalender antippen (markierte Tage: Anzahl gezogener Kabel).</p>
         <ReportCalendar localDays={days} start={start} end={end} reloadKey={days} onChange={(a, b) => { setStart(a); setEnd(b); }} />
         <div className="inline-form">

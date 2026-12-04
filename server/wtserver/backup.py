@@ -1,7 +1,7 @@
 """Sicherungen (ZIP mit JSON), Versionsvergleich und Wiederherstellung je Projekt.
 
-Eine Sicherung enthält Projekte, Mitglieder (nach Benutzername), Listen mit allen Zeilen, Vorlagen und optional die
-Excel-Dateien der Projektordner. Zeilen werden beim Vergleich über (Projekt, Liste, Zeilennummer) zugeordnet.
+Eine Sicherung enthält Projekte, Mitglieder (nach Benutzername), Listen mit allen Zeilen, Notizen, das Bautagebuch,
+Vorlagen und optional die Excel-Dateien der Projektordner samt Bautagebuch-Fotos. Zeilen werden beim Vergleich über (Projekt, Liste, Zeilennummer) zugeordnet.
 """
 from __future__ import annotations
 
@@ -20,7 +20,8 @@ from sqlalchemy.orm import Session
 
 from wtserver.config import Settings
 from wtserver.excel_styles import STYLE_KEY
-from wtserver.models import Backup, Dataset, Note, Project, ProjectMember, Row, RowChange, Template, User, utcnow
+from wtserver.models import (Backup, Dataset, DiaryConfig, DiaryPhoto, DiaryReport, Note, Project, ProjectMember, Row,
+                             RowChange, Template, User, utcnow)
 
 log = logging.getLogger("wtserver.backup")
 FORMAT_VERSION = 1
@@ -32,6 +33,19 @@ class BackupError(ValueError):
 
 
 # ---- Erzeugen ----
+
+def _diary_snapshot(db: Session, project_id: int) -> dict[str, Any]:
+    config = db.get(DiaryConfig, project_id)
+    reports = []
+    for r in db.scalars(select(DiaryReport).where(DiaryReport.project_id == project_id).order_by(DiaryReport.number)):
+        photos = db.scalars(select(DiaryPhoto).where(DiaryPhoto.report_id == r.id).order_by(DiaryPhoto.id))
+        reports.append({"id": r.id, "number": r.number, "day": r.day, "data": r.data, "closed": r.closed,
+                        "closed_by": r.closed_by, "closed_at": r.closed_at.isoformat() if r.closed_at else None,
+                        "by": r.updated_by, "photos": [{"file": p.filename, "caption": p.caption} for p in photos]})
+    return {"config": None if config is None else {
+        "order_no": config.order_no, "site1": config.site1, "site2": config.site2,
+        "default_hours": config.default_hours, "persons": config.persons}, "reports": reports}
+
 
 def snapshot(db: Session, project_ids: list[int] | None = None) -> dict[str, Any]:
     query = select(Project).order_by(Project.id)
@@ -50,7 +64,8 @@ def snapshot(db: Session, project_ids: list[int] | None = None) -> dict[str, Any
                              "rows": [{"idx": r.idx, "data": r.data} for r in rows]})
         projects.append({"slug": project.slug, "name": project.name, "description": project.description,
                          "members": [{"username": u, "role": r} for u, r in members], "datasets": datasets,
-                         "notes": [{"title": n.title, "body": n.body, "by": n.updated_by} for n in project.notes]})
+                         "notes": [{"title": n.title, "body": n.body, "by": n.updated_by} for n in project.notes],
+                         "diary": _diary_snapshot(db, project.id)})
     templates = [{"owner": t.owner_name, "tab_id": t.tab_id, "name": t.name, "shared": t.shared, "data": t.data}
                  for t in db.scalars(select(Template).order_by(Template.id))] if project_ids is None else []
     return {"projects": projects, "templates": templates}
@@ -88,6 +103,11 @@ def create_backup(db: Session, settings: Settings, kind: str, actor: str, includ
                     for file in folder.iterdir():
                         if file.is_file():
                             archive.write(file, f"files/{project['slug']}/{file.name}")
+                for report in project["diary"]["reports"]:
+                    photos = settings.projects_dir / project["slug"] / "bautagebuch" / "fotos" / str(report["id"])
+                    for photo in report["photos"]:
+                        if (photos / photo["file"]).is_file():
+                            archive.write(photos / photo["file"], f"diary/{project['slug']}/{report['number']}/{photo['file']}")
     backup = Backup(filename=filename, kind=kind, created_by=actor, size=path.stat().st_size, summary=summary)
     db.add(backup)
     db.commit()
@@ -308,6 +328,39 @@ def restore_merge(db: Session, settings: Settings, project: Project, dataset: Da
     return {"dataset": dataset.name, **counts, "columns": columns}
 
 
+def _restore_diary(db: Session, settings: Settings, project: Project, saved: dict[str, Any] | None,
+                   archive_path: Path | None) -> None:
+    """Nur Fehlendes zurückholen: vorhandene Berichte (gleiche Nummer) und Stammdaten bleiben unangetastet."""
+    if not saved:  # Sicherung aus der Zeit vor dem Bautagebuch
+        return
+    if saved.get("config") and db.get(DiaryConfig, project.id) is None:
+        db.add(DiaryConfig(project_id=project.id, **saved["config"]))
+    have = set(db.scalars(select(DiaryReport.number).where(DiaryReport.project_id == project.id)))
+    archive = ZipFile(archive_path) if archive_path is not None else None
+    try:
+        names = set(archive.namelist()) if archive else set()
+        for item in saved.get("reports", []):
+            if item["number"] in have:
+                continue
+            report = DiaryReport(project_id=project.id, number=item["number"], day=item["day"], data=item["data"],
+                                 closed=item["closed"], closed_by=item["closed_by"], updated_by=item["by"],
+                                 created_by=item["by"],
+                                 closed_at=datetime.fromisoformat(item["closed_at"]) if item["closed_at"] else None)
+            db.add(report)
+            db.flush()
+            for photo in item["photos"]:
+                member = f"diary/{project.slug}/{item['number']}/{photo['file']}"
+                if member not in names or not re.fullmatch(r"[0-9a-f]+\.jpg", photo["file"]):
+                    continue
+                folder = settings.projects_dir / project.slug / "bautagebuch" / "fotos" / str(report.id)
+                folder.mkdir(parents=True, exist_ok=True)
+                (folder / photo["file"]).write_bytes(archive.read(member))
+                db.add(DiaryPhoto(report_id=report.id, filename=photo["file"], caption=photo["caption"]))
+    finally:
+        if archive:
+            archive.close()
+
+
 def restore_project(db: Session, settings: Settings, data: dict[str, Any], slug: str, actor: str,
                     archive_path: Path | None = None) -> dict[str, Any]:
     """Stellt die Listen eines Projekts aus der Sicherung wieder her. Vorhandene Zeilen werden als gelöscht markiert
@@ -344,6 +397,7 @@ def restore_project(db: Session, settings: Settings, data: dict[str, Any], slug:
                     target = settings.projects_dir / slug / "files" / m.group(1)
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_bytes(archive.read(name))
+    _restore_diary(db, settings, project, saved.get("diary"), archive_path)
     db.commit()
     return {"project": slug, "rows": restored}
 

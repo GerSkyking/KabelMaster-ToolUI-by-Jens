@@ -1,6 +1,6 @@
 import { confirmDialog } from "../dialog";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { api, errorText } from "../api";
 import { addDays, deDay, deWhen, isoDay, parseDay, today, useProjects } from "../planning";
 
@@ -24,7 +24,8 @@ const monthTitle = (first: string) => parseDay(first).toLocaleDateString("de-DE"
 export function SchedulePage() {
   const projects = useProjects();
   const [params, setParams] = useSearchParams();
-  const scope = params.get("project") ?? "all";
+  const { id: inProject } = useParams();
+  const scope = inProject ?? params.get("project") ?? "all";
   const [month, setMonth] = useState(() => today().slice(0, 7) + "-01");
   const [cal, setCal] = useState<Calendar | null>(null);
   const [agenda, setAgenda] = useState<Ev[]>([]);
@@ -68,12 +69,14 @@ export function SchedulePage() {
 
   return (
     <div className="schedule">
-      <h1>Zeitplan &amp; Kalender</h1>
+      <h1 className={inProject ? "sr-only" : undefined}>Zeitplan &amp; Kalender</h1>
       <div className="search-row">
-        <select value={scope} onChange={(e) => setParams(e.target.value === "all" ? {} : { project: e.target.value })} aria-label="Projekt">
-          <option value="all">Alle Projekte</option>
-          {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
+        {!inProject && (
+          <select value={scope} onChange={(e) => setParams(e.target.value === "all" ? {} : { project: e.target.value })} aria-label="Projekt">
+            <option value="all">Alle Projekte</option>
+            {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        )}
         <span className="segmented">
           <button onClick={() => shift(-1)} aria-label="Voriger Monat">‹</button>
           <button onClick={() => { setMonth(today().slice(0, 7) + "-01"); setSelected(today()); }}>Heute</button>
@@ -187,8 +190,10 @@ function EventForm({ ev, scope, selected, projects, onDone, onCancel, onError }:
         <select value={f.color} onChange={set("color")} aria-label="Farbe">{COLORS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
       </div>
       <div className="inline-form">
-        <label>von <input type="date" required value={f.start} onChange={set("start")} /></label>
-        <label>bis <input type="date" value={f.end} min={f.start} onChange={set("end")} /></label>
+        <span className="date-range">
+          <label>von <input type="date" required value={f.start} onChange={set("start")} /></label>
+          <label>bis <input type="date" value={f.end} min={f.start} onChange={set("end")} /></label>
+        </span>
         {fresh && (
           <select value={f.project} onChange={set("project")} aria-label="Projekt">
             <option value="none">Für alle Projekte</option>
@@ -231,7 +236,9 @@ function Feeds({ cal, scope, canWrite, projects, onChanged, onError }: {
   return (
     <section className="card">
       <h2>Externe Kalender (Urlaub, Termine)</h2>
-      <p className="muted">Füge den iCal-/ICS-Link eines Kalenders ein (Nextcloud, Google, Outlook: „Kalender teilen → Link / öffentliche Adresse im iCal-Format“). Die Termine erscheinen hier schreibgeschützt; der Server aktualisiert sie alle paar Stunden. Bei privaten Links nur die Adresse eintragen, die du auch weitergeben dürftest.</p>
+      <details><summary>Wo finde ich den Link?</summary>
+        <p className="muted">Füge den iCal-/ICS-Link eines Kalenders ein (Nextcloud, Google, Outlook: „Kalender teilen → Link / öffentliche Adresse im iCal-Format“). Die Termine erscheinen hier schreibgeschützt; der Server aktualisiert sie alle paar Stunden. Bei privaten Links nur die Adresse eintragen, die du auch weitergeben dürftest.</p>
+      </details>
       <ul className="plain">
         {cal?.feeds.map((f) => (
           <li key={f.id} className="feed-row">

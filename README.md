@@ -129,7 +129,7 @@ Kopfzeile/Dateiname (Datum, Ersteller, Firma, Projekt, Ort) stellst du je Reiter
 
 Der Reiter *Verlauf* zeigt alle Änderungen einer Liste (wer, wann, alt → neu). Einzelne Werte oder ein ganzer Übersetzer-Lauf lassen sich zurücksetzen;
 das geht nur, solange der Wert seither nicht erneut geändert wurde (sonst Hinweis, kein Überschreiben). Notizen im Projekt: Aufgaben-Häkchen sind in der Ansicht anklickbar.
-Projektseite: Listen umbenennen, Name/Beschreibung ändern, Sprungleiste. Unter *Hilfe* (Kopfzeile) steht eine Kurzanleitung. Die Datenbank-Migration 0004 läuft beim Start automatisch.
+Projektseite: Listen umbenennen, Name/Beschreibung ändern. Die Projektleiste (Übersicht, Listen, Dateien, Notizen, Tagesbericht, Bautagebuch, Kalender, Einkauf, Whiteboard, Mitglieder, Einstellungen) bleibt auf allen Seiten des Projekts stehen und zeigt nur den gewählten Bereich. Unter *Hilfe* (Kopfzeile) steht eine Kurzanleitung. Die Datenbank-Migration 0004 läuft beim Start automatisch.
 
 ### Einkauf/Packliste, Whiteboard, Kalender, Tagesbericht
 - **Einkauf** (`/shop`): globaler Artikelkatalog (Name, Artikelnummer, Kategorie, Einheit, Bild bis 3 MB; PNG/JPEG/GIF/WebP, kein SVG, abgelegt unter `DATA_DIR/catalog`).
@@ -138,8 +138,15 @@ Projektseite: Listen umbenennen, Name/Beschreibung ändern, Sprungleiste. Unter 
 - **Whiteboard** (`/board`, `/projects/<id>/board`): verschiebbare Haftnotizen, je Projekt oder gemeinsam; Abgleich per Abfrage alle 5 s (keine Echtzeit-Verbindung).
 - **Kalender** (`/schedule`): Phasen, Termine, Urlaub, Meilensteine; externe Kalender per ICS-Link (Server holt sie ab, Cache 6 h, nur http(s); Adressen im internen Netz sind
   gesperrt, außer `CALENDAR_ALLOW_PRIVATE=true`). Unterstützt Datum/Uhrzeit, ganztägig, einfache Wiederholungen (täglich/wöchentlich/monatlich/jährlich); komplexe Regeln und Einzel-Ausnahmen nicht.
-- **Tagesbericht** (`/worklog`): eigene Einträge je Projekt, Auswertung nach Tag/Woche/Monat/Jahr inklusive Zahl der eigenen Listen-Änderungen, Excel-Export.
-- **Bautagebuch:** Projektmitglieder mit der Rolle *Bauleiter* oder *Besitzer* (und Administratoren) sehen die Tagesberichte aller Mitglieder nach Tagen, mit Namen und Stundensumme, und exportieren sie nach Excel. Ändern kann jeder nur eigene Einträge. Die Bauleitung kann auch für andere Mitglieder eintragen (mit Vermerk „eingetragen von“) und diese selbst angelegten Einträge ändern. `@Benutzername` erwähnt ein Mitglied; es sieht den Eintrag unter *An dich* (keine E-Mail oder Push-Nachricht). Die Rolle vergibt der Besitzer unter *Mitglieder*; ein Bauleiter darf sonst dasselbe wie *Bearbeiten*.
+- **Tagesbericht** (im Projekt unter *Tagesbericht*, gesamt unter `/worklog`): eigene Einträge je Projekt (Tag, Stunden und Text nachträglich änderbar), Zeitraum-Schnellwahl, Drucken/PDF, Auswertung nach Tag/Woche/Monat/Jahr inklusive Zahl der eigenen Listen-Änderungen, Excel-Export. Ohne Verbindung geschriebene Einträge werden vorgemerkt und später übertragen (unter dem Konto, das sie geschrieben hat).
+- **Bautagebuch** (nur Rolle *Bauleiter* oder *Besitzer* und Administratoren), Reiter im Projekt:
+  - *Stammdaten* je Projekt: Auftrags-Nr., Baustelle, Standard-Stunden, Personenliste mit Funktion.
+  - *Tagesblatt:* Nummer und Datum vorgeschlagen, Wetter, Temperatur, bis zu 16 Personen mit Stunden (wie am letzten Tag oder aus den Tagesberichten übernehmen), Belegschaft wird gezählt, Tagesleistung (Texte der Tagesberichte mit einem Klick), Vorkommnisse, Geräteaufbau, Behinderungen, Mängel, Material, Fremdfirmen, bis zu 12 Fotos. Ungespeicherte Eingaben bleiben auf dem Gerät.
+  - *Abschließen* sperrt das Blatt und trägt Name und Datum unter „Aufgestellt“ ein; wieder öffnen kann nur ein Besitzer.
+  - *Ausgabe:* PDF (mit Unterschriftsfeldern und Fotoseiten), Excel in der eigenen Firmenvorlage, mehrere Tage als ZIP. Kopien liegen auf dem Server unter `projects/<projekt>/bautagebuch/<Jahr>/KW<ww>/`.
+  - *Excel-Vorlage:* ein Administrator lädt `Bautagebuch_Vorlage.xlsx` einmal unter *Stammdaten* hoch (liegt in `DATA_DIR`, nicht im Repository). Erwartet werden die Blätter `Tagesbericht` und `Daten`; aus `Daten` lassen sich die Namen übernehmen. Passt ein langer Text nicht in die Vorlage, weist die App darauf hin (im PDF steht alles).
+  - Server-Sicherungen enthalten Stammdaten und Berichte, Fotos nur mit „Dateien mitsichern“, die Excel-Vorlage nicht. Beim Update läuft die Datenbank-Migration `0009`.
+  Darunter stehen die Tagesberichte aller Mitglieder nach Tagen, mit Namen und Stundensumme und Excel-Export. Ändern kann jeder nur eigene Einträge. Die Bauleitung kann auch für andere Mitglieder eintragen (mit Vermerk „eingetragen von“) und diese selbst angelegten Einträge ändern. `@Benutzername` erwähnt ein Mitglied; es sieht den Eintrag unter *An dich* (keine E-Mail oder Push-Nachricht). Die Rolle vergibt der Besitzer unter *Mitglieder*; ein Bauleiter darf sonst dasselbe wie *Bearbeiten*.
 - **Vorlagen** (`/templates`): Inhalt aufklappen, kopieren (als eigene Vorlage) und direkt bearbeiten.
 - **Kabelzug:** Beim ersten Öffnen werden die Spalten anhand der Überschriften zugeordnet; fehlende Eingabespalten (Von, Bis, Gezogen, Datum) lassen sich mit einem Klick anlegen.
   Zeitzone der Auswertung: `TIMEZONE` (Standard Europe/Berlin). Neue Tabellen legt die Migration 0005 beim Start an.

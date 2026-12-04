@@ -89,12 +89,14 @@ export function BoardPage() {
 
   return (
     <div className="board-page">
-      <h1>{title}</h1>
+      <h1 className={projectId === null ? undefined : "sr-only"}>{title}</h1>
       <div className="search-row">
-        <select value={projectId ?? "all"} onChange={(e) => navigate(e.target.value === "all" ? "/board" : `/projects/${e.target.value}/board`)} aria-label="Whiteboard wählen">
-          <option value="all">Gemeinsam (alle Projekte, zur Planung)</option>
-          {projects.map((p) => <option key={p.id} value={p.id}>Projekt: {p.name}</option>)}
-        </select>
+        {projectId === null && (
+          <select value="all" onChange={(e) => navigate(e.target.value === "all" ? "/board" : `/projects/${e.target.value}/board`)} aria-label="Whiteboard wählen">
+            <option value="all">Gemeinsam (alle Projekte, zur Planung)</option>
+            {projects.map((p) => <option key={p.id} value={p.id}>Projekt: {p.name}</option>)}
+          </select>
+        )}
         {canEdit && (
           <>
             <span className="swatches" role="radiogroup" aria-label="Farbe">

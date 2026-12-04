@@ -1,3 +1,4 @@
+import { FileButton } from "./Controls";
 import { confirmDialog } from "../dialog";
 import { useEffect, useState } from "react";
 import { api, errorText, saveBlob, upload } from "../api";
@@ -122,9 +123,9 @@ export function RestoreFromBackup({ datasetId, columns, onDone }: { datasetId: n
       <p className="muted">
         Lade ein heruntergeladenes Backup (ZIP) hoch. Nur diese Liste wird zurückgeholt; vorher wird das Projekt automatisch gesichert.
       </p>
-      <label>Backup-Datei (.zip)
-        <input type="file" accept=".zip" disabled={busy} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
-      </label>
+      <div className="field">Backup-Datei (.zip)
+        <FileButton accept=".zip" disabled={busy} onFiles={([f]) => pick(f)} />
+      </div>
       {data && (
         <>
           <label>Liste im Backup

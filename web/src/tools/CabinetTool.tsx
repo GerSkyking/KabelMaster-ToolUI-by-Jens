@@ -1,4 +1,5 @@
 // Schrank-Erkennung: Muster, erkannte Schränke, Einzel- oder Sammeldatei.
+import { RemoveButton } from "../components/Controls";
 import { useEffect, useMemo, useState } from "react";
 import { renderCombined, renderEach, saveFiles } from "../exportFiles";
 import { buildStem } from "../exportModel";
@@ -109,11 +110,11 @@ export function CabinetTool(props: ToolProps) {
             <h3>Muster</h3>
             <p className="muted"><code>X</code> = Schrank, <code>x</code> = Feld (anzeigen), <code>y</code> = egal, alles andere muss genau so im Text stehen. Beispiel: <code>xx+XX</code> findet <code>=E05+SC15-X130</code>.</p>
             {list.map((f, i) => (
-              <div className="inline-form" key={i}>
+              <div className="inline-form pattern-row" key={i}>
                 <input aria-label={`Format ${f.pattern} verwenden`} type="checkbox" checked={f.enabled} onChange={(e) => setFormat(i, { enabled: e.target.checked })} />
                 <input aria-label="Schrankformat" value={f.pattern} onChange={(e) => setFormat(i, { pattern: e.target.value })} className="narrow" />
                 <label className="check"><input type="checkbox" checked={f.with_field} onChange={(e) => setFormat(i, { with_field: e.target.checked })} />Feld mit ausgeben</label>
-                <button className="link" onClick={() => setCab({ formats: list.filter((_, j) => j !== i) })}>✕</button>
+                <RemoveButton label={`Muster ${f.pattern} entfernen`} onClick={() => setCab({ formats: list.filter((_, j) => j !== i) })} />
               </div>
             ))}
             <button onClick={() => setCab({ formats: [...list, { pattern: "XX", enabled: true, with_field: false }] })}>+ Muster</button>

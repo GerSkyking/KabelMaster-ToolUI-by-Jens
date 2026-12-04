@@ -14,6 +14,7 @@ const PATHS: Record<string, string> = {
   backup: "M7 18a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 9.5a4 4 0 0 1 .5 8.5H7zM12 11v6M9.5 13.5 12 11l2.5 2.5",
   more: "M5 12h.01M12 12h.01M19 12h.01",
   install: "M12 3v12M7 10l5 5 5-5M5 21h14",
+  upload: "M12 16V4M7 9l5-5 5 5M5 20h14",
   logout: "M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M15 8l4 4-4 4M19 12H9",
 };
 

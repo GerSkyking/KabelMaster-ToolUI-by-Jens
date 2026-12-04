@@ -1,4 +1,5 @@
 // Übersetzer: Werte aus einer zweiten Tabelle (Liste oder Datei) über eine Schlüsselspalte (z. B. W-Nummer) eintragen.
+import { FileButton, RemoveButton } from "../components/Controls";
 import { confirmDialog } from "../dialog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { OfflineError, api, errorText, fetchFile, saveBlob, upload } from "../api";
@@ -383,10 +384,9 @@ export function TranslateTool({ backend, datasetId, name, projectId, columns, se
               </select>
             </label>
           )}
-          <label className="upload-inline">Datei hochladen (.xlsx, .xls, .csv)
-            <input type="file" accept=".xlsx,.xls,.csv" disabled={progress !== null}
-              onChange={(e) => { void uploadSource(e.target.files?.[0]); e.target.value = ""; }} />
-          </label>
+          <div className="field">Datei hochladen (.xlsx, .xls, .csv)
+            <FileButton accept=".xlsx,.xls,.csv" disabled={progress !== null} onFiles={([f]) => void uploadSource(f)} />
+          </div>
           {progress !== null && <span><progress max={100} value={progress} /> {progress} %</span>}
         </div>
         {info && (
@@ -481,7 +481,7 @@ export function TranslateTool({ backend, datasetId, name, projectId, columns, se
                       <option value="overwrite">überschreiben</option><option value="empty">nur leere Zellen füllen</option>
                     </select>
                   </td>
-                  <td><button className="link" onClick={() => set({ mappings: cfg.mappings.filter((_, j) => j !== i) })}>✕</button></td>
+                  <td><RemoveButton label="Zuordnung entfernen" onClick={() => set({ mappings: cfg.mappings.filter((_, j) => j !== i) })} /></td>
                 </tr>
               );
             })}
