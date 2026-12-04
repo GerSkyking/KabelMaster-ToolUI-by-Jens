@@ -14,6 +14,9 @@ from core.models.export_header_config import ExportHeaderConfig
 class ExportColumn:
     name: str
     width_px: int
+    # Nur Excel: Formel |Von - Bis| aus den Ausgabespalten mit diesen Indizes (0-basiert).
+    # Vorschau und PDF zeigen den (leeren) Wert.
+    abs_diff: tuple[int, int] | None = None
 
 
 @dataclass

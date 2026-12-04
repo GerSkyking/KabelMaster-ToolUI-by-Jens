@@ -34,7 +34,7 @@ export function describeTemplate(tab: string, data: TemplateData): InfoLine[] {
       const own = found.filter((t) => t.color_id === c.id);
       return { hex: String(c.color_hex), text: `${c.name}${own.length ? `: ${terms(own)}` : " (ohne Begriffe)"}` };
     }));
-    add("Farbspalten", list(data.color_columns).map((c) => c.name).join(", "));
+    add("Zusatzspalten", list(data.color_columns).map((c) => c.name).join(", "));
     if (data.color_min_matches !== undefined) add("Ganze Zeile ab Treffern", String(data.color_min_matches));
   }
   if (tab === "cabinet" && data.cabinet_config) {

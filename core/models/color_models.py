@@ -5,23 +5,41 @@ from dataclasses import dataclass
 from typing import Any
 
 
+# Arten einer Zusatzspalte der Farbmarkierung:
+#   "color" (alte Vorlagen, Standard): trägt den Namen der zugeordneten Farbe ein
+#   "empty": leere Spalte zum Ausfüllen
+#   "len" / "from" / "to": Autosumme - "len" erhält in Excel =ABS(Von-Bis) aus "from" und "to" derselben Gruppe
+COLUMN_KINDS = ("color", "empty", "len", "from", "to")
+
+
 @dataclass
 class ColorColumn:
-    """Eine benannte Ausgabespalte, der Farben zugeordnet werden können."""
+    """Eine benannte Zusatz-Ausgabespalte (Farbname, leer oder Teil einer Autosumme)."""
 
     id: int
     name: str
     width_px: int = 100
+    kind: str = "color"
+    group: int | None = None  # verbindet "len", "from" und "to" einer Autosumme
 
     def to_dict(self) -> dict[str, Any]:
-        return {"id": self.id, "name": self.name, "width_px": self.width_px}
+        data: dict[str, Any] = {"id": self.id, "name": self.name, "width_px": self.width_px}
+        if self.kind != "color":
+            data["kind"] = self.kind
+        if self.group is not None:
+            data["group"] = self.group
+        return data
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "ColorColumn":
+        kind = str(data.get("kind") or "color")
+        group = data.get("group")
         return cls(
             id=int(data["id"]),
             name=str(data["name"]),
             width_px=int(data.get("width_px", 100)),
+            kind=kind if kind in COLUMN_KINDS else "color",
+            group=int(group) if group is not None else None,
         )
 
 

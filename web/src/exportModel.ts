@@ -16,8 +16,10 @@ export const DISPLAY_DEFAULT: Display = {
 
 export interface ExportRowM { values: string[]; separator?: boolean; color?: string | null; cells?: (string | null)[] }
 export interface Header { left: string[]; center: string[]; right: string[] }
+/** absDiff: nur Excel - Formel |Von - Bis| aus den Ausgabespalten mit diesen Indizes (Autosumme der Farbmarkierung). */
+export interface ExportColumnM { name: string; width: number; absDiff?: [number, number] }
 export interface ExportPayloadM {
-  columns: { name: string; width: number }[];
+  columns: ExportColumnM[];
   rows: ExportRowM[];
   header: Header;
   display: Display;

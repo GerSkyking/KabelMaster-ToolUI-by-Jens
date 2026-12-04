@@ -10,7 +10,7 @@ export interface XlsxRow {
 }
 export interface XlsxSheet {
   name: string;
-  columns: { name: string; width?: number; chars?: number }[]; // Breite in Pixel (oder direkt in Zeichen)
+  columns: { name: string; width?: number; chars?: number; absDiff?: [number, number] }[]; // Breite in Pixel (oder direkt in Zeichen); absDiff: Formel =ABS(Spalte a - Spalte b)
   rows: XlsxRow[];
   header?: { left: string[]; center: string[]; right: string[] };
   fontSize?: number; headerFontSize?: number;
@@ -159,8 +159,11 @@ function sheetXml(sheet: XlsxSheet, st: Styles): string {
     const cs = r.values.map((v, ci) => {
       let fill = group ? st.fill(groupFill) : 0;
       if (!group) fill = st.fill(r.color) || st.fill(r.cells?.[ci]) || (alt ? st.fill("#F0F0F0") : 0);
+      const style = st.xf(font, fill, wrap && !group);
+      const diff = sheet.columns[ci]?.absDiff;
+      if (diff) return `<c r="${columnLetter(ci)}${rn}"${style ? ` s="${style}"` : ""}><f>ABS(${columnLetter(diff[0])}${rn}-${columnLetter(diff[1])}${rn})</f></c>`;
       const text = sheet.maskFormulas && typeof v === "string" ? mask(v) : v;
-      return cell(ci, rn, text, st.xf(font, fill, wrap && !group));
+      return cell(ci, rn, text, style);
     }).join("");
     rows.push(`<row r="${rn}"${rowPt ? ` ht="${rowPt.toFixed(2)}" customHeight="1"` : ""}>${cs}</row>`);
     dataCounter++;
@@ -247,7 +250,7 @@ export function buildXlsx(sheets: AnySheet[]): Uint8Array {
       `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`) },
     { name: "xl/workbook.xml", data: x(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ` +
       `xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>` +
-      names.map((n, i) => `<sheet name="${escapeXml(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("") + `</sheets>${titles ? `<definedNames>${titles}</definedNames>` : ""}</workbook>`) },
+      names.map((n, i) => `<sheet name="${escapeXml(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("") + `</sheets>${titles ? `<definedNames>${titles}</definedNames>` : ""}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`) },
     { name: "xl/_rels/workbook.xml.rels", data: x(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
       sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("") +
       `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`) },

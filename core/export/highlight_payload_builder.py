@@ -71,6 +71,16 @@ class HighlightPayloadBuilder:
             ExportColumn(name=c.display_name or c.name, width_px=c.width_px)
             for c in output_cols
         ]
+        # Autosumme: "len" rechnet in Excel |Von - Bis| aus den Spalten "from"/"to" derselben Gruppe
+        position = {(cc_col_ids or {}).get(c.name): i for i, c in enumerate(output_cols) if c.name in virtual_keys}
+        for i, col_cfg in enumerate(output_cols):
+            cc = color_manager.get_column((cc_col_ids or {}).get(col_cfg.name, -1)) if col_cfg.name in virtual_keys else None
+            if cc is None or cc.kind != "len":
+                continue
+            members = {m.kind: m.id for m in color_manager.all_columns() if m.group == cc.group and cc.group is not None}
+            start, end = position.get(members.get("from")), position.get(members.get("to"))
+            if start is not None and end is not None:
+                export_columns[i].abs_diff = (start, end)
 
         # Schritt 1: Für jede (Zeile, echte Spalte) die zugeordnete Farb-ID ermitteln.
         cell_color_map: dict[tuple[int, str], int] = {}
@@ -130,7 +140,7 @@ class HighlightPayloadBuilder:
                     col_val = ""
                     if cc_id is not None:
                         cc = color_manager.get_column(cc_id)
-                        if cc is not None:
+                        if cc is not None and cc.kind == "color":
                             if dominant_color_id is not None:
                                 dom_def = color_manager.get(dominant_color_id)
                                 if dom_def and dom_def.column_id == cc.id:

@@ -94,13 +94,22 @@ class XlsxExporter:
             worksheet.row_dimensions[row_offset].height = px_to_points(payload.row_height_px)
             use_alternate = payload.alternate_row_colors and data_row_counter % 2 == 1
             for col_index, value in enumerate(row.values, start=1):
-                cell = worksheet.cell(row=row_offset, column=col_index, value=_mask_formula_like(value))
+                formula = self._abs_diff_formula(payload, col_index - 1, row_offset)
+                cell = worksheet.cell(row=row_offset, column=col_index, value=formula or _mask_formula_like(value))
                 cell.font = font
                 cell.alignment = alignment
                 fill = self._resolve_cell_fill(row, col_index - 1, use_alternate)
                 if fill is not None:
                     cell.fill = fill
             data_row_counter += 1
+
+    @staticmethod
+    def _abs_diff_formula(payload: ExportPayload, col_index: int, row: int) -> str | None:
+        """Autosumme der Farbmarkierung: =ABS(Von-Bis) aus zwei Spalten derselben Zeile."""
+        if col_index >= len(payload.columns) or payload.columns[col_index].abs_diff is None:
+            return None
+        start, end = payload.columns[col_index].abs_diff
+        return f"=ABS({get_column_letter(start + 1)}{row}-{get_column_letter(end + 1)}{row})"
 
     @staticmethod
     def _resolve_cell_fill(row, col_index: int, use_alternate: bool):

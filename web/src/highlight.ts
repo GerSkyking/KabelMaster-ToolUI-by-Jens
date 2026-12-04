@@ -6,7 +6,11 @@ import { MatchOptions, Row, cellMatches, longerTermsContaining, stringify } from
 
 export interface ColorDef { id: number; name: string; color_hex: string; alpha: number; column_id: number | null }
 export interface ColorTerm { term: string; enabled: boolean; color_id: number }
-export interface ColorCol { id: number; name: string; width_px: number; output_enabled?: boolean; output_order?: number }
+/** Art einer Zusatzspalte: "color" (alte Vorlagen) trägt den Farbnamen ein, "empty" bleibt leer,
+ *  "len"/"from"/"to" bilden eine Autosumme - "len" erhält in Excel =ABS(Von-Bis). */
+export type ColumnKind = "color" | "empty" | "len" | "from" | "to";
+export interface ColorCol { id: number; name: string; width_px: number; output_enabled?: boolean; output_order?: number; kind?: ColumnKind; group?: number }
+export const kindOf = (c: ColorCol): ColumnKind => c.kind ?? "color";
 
 /** alpha 0 = deckend, 100 = Weiß – identisch zu blend_with_white(). */
 export function blendWithWhite(hex: string, alpha: number): string {
@@ -95,7 +99,7 @@ export function highlightPayload(
       if (!virtualKeys.has(c.name)) return stringify(r.data[c.name]);
       const ccId = virtual.find((v) => v.key === c.name)!.id;
       const cc = colOf(ccId);
-      if (!cc) return "";
+      if (!cc || kindOf(cc) !== "color") return "";
       if (dominant !== null) { const d = defOf(dominant); return d && d.column_id === cc.id ? d.name : ""; }
       for (const id of colColor.values()) { const d = defOf(id); if (d && d.column_id === cc.id) return d.name; }
       return "";
@@ -105,8 +109,21 @@ export function highlightPayload(
     else out.push({ values, cells: output.map((c) => (colColor.has(c.name) ? hexOf(colColor.get(c.name)!) : null)) });
   }
 
+  // Autosumme: Spalte "len" rechnet in Excel |Von - Bis| aus "from"/"to" derselben Gruppe
+  const indexOfCc = (id?: number) => (id === undefined ? -1 : output.findIndex((c) => c.name === `\u0000cc${id}`));
+  const columns = output.map((c) => {
+    const col: { name: string; width: number; absDiff?: [number, number] } = { name: c.display_name || c.name, width: c.width_px };
+    const cc = virtualKeys.has(c.name) ? colOf(virtual.find((v) => v.key === c.name)!.id) : undefined;
+    if (cc && kindOf(cc) === "len" && cc.group !== undefined) {
+      const member = (k: ColumnKind) => colorCols.find((m) => m.group === cc.group && kindOf(m) === k)?.id;
+      const from = indexOfCc(member("from")), to = indexOfCc(member("to"));
+      if (from >= 0 && to >= 0) col.absDiff = [from, to];
+    }
+    return col;
+  });
+
   return {
-    columns: output.map((c) => ({ name: c.display_name || c.name, width: c.width_px })),
+    columns,
     rows: out, header: buildHeader(globals, original), display: displayOf(config),
     separatorHeightPx: Number(config.separator?.height_px ?? 10), stem: buildStem(globals, original),
   };
