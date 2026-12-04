@@ -5,6 +5,8 @@
 2. `fill_by_key`: Schlüssel und Wert stehen in Spalten der Quelldatei. Der Schlüssel wird in der Zieldatei auf allen
    Blättern gesucht; dort wird der Wert in der Zielspalte derselben Zeile eingetragen.
 
+Die Quelle darf auch eine .ods-Datei (LibreOffice) sein.
+
 Die Zieldatei wird mit openpyxl geladen und gespeichert: Zellformate und Farben bleiben erhalten, Diagramme, Bilder
 und Makros nicht.
 """
@@ -17,6 +19,8 @@ from typing import Any
 from openpyxl import load_workbook
 from openpyxl.cell.cell import MergedCell
 from openpyxl.utils import column_index_from_string, get_column_letter
+
+from core.io.ods_reader import OdsError, is_ods, ods_to_workbook
 
 MAX_LIST = 200  # so viele Einzelfälle werden höchstens aufgelistet
 
@@ -45,6 +49,14 @@ def _empty(value: Any) -> bool:
 
 
 def _open(data: bytes, *, values: bool, read_only: bool):
+    if is_ods(data):
+        if not values:  # Zieldatei: nicht still Formeln und Formate verlieren
+            raise ExcelToolError("Als Zieldatei geht .ods nicht, weil dabei Formeln und Formate verloren gingen. "
+                                 "Bitte in LibreOffice als .xlsx speichern.")
+        try:
+            return ods_to_workbook(data)
+        except OdsError as exc:
+            raise ExcelToolError(str(exc)) from exc
     try:
         return load_workbook(BytesIO(data), read_only=read_only, data_only=values)
     except Exception as exc:  # noqa: BLE001 - zip/xml/Format-Fehler alle gleich behandeln

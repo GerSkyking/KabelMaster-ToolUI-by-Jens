@@ -2,7 +2,7 @@
 
 Je Zeile wird ``{"Spalte": [Hintergrund, Schrift]}`` geliefert (Hex ``#rrggbb`` oder ``""``), nur für Zellen mit Farbe.
 Ausgerichtet an den Datenzeilen, die pandas aus demselben Blatt liest (Zeile 1 = Kopfzeile).
-Nur .xlsx; bei .xls/.csv gibt es keine Farben.
+.xlsx und .ods; bei .xls/.csv gibt es keine Farben.
 """
 from __future__ import annotations
 
@@ -10,6 +10,8 @@ import colorsys
 import re
 from pathlib import Path
 from typing import Any
+
+from core.io.excel_reader import source_for
 
 STYLE_KEY = "__style"  # Schlüssel in den Zeilendaten; beginnt mit "__", ist keine Spalte
 _THEME_ORDER = ["lt1", "dk1", "lt2", "dk2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "hlink", "folHlink"]
@@ -66,11 +68,11 @@ def _resolve(color: Any, theme: list[str]) -> str:
 
 def read_styles(path: Path, sheet: str | None = None, row_count: int | None = None) -> list[dict[str, list[str]]]:
     """Farben je Datenzeile des Blatts (erstes Blatt, wenn ``sheet`` fehlt). Bei Fehlern/ohne Farben: leere Liste."""
-    if path.suffix.lower() != ".xlsx":
+    if path.suffix.lower() not in (".xlsx", ".ods"):
         return []
     try:
         from openpyxl import load_workbook
-        workbook = load_workbook(path, read_only=False, data_only=True)
+        workbook = load_workbook(source_for(path), read_only=False, data_only=True)
     except Exception:  # noqa: BLE001 - Farben sind nur Zusatz, der Import darf daran nie scheitern
         return []
     try:

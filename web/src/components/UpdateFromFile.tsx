@@ -31,7 +31,7 @@ export function UpdateFromFile({ datasetId, projectId, columns, onDone, onClose 
   const [done, setDone] = useState<Result | null>(null);
 
   const loadFiles = async (select?: string) => {
-    const list = (await api<FileInfo[]>(`/api/projects/${projectId}/files`)).filter((f) => /\.(xlsx|xls|csv)$/i.test(f.name));
+    const list = (await api<FileInfo[]>(`/api/projects/${projectId}/files`)).filter((f) => /\.(xlsx|xls|ods|csv)$/i.test(f.name));
     setFiles(list);
     setFile((cur) => select ?? (list.some((f) => f.name === cur) ? cur : list[0]?.name ?? ""));
   };
@@ -115,7 +115,7 @@ export function UpdateFromFile({ datasetId, projectId, columns, onDone, onClose 
           </select>
         </label>
         <div className="field">Neue Version hochladen
-          <FileButton accept=".xlsx,.xls,.csv" disabled={busy} onFiles={([f]) => void onPick(f)} />
+          <FileButton accept=".xlsx,.xls,.ods,.csv" disabled={busy} onFiles={([f]) => void onPick(f)} />
         </div>
         {sheets.length > 1 && (
           <label>Blatt

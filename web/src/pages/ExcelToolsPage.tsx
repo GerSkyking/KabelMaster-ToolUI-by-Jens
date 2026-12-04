@@ -34,13 +34,13 @@ function useWorkbook() {
 }
 type Workbook = ReturnType<typeof useWorkbook>;
 
-function FileBox({ title, wb, hint, allSheets }: { title: string; wb: Workbook; hint?: string; allSheets?: boolean }) {
+function FileBox({ title, wb, hint, allSheets, source }: { title: string; wb: Workbook; hint?: string; allSheets?: boolean; source?: boolean }) {
   return (
     <fieldset className="card settings">
       <legend>{title}</legend>
       <div className="grid2">
-        <div className="field">Excel-Datei (.xlsx)
-          <FileButton accept=".xlsx" chosen={wb.file?.name ?? ""} onFiles={([f]) => wb.setFile(f)} />
+        <div className="field">{source ? "Datei (.xlsx oder .ods)" : "Excel-Datei (.xlsx)"}
+          <FileButton accept={source ? ".xlsx,.ods" : ".xlsx"} chosen={wb.file?.name ?? ""} onFiles={([f]) => wb.setFile(f)} />
         </div>
         {wb.sheets.length > 0 && !allSheets && (
           <label>Blatt
@@ -192,7 +192,7 @@ function TransferTool() {
         Schlüsselspalte (z. B. Kabelnummer) einander zugeordnet. Du lädst die Dateien nur hoch; sie werden auf dem Server nicht gespeichert.
       </p>
       <div className="tool-grid">
-        <FileBox title="Quelle (von hier kommen die Werte)" wb={source} />
+        <FileBox title="Quelle (von hier kommen die Werte)" wb={source} source />
         <FileBox title="Ziel (hier werden Werte geändert)" wb={target} hint="Die Zieldatei wird als neue Datei zum Download erzeugt, das Original bleibt unverändert." />
       </div>
       {source.columns.length > 0 && target.columns.length > 0 && (
@@ -292,7 +292,7 @@ function FillTool() {
         <b> Zieldatei auf allen Blättern</b> gesucht. Wo er steht, wird der Wert in der gewählten Spalte derselben Zeile eingetragen.
       </p>
       <div className="tool-grid">
-        <FileBox title="Quelle (Schlüssel und Wert)" wb={source} />
+        <FileBox title="Quelle (Schlüssel und Wert)" wb={source} source />
         <FileBox title="Ziel (hier wird gesucht und eingetragen)" wb={target} allSheets
           hint="Die Überschriften der Zielspalten werden in dieser Zeile auf jedem Blatt gesucht. Die Zieldatei wird als neue Datei zum Download erzeugt." />
       </div>

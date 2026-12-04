@@ -20,7 +20,7 @@ from wtserver.security import PROJECT_RANK, current_user, find_user_by_name, get
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
-ALLOWED_UPLOADS = {".xlsx", ".xls", ".pdf", ".csv"}
+ALLOWED_UPLOADS = {".xlsx", ".xls", ".ods", ".pdf", ".csv"}
 
 
 class ProjectIn(BaseModel):

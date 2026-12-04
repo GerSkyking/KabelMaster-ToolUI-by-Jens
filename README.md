@@ -29,7 +29,7 @@ Schrank-Erkennung, Übersetzer, Übersicht. Jedes Paket ist ein eigener Baustein
 * **Update:** Unter *Pakete* vergleicht die App ihren Stand mit dem Server und zeigt „Update“; „Jetzt aktualisieren“ lädt die neue Version und startet neu.
   Die App prüft auch beim Start selbst (Service-Worker-Update).
 * **Offline-Stufen:** Alle Reiter laufen im Gerät: Kabelzug, Einzel-/Stapelsuche, Farbmarkierung, KMK (inkl. Abhaken „beschriftet“), Schrank-Erkennung, Übersicht (Prognose, Excel,
-  Tagesbericht) und Übersetzer (Quelle: Liste des Projekts oder eine .xlsx/.csv-Datei von diesem Gerät) – Vorschau und Export als Excel/PDF/CSV/TXT. Online erzeugt der Server die
+  Tagesbericht) und Übersetzer (Quelle: Liste des Projekts oder eine .xlsx/.ods/.csv-Datei von diesem Gerät) – Vorschau und Export als Excel/PDF/CSV/TXT. Online erzeugt der Server die
   Dateien, ohne Verbindung springt die App automatisch auf die Erzeugung im Gerät um. Was nur der Server ausführen kann – **Konflikte entscheiden, Rückgängig/Zurücksetzen, KMK-Läufe
   abhaken** – wird offline dauerhaft **vorgemerkt** (Konflikte, Verlauf und Läufe sind mit dem Stand der letzten Verbindung lesbar) und bei Verbindung der Reihe nach ausgeführt.
   Dateien aus dem Arbeitsverzeichnis des Servers (auch .xls) werden beim ersten Auswählen **online** komplett zwischengespeichert und sind danach offline als Übersetzer-Quelle nutzbar;
@@ -37,9 +37,11 @@ Schrank-Erkennung, Übersetzer, Übersicht. Jedes Paket ist ein eigener Baustein
 
 ## Werkzeuge ohne Projekt
 
-Unter **Werkzeuge** (`/tools`) wählst du eine `.xlsx`- oder `.csv`-Datei vom Gerät und arbeitest sofort mit allen Reitern (Einzel-/Stapelsuche, Farbmarkierung, KMK,
+Unter **Werkzeuge** (`/tools`) wählst du eine `.xlsx`-, `.ods`- oder `.csv`-Datei vom Gerät und arbeitest sofort mit allen Reitern (Einzel-/Stapelsuche, Farbmarkierung, KMK,
 Schrank-Erkennung, Übersetzer, Kabelzug, Übersicht). Die Datei **bleibt auf dem Gerät**, wird nicht hochgeladen, nicht abgeglichen und funktioniert offline. Eintragungen
 sicherst du mit **Als Excel speichern** zurück. **Vorlagen** (Spalten, Suchbegriffe, Farben, KMK-Einstellungen) sind dieselben wie in Projekten (siehe *Vorlagen*) und werden bei Dateien mit denselben Spalten automatisch übernommen (sonst die zuletzt benutzten Einstellungen). Die Seite **Sicherung** sichert auch Werkzeug-Dateien und Vorlagen. Nicht möglich ohne Projekt: Konflikte, Verlauf, Exportläufe und `.xls`. Die Anmeldung bleibt nötig.
+
+**LibreOffice / OpenDocument (`.ods`):** geht überall, wo Tabellen gelesen werden (Projektdateien, Import, Aktualisieren, Übersetzer, Werkzeuge auch ohne Verbindung, Excel-Tools als Quelle). Übernommen werden Werte, bei Formeln das gespeicherte Ergebnis, und im Projekt die Zell- und Schriftfarben. Exporte sind `.xlsx` (öffnet LibreOffice); als Zieldatei der Excel-Tools und als Bautagebuch-Vorlage braucht es `.xlsx`.
 
 **Vorschau** (Einzel-/Stapelsuche, Farbmarkierung, Schrank-Erkennung): umschaltbar zwischen *Liste*, *Druckansicht* (die Seiten der PDF) und *Excel*,
 mit Zoom, „Breite anpassen“, Vollbild, Scrollen in beide Richtungen und fest stehender Kopfzeile. In *Liste* und *Excel* lässt sich die Spaltenbreite am Spaltenkopf ziehen; sie gilt auch für den Export.

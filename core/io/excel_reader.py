@@ -2,6 +2,7 @@
 
 Engine-Auswahl:
 * .xlsx -> openpyxl
+* .ods  -> wird in core/io/ods_reader.py nach .xlsx übertragen (LibreOffice/OpenDocument)
 * .xls  -> xlrd (Legacy-Format mit hartem Zeilenlimit von 65.536)
 
 Die erste Zeile der Datei wird als Spaltennamen interpretiert (pandas-Standard
@@ -15,10 +16,11 @@ from pathlib import Path
 
 import pandas as pd
 
+from core.io import ods_reader
 from core.models.loaded_document import LoadedDocument
 
 XLS_MAX_ROWS = 65536
-SUPPORTED_EXTENSIONS = {".xlsx", ".xls"}
+SUPPORTED_EXTENSIONS = {".xlsx", ".xls", ".ods"}
 
 
 class ExcelImportError(Exception):
@@ -67,7 +69,7 @@ class ExcelReadError(ExcelImportError):
 
 def _engine_for(path: Path) -> str:
     suffix = path.suffix.lower()
-    if suffix == ".xlsx":
+    if suffix in (".xlsx", ".ods"):
         return "openpyxl"
     if suffix == ".xls":
         return "xlrd"
@@ -90,8 +92,13 @@ def _normalize_columns(raw_columns: list) -> list[str]:
     return normalized
 
 
+def source_for(path: Path):
+    """Was pandas öffnen soll: die Datei selbst, bei .ods die im Speicher übertragene .xlsx."""
+    return ods_reader.as_xlsx(path) if path.suffix.lower() == ".ods" else path
+
+
 class ExcelReader:
-    """Liest .xlsx- und .xls-Dateien in ein LoadedDocument."""
+    """Liest .xlsx-, .ods- und .xls-Dateien in ein LoadedDocument."""
 
     def load(self, path: str | Path) -> LoadedDocument:
         path = Path(path)
@@ -101,7 +108,7 @@ class ExcelReader:
         engine = _engine_for(path)
 
         try:
-            dataframe = pd.read_excel(path, header=0, engine=engine, dtype=object)
+            dataframe = pd.read_excel(source_for(path), header=0, engine=engine, dtype=object)
         except Exception as exc:  # pandas/openpyxl/xlrd werfen diverse Fehlertypen
             raise ExcelReadError(path, exc) from exc
 

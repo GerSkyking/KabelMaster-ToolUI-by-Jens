@@ -11,7 +11,7 @@ export function HelpPage() {
         <p>Im Projekt bleibt oben die <b>Projektleiste</b> stehen: Übersicht, Listen, Dateien, Notizen, Tagesbericht, Bautagebuch, Kalender, Einkauf, Whiteboard und Mitglieder. Darüber wechselst du das Projekt.</p>
         <ol>
           <li><b>Projekt anlegen</b> (Startseite) und Kolleginnen und Kollegen unter <i>Mitglieder</i> hinzufügen.</li>
-          <li><b>Excel-Datei hochladen</b> (Projekt → Dateien). Mehrere Dateien gehen auf einmal, auch per Drag &amp; Drop.</li>
+          <li><b>Excel-Datei hochladen</b> (Projekt → Dateien) – auch LibreOffice (<i>.ods</i>) oder CSV. Mehrere Dateien gehen auf einmal, auch per Drag &amp; Drop.</li>
           <li><b>Als Liste importieren.</b> Hat die Datei mehrere Blätter, wählst du: alle Blätter zu einer Liste, ein Blatt oder nur das erste.</li>
           <li><b>Spalten zuordnen</b> (Liste → Kabelzug → Spalten): Kabel-ID, Soll-Länge, Von, Bis, Ist-Länge, Datum …</li>
           <li><b>Arbeiten</b> in den Reitern der Liste. Änderungen sehen alle sofort, Konflikte werden gemeldet.</li>

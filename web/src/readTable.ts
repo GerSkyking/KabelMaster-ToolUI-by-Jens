@@ -1,4 +1,4 @@
-// Tabellen aus Dateien im Gerät lesen (CSV, XLSX) – für Quellen des Übersetzers ohne Server.
+// Tabellen aus Dateien im Gerät lesen (CSV, XLSX, ODS) – für Quellen des Übersetzers ohne Server.
 // XLSX: ZIP lesen (gespeichert oder Deflate), sharedStrings und das gewählte Blatt auswerten. Datumszellen bleiben Zahlen
 // (Excel-Seriennummer), Formeln liefern den zuletzt gespeicherten Wert.
 export interface Table { columns: string[]; rows: Record<string, unknown>[]; sheets: string[] }
@@ -122,10 +122,73 @@ export async function parseXlsx(buf: ArrayBuffer, sheetName?: string): Promise<T
   return toTable(grid, sheets.map((s) => s.name));
 }
 
+// ---- ODS (LibreOffice/OpenDocument) ----
+
+const attr = (attrs: string, name: string) => {
+  const m = attrs.match(new RegExp(`(?:^|\\s)${name}="([^"]*)"`));
+  return m ? unescapeXml(m[1]) : undefined;
+};
+
+/** Zelltext: Absätze, Mehrfach-Leerzeichen und Umbrüche; Kommentare zählen nicht. */
+function odsText(body: string): string | null {
+  const clean = body.replace(/<office:annotation[\s>][\s\S]*?<\/office:annotation>/g, "");
+  const paragraphs = [...clean.matchAll(/<text:p(?=[\s/>])[^>]*?(?:\/>|>([\s\S]*?)<\/text:p>)/g)].map((m) => unescapeXml((m[1] ?? "")
+    .replace(/<text:s(?=[\s/>])([^>]*?)\/>/g, (_, a) => " ".repeat(Math.min(Number(attr(a, "text:c") ?? 1), 1000)))
+    .replace(/<text:tab\s*\/>/g, "\t").replace(/<text:line-break\s*\/>/g, "\n")
+    .replace(/<[^>]*>/g, "")));
+  return paragraphs.join("\n") || null;
+}
+
+/** Wie bei .xlsx: Datum als Excel-Seriennummer, Formeln mit dem gespeicherten Ergebnis. */
+function odsValue(attrs: string, body: string): unknown {
+  const type = attr(attrs, "office:value-type");
+  if (type === "float" || type === "percentage" || type === "currency") return Number(attr(attrs, "office:value"));
+  if (type === "boolean") return attr(attrs, "office:boolean-value") === "true";
+  if (type === "date") {
+    const raw = attr(attrs, "office:date-value") ?? "";
+    const time = Date.parse(raw.length > 10 ? `${raw.slice(0, 19)}Z` : `${raw}T00:00:00Z`);
+    if (!Number.isNaN(time)) return (time - Date.UTC(1899, 11, 30)) / 86400000;
+  }
+  return attr(attrs, "office:string-value") ?? odsText(body);
+}
+
+export async function parseOds(buf: ArrayBuffer, sheetName?: string): Promise<Table> {
+  const zip = readZip(new Uint8Array(buf));
+  const xml = await entryText(zip, "content.xml");
+  if (!xml) throw new Error("Keine gültige OpenDocument-Tabelle (.ods).");
+  const tables = [...xml.matchAll(/<table:table(?=[\s>])([^>]*)>([\s\S]*?)<\/table:table>/g)]
+    .map((m) => ({ name: attr(m[1], "table:name") ?? "", body: m[2] }));
+  const chosen = tables.find((t) => t.name === sheetName) ?? tables[0];
+  if (!chosen) throw new Error("Die Datei enthält kein Blatt.");
+  const grid: unknown[][] = [];
+  let cells = 0;
+  for (const rowMatch of chosen.body.matchAll(/<table:table-row(?=[\s/>])([^>]*?)(?:\/>|>([\s\S]*?)<\/table:table-row>)/g)) {
+    const row: unknown[] = [];
+    let column = 0;
+    for (const c of (rowMatch[2] ?? "").matchAll(/<table:(covered-table-cell|table-cell)(?=[\s/>])([^>]*?)(?:\/>|>([\s\S]*?)<\/table:\1>)/g)) {
+      const repeat = Number(attr(c[2], "table:number-columns-repeated") ?? 1);
+      const value = c[1] === "table-cell" ? odsValue(c[2], c[3] ?? "") : null;
+      if (value !== null && value !== "") {
+        if (column + repeat > 16384) throw new Error("Die Tabelle ist zu groß.");
+        for (let i = 0; i < repeat; i++) row[column + i] = value;
+      }
+      column += repeat;
+    }
+    if (!row.length) continue; // leere Zeilen (auch millionenfach wiederholte) zählen nicht
+    const times = Number(attr(rowMatch[1], "table:number-rows-repeated") ?? 1);
+    cells += times * row.length;
+    if (cells > 2_000_000) throw new Error("Die Tabelle ist zu groß.");
+    const full = Array.from(row, (x) => (x === undefined ? null : x));
+    for (let i = 0; i < times; i++) grid.push(full);
+  }
+  return toTable(grid, tables.map((t) => t.name));
+}
+
 export async function readTableFile(file: File, sheet?: string): Promise<Table> {
   const lower = file.name.toLowerCase();
   const buf = await file.arrayBuffer();
   if (lower.endsWith(".csv")) return parseCsv(decodeCsv(buf));
   if (lower.endsWith(".xlsx")) return parseXlsx(buf, sheet);
-  throw new Error("Ohne Verbindung lassen sich .xlsx und .csv lesen (.xls braucht den Server).");
+  if (lower.endsWith(".ods")) return parseOds(buf, sheet);
+  throw new Error("Ohne Verbindung lassen sich .xlsx, .ods und .csv lesen (.xls braucht den Server).");
 }

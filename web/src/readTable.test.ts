@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseCsv, parseXlsx } from "./readTable";
+import { parseCsv, parseOds, parseXlsx } from "./readTable";
 import { buildXlsx } from "./xlsx";
 
 const bytes = (u: Uint8Array) => u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer;
@@ -39,5 +39,23 @@ describe("XLSX lesen", () => {
   });
   it("meldet Nicht-Excel-Dateien verständlich", async () => {
     await expect(parseXlsx(new TextEncoder().encode("kein zip").buffer as ArrayBuffer)).rejects.toThrow(/Excel-Datei/);
+  });
+});
+
+describe("ODS (LibreOffice)", () => {
+  const raw = readFileSync(new URL("./fixtures/probe.ods", import.meta.url));
+  const buf = () => raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer;
+
+  it("liest Werte, Formelergebnisse, Text mit = und Datum wie der Server", async () => {
+    const t = await parseOds(buf());
+    expect(t.sheets).toEqual(["Kabel", "Zweites Blatt"]);
+    expect(t.rows).toHaveLength(3);
+    expect(t.rows[0]).toMatchObject({ Kabel: "W-1", Länge: 20, Von: "=E05+SC15", Datum: 46085, Summe: 32.5, Bemerkung: "zwei  Leerzeichen\nzweite Zeile" });
+    expect(t.rows[1]).toMatchObject({ Länge: 12.5, Datum: null, Bemerkung: "Müller & <Co>" });
+    expect(t.rows[2]).toMatchObject({ Kabel: "W-3", Querschnitt: "12x1,5" });
+  });
+
+  it("liest das gewählte Blatt", async () => {
+    expect((await parseOds(buf(), "Zweites Blatt")).rows).toEqual([{ Kabel: "W-1", Wert: "x" }]);
   });
 });

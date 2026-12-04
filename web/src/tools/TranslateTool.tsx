@@ -177,7 +177,7 @@ export function TranslateTool({ backend, datasetId, name, projectId, columns, se
     const src = fileTable
       ? { columns: fileTable.columns, rows: fileTable.rows.map((r, i) => ({ id: i, data: r })) }
       : ref?.kind === "dataset" ? localLists.find((l) => l.id === ref.dataset_id) : undefined;
-    if (!src) throw new TranslateError("Ohne Verbindung sind Listen dieses Projekts (auf diesem Gerät gespeichert) oder eine direkt gewählte .xlsx/.csv-Datei als Quelle möglich.");
+    if (!src) throw new TranslateError("Ohne Verbindung sind Listen dieses Projekts (auf diesem Gerät gespeichert) oder eine direkt gewählte .xlsx/.ods/.csv-Datei als Quelle möglich.");
     const options = { key_a: cfg.key_a, key_b: cfg.key_b, ignore_case: cfg.ignore_case, ignore_separators: cfg.ignore_separators,
       duplicates: cfg.duplicates, mappings: cfg.mappings.map((m) => ({ ...m, target: m.target.trim() })) };
     validate(options, columns, src.columns);
@@ -358,7 +358,7 @@ export function TranslateTool({ backend, datasetId, name, projectId, columns, se
   return (
     <div className="tool">
       <Notice error={error} />
-      {backend.local && <div className="banner">Datei ohne Projekt: Wähle unten bei „Datei hochladen“ die zweite Tabelle (.xlsx oder .csv) von deinem Gerät – es wird nichts hochgeladen.</div>}
+      {backend.local && <div className="banner">Datei ohne Projekt: Wähle unten bei „Datei hochladen“ die zweite Tabelle (.xlsx, .ods oder .csv) von deinem Gerät – es wird nichts hochgeladen.</div>}
       {offline && !backend.local && <div className="banner">Ohne Verbindung: Quelle sind die auf diesem Gerät gespeicherten Listen dieses Projekts. Eintragen und Excel funktionieren; die Quelle darf auch eine hier gewählte .xlsx/.csv-Datei sein (unten „Datei hochladen“). Rückgängig braucht Verbindung.</div>}
       <TemplateBar tabId="translate" config={cfg} columns={columns} onApply={applyTemplate} />
 
@@ -384,8 +384,8 @@ export function TranslateTool({ backend, datasetId, name, projectId, columns, se
               </select>
             </label>
           )}
-          <div className="field">Datei hochladen (.xlsx, .xls, .csv)
-            <FileButton accept=".xlsx,.xls,.csv" disabled={progress !== null} onFiles={([f]) => void uploadSource(f)} />
+          <div className="field">Datei hochladen (.xlsx, .xls, .ods, .csv)
+            <FileButton accept=".xlsx,.xls,.ods,.csv" disabled={progress !== null} onFiles={([f]) => void uploadSource(f)} />
           </div>
           {progress !== null && <span><progress max={100} value={progress} /> {progress} %</span>}
         </div>

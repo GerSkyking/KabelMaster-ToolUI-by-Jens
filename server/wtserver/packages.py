@@ -34,7 +34,7 @@ PACKAGES: tuple[Package, ...] = (
     Package("highlight", "Farbmarkierung", "Treffer farbig markieren; Vorschau sowie Excel/PDF im Gerät.", "1.1.0", "full"),
     Package("kmk", "KMK", "Etiketten, Raster-Excel, Kontrollliste und PDF im Gerät; bis zu 4 gleiche Etiketten, danach Warnung. Das Abhaken „beschriftet“ trägt das Datum lokal ein und gleicht später ab.", "1.4.0", "full"),
     Package("cabinet", "Schrank-Erkennung", "Schränke erkennen, ansehen und als Einzel- oder Sammeldatei (Excel/PDF) im Gerät exportieren.", "1.1.0", "full"),
-    Package("translate", "Übersetzer", "Werte aus einer zweiten Tabelle eintragen. Ohne Verbindung mit Listen des Projekts einer .xlsx/.csv-Datei von diesem Gerät oder einer früher online gewählten Server-Datei als Quelle.", "1.3.0", "full", light=False),
+    Package("translate", "Übersetzer", "Werte aus einer zweiten Tabelle eintragen. Ohne Verbindung mit Listen des Projekts einer .xlsx/.ods/.csv-Datei von diesem Gerät oder einer früher online gewählten Server-Datei als Quelle.", "1.3.0", "full", light=False),
     Package("overview", "Übersicht", "Fortschritt je Querschnitt, Prognose (auch in die Liste schreiben), Excel und Tagesbericht im Gerät.", "1.1.0", "full"),
 )
 

@@ -129,7 +129,7 @@ export function ProjectPage() {
 
   // Excel-Mappen mit mehreren Blättern: erst fragen, wie importiert werden soll
   const startImport = async (name: string) => {
-    if (!/\.xlsx?$/i.test(name)) return importFile(name);
+    if (!/\.(xlsx?|ods)$/i.test(name)) return importFile(name);
     setBusy(name);
     setError("");
     try {
@@ -244,7 +244,7 @@ export function ProjectPage() {
               <span className="file-name"><b>{f.name}</b> <span className="muted">{size(f.size)} · {stamp(f.modified)}</span></span>
               <span className="actions">
                   <button onClick={() => void download(`/api/projects/${id}/files/${encodeURIComponent(f.name)}`, f.name)}>Download</button>
-                  {editor && /\.xlsx?$/i.test(f.name) && (
+                  {editor && /\.(xlsx?|ods)$/i.test(f.name) && (
                     <button className="primary" disabled={busy !== ""} onClick={() => void startImport(f.name)}>
                       {busy === f.name ? "Importiere …" : f.imported ? "Nochmals als neue Liste importieren" : "Als Liste importieren"}
                     </button>
@@ -278,8 +278,8 @@ export function ProjectPage() {
                onDragLeave={() => setDragging(false)}
                onDrop={(e) => { e.preventDefault(); setDragging(false); void uploadFiles(Array.from(e.dataTransfer.files)); }}>
             <div className="dropzone-body">
-              <FileButton label="Dateien wählen …" multiple accept=".xlsx,.xls,.csv,.pdf" onFiles={(f) => void uploadFiles(f)} />
-              <span className="muted">oder hierher ziehen · .xlsx, .xls, .csv, .pdf</span>
+              <FileButton label="Dateien wählen …" multiple accept=".xlsx,.xls,.ods,.csv,.pdf" onFiles={(f) => void uploadFiles(f)} />
+              <span className="muted">oder hierher ziehen · .xlsx, .xls, .ods, .csv, .pdf</span>
             </div>
             {jobs.map((job, i) => {
               const pct = job.total ? Math.round((job.loaded / job.total) * 100) : 0;

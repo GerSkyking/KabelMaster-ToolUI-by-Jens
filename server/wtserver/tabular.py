@@ -11,7 +11,7 @@ import pandas as pd
 
 from wtserver import excel_styles
 from core.io.excel_reader import (
-    EmptyFileError, ExcelReader, ExcelReadError, _engine_for, _normalize_columns,
+    EmptyFileError, ExcelReader, ExcelReadError, _engine_for, _normalize_columns, source_for,
 )
 
 SHEET_COLUMN = "Blatt"  # Spalte mit dem Blattnamen, wenn alle Blätter einer Mappe zu einer Liste zusammengefasst werden
@@ -68,7 +68,7 @@ def sheet_names(path: Path) -> list[str]:
     if path.suffix.lower() == ".csv":
         return ["Tabelle"]
     try:
-        with pd.ExcelFile(path, engine=_engine_for(path)) as workbook:
+        with pd.ExcelFile(source_for(path), engine=_engine_for(path)) as workbook:
             return [str(name) for name in workbook.sheet_names]
     except Exception as exc:  # noqa: BLE001
         raise ExcelReadError(path, exc) from exc
@@ -84,7 +84,7 @@ def read_rows(path: Path, sheet: str | None = None) -> tuple[list[str], list[dic
         excel_styles.attach(rows, excel_styles.read_styles(path, None, len(rows)))
         return columns, rows
     try:
-        frame = pd.read_excel(path, sheet_name=sheet, header=0, engine=_engine_for(path), dtype=object)
+        frame = pd.read_excel(source_for(path), sheet_name=sheet, header=0, engine=_engine_for(path), dtype=object)
     except Exception as exc:  # noqa: BLE001
         raise ExcelReadError(path, exc) from exc
     if frame.shape[1] == 0:

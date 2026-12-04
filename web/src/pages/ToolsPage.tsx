@@ -81,7 +81,7 @@ export function ToolsPage() {
   useEffect(() => void load(), [load]);
 
   const open = async (file: File, table: Table) => {
-    const key = await createLocalList(file.name.replace(/\.(xlsx|csv)$/i, ""), table);
+    const key = await createLocalList(file.name.replace(/\.(xlsx|ods|csv)$/i, ""), table);
     navigate(`/tools/${key.slice(6)}?tab=${tab}`);
   };
   const choose = async (file: File | undefined, sheet?: string) => {
@@ -107,7 +107,7 @@ export function ToolsPage() {
       <section className="card">
         <h3>{label}</h3>
         <p className="muted">{HINTS[tab]}</p>
-        <FileButton primary wide label={busy ? "Datei wird gelesen …" : "Excel- oder CSV-Datei wählen"} accept=".xlsx,.csv" disabled={busy} onFiles={([f]) => void choose(f)} />
+        <FileButton primary wide label={busy ? "Datei wird gelesen …" : "Tabelle wählen (.xlsx, .ods, .csv)"} accept=".xlsx,.ods,.csv" disabled={busy} onFiles={([f]) => void choose(f)} />
         {pending && (
           <div className="inline-form">
             <span>Welches Blatt?</span>

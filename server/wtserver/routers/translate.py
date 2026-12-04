@@ -21,7 +21,7 @@ from wtserver.sync import apply_values
 
 router = APIRouter(prefix="/api/datasets/{dataset_id}/translate", tags=["translate"])
 
-SOURCE_FILES = (".xlsx", ".xls", ".csv")
+SOURCE_FILES = (".xlsx", ".xls", ".ods", ".csv")
 SOURCE_PREVIEW_ROWS = 12
 _cache: dict[tuple, tuple[list[str], list[dict[str, Any]]]] = {}
 
@@ -58,7 +58,7 @@ def _load_source(db: Session, user: User, dataset: Dataset, ref: SourceRef, sett
         return list(other.columns), [{c: r.data.get(c) for c in other.columns} for r in rows]
     path = project_file(settings, dataset.project, ref.file)
     if path.suffix.lower() not in SOURCE_FILES or not path.is_file():
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Quelldatei nicht gefunden (erlaubt: .xlsx, .xls, .csv).")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Quelldatei nicht gefunden (erlaubt: .xlsx, .xls, .ods, .csv).")
     stat = path.stat()
     key = (str(path), stat.st_mtime_ns, stat.st_size, ref.sheet)
     if key not in _cache:
