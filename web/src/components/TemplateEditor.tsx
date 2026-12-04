@@ -1,4 +1,5 @@
 // Vorlage direkt bearbeiten (ohne Datei): dieselben Bedienfelder wie im Werkzeug.
+import { RemoveButton } from "./Controls";
 import { useState } from "react";
 import type { LocalTemplate } from "../localTemplates";
 import { ColumnPanel, Config, OutputPanel, TermList, defaults } from "../tools/common";
@@ -30,7 +31,7 @@ function TranslateFields({ config, update }: { config: Config; update: (p: Confi
           <select aria-label="Art" value={m.mode} onChange={(e) => set(i, { mode: e.target.value })}>
             <option value="empty">nur leere</option><option value="overwrite">überschreiben</option>
           </select>
-          <button className="icon" aria-label="Zeile entfernen" onClick={() => update({ mappings: rows.filter((_, j) => j !== i) })}>✕</button>
+          <RemoveButton label="Zeile entfernen" onClick={() => update({ mappings: rows.filter((_, j) => j !== i) })} />
         </div>
       ))}
       <button onClick={() => update({ mappings: [...rows, { source: "", target: "", mode: "overwrite" }] })}>+ Spalte</button>

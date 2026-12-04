@@ -1,3 +1,4 @@
+import { FileButton } from "../components/Controls";
 import { useEffect, useMemo, useState } from "react";
 import { errorText, saveBlob, upload } from "../api";
 
@@ -38,9 +39,9 @@ function FileBox({ title, wb, hint, allSheets }: { title: string; wb: Workbook; 
     <fieldset className="card settings">
       <legend>{title}</legend>
       <div className="grid2">
-        <label>Excel-Datei (.xlsx)
-          <input type="file" accept=".xlsx" onChange={(e) => wb.setFile(e.target.files?.[0] ?? null)} />
-        </label>
+        <div className="field">Excel-Datei (.xlsx)
+          <FileButton accept=".xlsx" chosen={wb.file?.name ?? ""} onFiles={([f]) => wb.setFile(f)} />
+        </div>
         {wb.sheets.length > 0 && !allSheets && (
           <label>Blatt
             <select value={wb.sheet} onChange={(e) => wb.setSheet(e.target.value)}>

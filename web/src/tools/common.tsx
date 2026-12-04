@@ -1,4 +1,5 @@
 // Gemeinsame Bausteine der Werkzeug-Reiter (Konfiguration, Vorlagen, Tabellenvorschau, Export).
+import { RemoveButton } from "../components/Controls";
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ColumnResize } from "../components/PreviewPane";
 import { OfflineError, api, errorText, fetchFile, saveBlob } from "../api";
@@ -406,7 +407,7 @@ export function TermList({ terms, onChange, onPick, picked, counts }: {
             <input type="checkbox" aria-label={`${t.term} aktiv`} checked={t.enabled} onChange={(e) => onChange(terms.map((x, j) => (j === i ? { ...x, enabled: e.target.checked } : x)))} />
             <button className="link term-text" title={t.term} onClick={() => onPick?.(t.term)}>{t.term}</button>
             {counts && <span className="chip" title="Treffer">{counts[t.term] ?? 0}</span>}
-            <button className="icon" aria-label={`${t.term} entfernen`} onClick={() => onChange(terms.filter((_, j) => j !== i))}>✕</button>
+            <RemoveButton label={`${t.term} entfernen`} onClick={() => onChange(terms.filter((_, j) => j !== i))} />
           </li>
         ))}
       </ul>

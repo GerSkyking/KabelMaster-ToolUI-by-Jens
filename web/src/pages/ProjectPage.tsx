@@ -1,7 +1,8 @@
+import { FileButton } from "../components/Controls";
 import { Icon } from "../components/Icon";
 import { Menu } from "../components/Menu";
 import { confirmDialog, promptDialog } from "../dialog";
-import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { OfflineError, api, download, errorText, upload } from "../api";
 import { cachedProject } from "../projectCache";
@@ -112,11 +113,6 @@ export function ProjectPage() {
     if (ok) setMessage(ok === 1 ? "Datei hochgeladen." : `${ok} Dateien hochgeladen.`);
   };
 
-  const onPick = (e: ChangeEvent<HTMLInputElement>) => {
-    const picked = Array.from(e.target.files ?? []);
-    e.target.value = "";
-    void uploadFiles(picked);
-  };
 
   const importFile = (name: string, mode: "first" | "sheet" | "all" = "first", sheet = "") => {
     setBusy(name);
@@ -282,9 +278,7 @@ export function ProjectPage() {
                onDragLeave={() => setDragging(false)}
                onDrop={(e) => { e.preventDefault(); setDragging(false); void uploadFiles(Array.from(e.dataTransfer.files)); }}>
             <div className="dropzone-body">
-              <label className="button secondary-button">Dateien wählen …
-                <input type="file" multiple accept=".xlsx,.xls,.csv,.pdf" hidden onChange={onPick} />
-              </label>
+              <FileButton label="Dateien wählen …" multiple accept=".xlsx,.xls,.csv,.pdf" onFiles={(f) => void uploadFiles(f)} />
               <span className="muted">oder hierher ziehen · .xlsx, .xls, .csv, .pdf</span>
             </div>
             {jobs.map((job, i) => {
@@ -314,7 +308,7 @@ export function ProjectPage() {
           {members.map((m) => (
             <li key={m.user_id} className="item-row">
               <span className="item-title">{m.display_name || m.username} <span className="chip">{ROLE[m.role] ?? m.role}</span></span>
-              {owner && <span className="item-actions"><button className="danger" onClick={() => void run(() => api(`/api/projects/${id}/members/${m.user_id}`, { method: "DELETE" }))}>Entfernen</button></span>}
+              {owner && <span className="item-actions"><button className="danger" onClick={() => void confirmDialog(`„${m.display_name}“ aus dem Projekt entfernen?`, { ok: "Entfernen", danger: true }).then((yes): unknown => yes && run(() => api(`/api/projects/${id}/members/${m.user_id}`, { method: "DELETE" })))}>Entfernen</button></span>}
             </li>
           ))}
         </ul>
@@ -324,7 +318,7 @@ export function ProjectPage() {
             <select aria-label="Rolle im Projekt" value={memberRole} onChange={(e) => setMemberRole(e.target.value)}>
               <option value="viewer">Lesen</option><option value="editor">Bearbeiten</option><option value="bauleiter">Bauleiter</option><option value="owner">Besitzer</option>
             </select>
-            <button>Hinzufügen</button>
+            <button className="primary">Hinzufügen</button>
           </form>
         )}
       </section>}

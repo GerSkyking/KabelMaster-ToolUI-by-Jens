@@ -1,3 +1,4 @@
+import { FileButton } from "./Controls";
 import { useEffect, useState } from "react";
 import { api, errorText, upload } from "../api";
 import { datasetBackend, syncDataset } from "../sync";
@@ -113,9 +114,9 @@ export function UpdateFromFile({ datasetId, projectId, columns, onDone, onClose 
             {!files.length && <option value="">Keine Datei im Projekt</option>}
           </select>
         </label>
-        <label>Neue Version hochladen
-          <input type="file" accept=".xlsx,.xls,.csv" disabled={busy} onChange={(e) => { void onPick(e.target.files?.[0]); e.target.value = ""; }} />
-        </label>
+        <div className="field">Neue Version hochladen
+          <FileButton accept=".xlsx,.xls,.csv" disabled={busy} onFiles={([f]) => void onPick(f)} />
+        </div>
         {sheets.length > 1 && (
           <label>Blatt
             <select value={mode} onChange={(e) => { setMode(e.target.value); setPreview(null); }}>

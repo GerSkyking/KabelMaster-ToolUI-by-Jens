@@ -243,8 +243,10 @@ function AddRequest({ scope, projects, onAdded, onError }: {
             </ul>
           )}
         </div>
-        <input className="narrow" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} aria-label="Menge" />
-        <span className="muted">{picked?.unit ?? "Stk"}</span>
+        <span className="inline">
+          <input className="narrow" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} aria-label="Menge" />
+          <span className="muted">{picked?.unit ?? "Stk"}</span>
+        </span>
         <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Art">
           <option value="bringen">mitbringen</option><option value="pruefen">prüfen</option>
         </select>

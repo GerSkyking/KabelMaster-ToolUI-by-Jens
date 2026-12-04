@@ -1,3 +1,4 @@
+import { confirmDialog } from "../dialog";
 import { Menu } from "../components/Menu";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -74,7 +75,7 @@ function SharePanel({ datasetId }: { datasetId: number }) {
           <li key={s.id}>
             {s.label || `Link ${s.id}`} · {s.mode === "edit" ? "bearbeiten" : "ansehen"} · bis {new Date(s.expires_at).toLocaleString("de-DE")}
             {s.revoked ? <span className="chip">widerrufen</span> :
-              <button className="danger" onClick={async () => { await api(`/api/datasets/${datasetId}/shares/${s.id}`, { method: "DELETE" }); await load(); }}>Widerrufen</button>}
+              <button className="danger" onClick={async () => { if (!(await confirmDialog("Diesen Link widerrufen? Er funktioniert danach nicht mehr.", { ok: "Widerrufen", danger: true }))) return; await api(`/api/datasets/${datasetId}/shares/${s.id}`, { method: "DELETE" }); await load(); }}>Widerrufen</button>}
           </li>
         ))}
       </ul>

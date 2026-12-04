@@ -1,4 +1,5 @@
 // „Werkzeuge“: alle Reiter ohne Projekt – Datei vom Gerät wählen, sofort arbeiten; nichts wird hochgeladen.
+import { FileButton } from "../components/Controls";
 import { confirmDialog } from "../dialog";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -106,9 +107,7 @@ export function ToolsPage() {
       <section className="card">
         <h3>{label}</h3>
         <p className="muted">{HINTS[tab]}</p>
-        <label className="button upload-inline wide-button">{busy ? "Datei wird gelesen …" : "Excel- oder CSV-Datei wählen"}
-          <input type="file" accept=".xlsx,.csv" hidden disabled={busy} onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ""; }} />
-        </label>
+        <FileButton primary wide label={busy ? "Datei wird gelesen …" : "Excel- oder CSV-Datei wählen"} accept=".xlsx,.csv" disabled={busy} onFiles={([f]) => void choose(f)} />
         {pending && (
           <div className="inline-form">
             <span>Welches Blatt?</span>

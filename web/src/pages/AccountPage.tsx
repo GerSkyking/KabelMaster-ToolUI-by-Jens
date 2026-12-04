@@ -1,3 +1,4 @@
+import { confirmDialog } from "../dialog";
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
 import { useAuth } from "../auth";
@@ -55,7 +56,7 @@ export function AccountPage() {
         <p className="muted">Ein Key gibt dieselben Rechte wie dein Konto. Senden als Header <code>X-API-Key</code>. Der Schlüssel wird nur einmal angezeigt.</p>
         <form onSubmit={createKey} className="inline-form">
           <input aria-label="Name des API-Keys" placeholder="Name (z. B. Büro-PC)" value={name} onChange={(e) => setName(e.target.value)} required />
-          <input type="number" min={1} aria-label="Gültigkeit in Tagen" placeholder="Gültig (Tage, leer = unbegrenzt)" value={days} onChange={(e) => setDays(e.target.value)} />
+          <input type="number" className="days" min={1} aria-label="Gültigkeit in Tagen (leer = unbegrenzt)" title="Leer = unbegrenzt gültig" placeholder="Tage gültig (optional)" value={days} onChange={(e) => setDays(e.target.value)} />
           <button className="primary">Key erstellen</button>
         </form>
         {fresh && <p className="ok">Neuer Key: <input aria-label="Neuer API-Key" readOnly className="wide" value={fresh} onFocus={(e) => e.target.select()} /> <button onClick={() => void navigator.clipboard?.writeText(fresh)}>Kopieren</button></p>}
@@ -67,7 +68,7 @@ export function AccountPage() {
                 <td>{k.name}</td><td><code>{k.prefix}…</code></td>
                 <td>{k.last_used_at ? new Date(k.last_used_at).toLocaleString("de-DE") : "nie"}</td>
                 <td>{k.expires_at ? new Date(k.expires_at).toLocaleDateString("de-DE") : "–"}</td>
-                <td>{k.revoked ? "widerrufen" : <button className="danger" onClick={async () => { await api(`/api/api-keys/${k.id}`, { method: "DELETE" }); await load(); }}>Widerrufen</button>}</td>
+                <td>{k.revoked ? "widerrufen" : <button className="danger" onClick={async () => { if (!(await confirmDialog(`API-Key „${k.name}“ widerrufen? Programme, die ihn nutzen, verlieren den Zugriff.`, { ok: "Widerrufen", danger: true }))) return; await api(`/api/api-keys/${k.id}`, { method: "DELETE" }); await load(); }}>Widerrufen</button>}</td>
               </tr>
             ))}
           </tbody>
@@ -80,7 +81,7 @@ export function AccountPage() {
           <form onSubmit={changePassword} className="inline-form">
             <input type="password" aria-label="Aktuelles Passwort" placeholder="Aktuelles Passwort" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
             <input type="password" aria-label="Neues Passwort" placeholder="Neues Passwort (min. 10 Zeichen)" autoComplete="new-password" minLength={10} value={next} onChange={(e) => setNext(e.target.value)} required />
-            <button>Ändern</button>
+            <button className="primary">Ändern</button>
           </form>
         </section>
       )}

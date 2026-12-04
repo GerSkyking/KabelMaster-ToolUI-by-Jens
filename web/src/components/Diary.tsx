@@ -1,6 +1,7 @@
 /** Bautagebuch im Projekt (nur Bauleitung): Liste der Berichte, Tagesblatt und Stammdaten. Welche Ansicht offen ist,
  * steht in der Adresse (?bericht=neu | stamm | <Nummer in der Datenbank>), damit „Zurück“ und Neuladen funktionieren.
  * Ungespeicherte Eingaben bleiben auf dem Gerät, bis der Server sie angenommen hat. */
+import { FileButton, RemoveButton } from "./Controls";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { OfflineError, api, download, errorText, upload } from "../api";
@@ -395,7 +396,7 @@ function Editor({ projectId, owner, view, open }: Props & { view: string; open: 
                   {FUNCTIONS.map((fn) => <option key={fn}>{fn}</option>)}
                 </select>
                 <label>Std. <input inputMode="decimal" value={p.hours} onChange={(e) => setPerson(i, { hours: e.target.value })} /></label>
-                <button type="button" className="ghost" aria-label={`${personName(p)} entfernen`} title="Entfernen" onClick={() => set({ persons: form.persons.filter((_, n) => n !== i) })}>✕</button>
+                <RemoveButton label={`${personName(p)} entfernen`} onClick={() => set({ persons: form.persons.filter((_, n) => n !== i) })} />
               </li>
             ))}
           </ul>
@@ -463,11 +464,7 @@ function Editor({ projectId, owner, view, open }: Props & { view: string; open: 
         {!closed && (
           <div className="inline-form">
             <input aria-label="Bildunterschrift" placeholder="Bildunterschrift (optional)" maxLength={200} value={caption} onChange={(e) => setCaption(e.target.value)} />
-            <label className="button secondary-button">
-              Foto hinzufügen
-              <input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp" multiple disabled={busy}
-                     onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ""; void addPhotos(files); }} />
-            </label>
+            <FileButton label="Foto hinzufügen" multiple accept="image/jpeg,image/png,image/webp" disabled={busy} onFiles={(f) => void addPhotos(f)} />
           </div>
         )}
         {closed && !report?.photo_list.length && <p className="muted">Keine Fotos.</p>}
@@ -571,7 +568,7 @@ function Settings({ projectId, open }: { projectId: string; open: Open }) {
               <select aria-label="Funktion" value={p.function} onChange={(e) => setPerson(i, { function: e.target.value })}>
                 {FUNCTIONS.map((fn) => <option key={fn}>{fn}</option>)}
               </select>
-              <button type="button" className="ghost" aria-label={`${personName(p) || "Zeile"} entfernen`} title="Entfernen" onClick={() => set({ persons: config.persons.filter((_, n) => n !== i) })}>✕</button>
+              <RemoveButton label={`${personName(p) || "Zeile"} entfernen`} onClick={() => set({ persons: config.persons.filter((_, n) => n !== i) })} />
             </li>
           ))}
         </ul>
@@ -585,7 +582,7 @@ function Settings({ projectId, open }: { projectId: string; open: Open }) {
             : "Noch keine Vorlage: PDF geht trotzdem, Excel erst nach dem Hochladen."}
         </p>
         {template?.can_upload
-          ? <label>Bautagebuch_Vorlage.xlsx hochladen <input type="file" accept=".xlsx" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadTemplate(f); }} /></label>
+          ? <FileButton label="Bautagebuch_Vorlage.xlsx hochladen" accept=".xlsx" onFiles={([f]) => void uploadTemplate(f)} />
           : <p className="muted">Hochladen kann die Vorlage ein Administrator.</p>}
       </section>
 

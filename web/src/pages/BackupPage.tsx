@@ -1,3 +1,4 @@
+import { FileButton } from "../components/Controls";
 import { confirmDialog } from "../dialog";
 import { useCallback, useEffect, useState } from "react";
 import { discardAction, flushActions, listActions, retryAction } from "../actions";
@@ -135,9 +136,7 @@ export function BackupPage() {
         <h3>Sicherung von Hand</h3>
         <div className="inline-form">
           <button disabled={busy} onClick={() => void download()}>Sicherung herunterladen</button>
-          <label className="upload-inline button">Sicherung einspielen …
-            <input type="file" accept=".json,application/json" hidden onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} />
-          </label>
+          <FileButton label="Sicherung einspielen …" accept=".json,application/json" disabled={busy} onFiles={([f]) => void upload(f)} />
           <button disabled={busy} title="Falls die Warteschlange beschädigt wurde: nicht abgeglichene Eintragungen aus dem Journal neu vormerken" onClick={() => void fromJournal()}>Aus Journal wiederherstellen</button>
         </div>
         <p className="muted">Eine Sicherung enthält alle noch nicht abgeglichenen Daten, deine Werkzeug-Dateien (ohne Projekt) und die Vorlagen auf diesem Gerät. Einspielen ergänzt nur und überschreibt nichts Neueres; es ist gefahrlos mehrfach möglich.</p>

@@ -1,5 +1,6 @@
 // Vorlagen laden und speichern - in Projekten und Werkzeugen gleich: "nur für mich" oder "für alle", auch ohne Verbindung.
 // Oben immer "aktuelle Einstellungen speichern" (auch wenn es noch keine Vorlage gibt), darunter die vorhandenen.
+import { FileButton } from "../components/Controls";
 import { confirmDialog } from "../dialog";
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
@@ -134,7 +135,7 @@ export function TemplateBar({ tabId, config, columns, onApply }: { tabId: string
           <button disabled={!current || !canEdit(current)} onClick={() => void overwrite()} title="Nur Besitzer oder Admin">Überschreiben</button>
           <button className="danger" disabled={!current || !canEdit(current)} onClick={() => void remove()}>Löschen</button>
           <button onClick={() => saveBlob({ blob: new Blob([JSON.stringify(payload(current?.name ?? "Vorlage"), null, 2)], { type: "application/json" }), filename: `${current?.name ?? "Vorlage"}.json` })}>JSON-Export</button>
-          <label className="button secondary-button">JSON-Import<input type="file" accept=".json" hidden onChange={(e) => { importJson(e.target.files?.[0]); e.target.value = ""; }} /></label>
+          <FileButton label="JSON-Import" accept=".json" onFiles={([f]) => importJson(f)} />
         </div>
       </div>
       {current?.error && <p className="error">Nicht übertragen: {current.error}</p>}

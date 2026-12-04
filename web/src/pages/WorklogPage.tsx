@@ -245,7 +245,7 @@ export function WorklogPage() {
       {team && <h2 className="log-section no-print">Tagesberichte der Mannschaft <small className="muted">Grundlage für die Tagesleistung</small></h2>}
 
       <form className="card log-form no-print" onSubmit={(e) => void submit(e)}>
-        <h2>{team ? "Eintrag ins Bautagebuch" : "Was hast du geschafft?"}</h2>
+        <h2>{team ? "Eintrag für die Mannschaft" : "Was hast du geschafft?"}</h2>
         <div className="inline-form">
           {!inProject && (
             <label>Projekt

@@ -98,7 +98,13 @@ button.link, .link { height: auto; min-height: 28px; padding: 0 var(--s1); backg
 button.link:hover:not(:disabled) { text-decoration: underline; }
 button.icon { width: var(--h); min-width: var(--h); padding: 0; flex: none; }
 .wide-button { width: 100%; margin: var(--s2) 0 0; }
-.upload-inline { cursor: pointer; }
+/* Datei wählen (components/Controls.tsx) und Zeile entfernen */
+.file-button { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: var(--s2); min-width: 0; }
+.file-button.wide { display: flex; }
+.file-chosen { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.field { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); font-size: var(--fs-sm); color: var(--muted); min-width: 0; }
+button.icon.remove { background: transparent; border-color: transparent; color: var(--muted); }
+button.icon.remove:hover:not(:disabled) { color: var(--error); background: var(--hover); border-color: transparent; }
 
 /* ---- Steuerelemente: Felder ---- */
 input, select, textarea { font: inherit; font-size: var(--fs-ui); color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-s); max-width: 100%; }
@@ -108,6 +114,7 @@ textarea { padding: var(--s2) 10px; min-height: calc(var(--h) * 2); line-height:
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.85; }
 input[type="number"] { max-width: 120px; }
+input[type="number"].days { width: 220px; max-width: 100%; }
 input[type="range"] { accent-color: var(--accent); }
 input[type="color"] { width: var(--h); height: var(--h); padding: 3px; flex: none; cursor: pointer; }
 input.narrow { width: 90px; } input.wide { width: min(100%, 420px); }
@@ -651,6 +658,11 @@ mark.mention { background: color-mix(in srgb, var(--accent) 22%, transparent); c
   .date-range > label { flex: 1 1 150px; }
   .date-range input { flex: 1; width: 0; }
   .inline-form > label:not(.check) > input.narrow { flex: none; width: 110px; }
+  /* Muster (Schrank-Erkennung): Haken und Feld in einer Zeile */
+  .inline-form.pattern-row > input.narrow:not([type="checkbox"]) { flex: 1 1 110px; width: auto; }
+  .inline-form.pattern-row { padding-bottom: var(--s2); border-bottom: 1px solid var(--line-soft); }
+  /* Tabellen werden seitlich geschoben: Aktionen nebeneinander statt eine hohe Zeile */
+  .table-wrap td.actions { flex-wrap: nowrap; }
   .project-head select { font-size: var(--fs-md); flex: 1; }
   .project-nav a { padding: 0 10px; }
   .form-actions > button.primary { flex: 1 1 100%; }
