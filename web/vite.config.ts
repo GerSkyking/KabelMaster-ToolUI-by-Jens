@@ -34,7 +34,11 @@ export default defineConfig({
       },
     }),
   ],
-  build: { rollupOptions: { output: { manualChunks: { vendor: ["react", "react-dom", "react-router-dom", "idb"] } } } },
+  build: {
+    // Ältere Tablets und Handys weiter unterstützen (Vite 8 würde sonst z. B. Safari erst ab 16.4 bedienen)
+    target: ["es2020", "edge88", "firefox78", "chrome87", "safari14"],
+    rolldownOptions: { output: { codeSplitting: { groups: [{ name: "vendor", test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler|idb)[\\/]/ }] } } },
+  },
   server: { proxy: { "/api": "http://localhost:8000" } },
   test: { environment: "node", include: ["src/**/*.test.ts"] },
 });
