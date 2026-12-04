@@ -9,7 +9,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from wtserver import audit, ldap_auth
+from wtserver import audit, ldap_auth, store, totp, two_factor
 from wtserver.accounts import provision_external
 from wtserver.config import Settings, get_settings
 from wtserver.db import get_db
@@ -20,6 +20,7 @@ from wtserver.security import (
     current_user,
     find_user_by_name,
     hash_password,
+    sha256,
     throttle,
     verify_password,
 )
@@ -62,6 +63,7 @@ def user_payload(user: User) -> dict:
         "email": user.email,
         "role": user.role,
         "provider": user.provider,
+        "totp": bool(user.totp_enabled),
     }
 
 
@@ -80,6 +82,11 @@ def set_session_cookie(response: Response, user: User, settings: Settings) -> No
 class LoginBody(BaseModel):
     username: str
     password: str
+    code: str = ""  # Zwei-Faktor-Code oder Wiederherstellungscode
+
+
+class CodeBody(BaseModel):
+    code: str
 
 
 class PasswordBody(BaseModel):
@@ -129,6 +136,16 @@ def login(
         db.commit()
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Benutzername oder Passwort falsch.")
 
+    if user.totp_enabled:
+        if not body.code.strip():
+            db.commit()
+            return {"totp_required": True}  # Passwort stimmt, es fehlt der Code - noch keine Sitzung
+        if not two_factor.check(user, body.code, settings):
+            throttle.fail(ip, username)
+            audit.record(db, request, "login_failed", user, detail={"reason": "totp"})
+            db.commit()
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Der Code ist falsch oder abgelaufen.")
+
     throttle.reset(ip, username)
     user.last_login_at = utcnow()
     audit.record(db, request, "login", user, detail={"provider": user.provider})
@@ -167,6 +184,59 @@ def change_password(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Das neue Passwort muss mindestens 10 Zeichen lang sein.")
     user.password_hash = hash_password(body.new_password)
     audit.record(db, request, "password_changed", user)
+    db.commit()
+    return {"ok": True}
+
+
+# ---- Zwei-Faktor-Anmeldung (für Konten, die sich hier mit Passwort anmelden) ----
+
+def _password_account(request: Request, user: User) -> None:
+    if getattr(request.state, "auth_method", "") != "session":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Das geht nur angemeldet in der App.")
+    if user.provider not in ("local", "ldap"):
+        raise HTTPException(400, "Die Zwei-Faktor-Anmeldung richtest du beim Anmeldedienst ein.")
+
+
+@router.post("/2fa/setup")
+def totp_setup(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db),
+               settings: Settings = Depends(get_settings)) -> dict:
+    _password_account(request, user)
+    if user.totp_enabled:
+        raise HTTPException(409, "Die Zwei-Faktor-Anmeldung ist schon eingerichtet.")
+    secret = totp.new_secret()
+    user.totp_secret, user.totp_last = store.encrypt(settings, secret), 0
+    db.commit()
+    return {"secret": secret, "uri": totp.uri(secret, user.username)}
+
+
+@router.post("/2fa/enable")
+def totp_enable(body: CodeBody, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db),
+                settings: Settings = Depends(get_settings)) -> dict:
+    _password_account(request, user)
+    secret = store.decrypt(settings, user.totp_secret)
+    counter = totp.verify(secret, body.code) if secret and not user.totp_enabled else None
+    if counter is None:
+        raise HTTPException(400, "Der Code passt nicht. Stimmt die Uhrzeit auf dem Handy?")
+    codes = totp.recovery_codes()
+    user.totp_enabled, user.totp_last = True, counter
+    user.totp_recovery = [sha256(c) for c in codes]
+    audit.record(db, request, "totp_enabled", user)
+    db.commit()
+    return {"recovery_codes": codes}  # nur jetzt sichtbar
+
+
+@router.post("/2fa/disable")
+def totp_disable(body: CodeBody, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db),
+                 settings: Settings = Depends(get_settings)) -> dict:
+    _password_account(request, user)
+    ip = audit.client_ip(request)
+    if throttle.blocked(ip, user.username):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Zu viele Fehlversuche. Bitte später erneut versuchen.")
+    if not user.totp_enabled or not two_factor.check(user, body.code, settings):
+        throttle.fail(ip, user.username)
+        raise HTTPException(400, "Der Code ist falsch oder abgelaufen.")
+    two_factor.reset(user)
+    audit.record(db, request, "totp_disabled", user)
     db.commit()
     return {"ok": True}
 

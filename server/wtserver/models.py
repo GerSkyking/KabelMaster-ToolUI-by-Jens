@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, true
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, false, text, true
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -33,6 +33,11 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Zwei-Faktor-Anmeldung (TOTP): Geheimnis verschlüsselt, Wiederherstellungscodes nur als Hash
+    totp_secret: Mapped[str] = mapped_column(String(255), default="", server_default="")
+    totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    totp_recovery: Mapped[list | None] = mapped_column(JsonType, nullable=True)
+    totp_last: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))  # kein Code zweimal
 
 
 class Project(Base):
@@ -42,6 +47,9 @@ class Project(Base):
     slug: Mapped[str] = mapped_column(String(80), unique=True, index=True)  # Name des Arbeitsverzeichnisses
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="")
+    site_address: Mapped[str] = mapped_column(String(300), default="", server_default="")  # für die Navigation
+    hotel_name: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    hotel_address: Mapped[str] = mapped_column(String(300), default="", server_default="")
     seq: Mapped[int] = mapped_column(Integer, default=0)  # Änderungs-Zähler für die Synchronisation
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -328,6 +336,9 @@ class DiaryConfig(Base):
     site2: Mapped[str] = mapped_column(String(200), default="")
     default_hours: Mapped[float] = mapped_column(Float, default=8.0)
     persons: Mapped[list] = mapped_column(JsonType, default=list)  # [{first, last, function}]
+    weather_place: Mapped[str] = mapped_column(String(120), default="", server_default="")  # Ort/PLZ für den Wettervorschlag
+    reminder: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())  # an fehlende Berichte erinnern
+    skipped_days: Mapped[list | None] = mapped_column(JsonType, nullable=True)  # Tage ohne Baustellenbetrieb
 
 
 class DiaryReport(Base):
@@ -340,6 +351,7 @@ class DiaryReport(Base):
     number: Mapped[int] = mapped_column(Integer)
     day: Mapped[str] = mapped_column(String(10), index=True)  # JJJJ-MM-TT
     data: Mapped[dict] = mapped_column(JsonType, default=dict)
+    signatures: Mapped[dict | None] = mapped_column(JsonType, nullable=True)  # {rolle: {name, image, at}}
     closed: Mapped[bool] = mapped_column(Boolean, default=False)
     closed_by: Mapped[str] = mapped_column(String(255), default="")
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -390,3 +402,108 @@ class CalendarFeed(Base):
     fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     error: Mapped[str] = mapped_column(String(300), default="")
     created_by: Mapped[str] = mapped_column(String(150), default="")
+
+
+class AppSetting(Base):
+    """In der Oberfläche änderbare Server-Einstellungen (z. B. zweites Sicherungsziel)."""
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[Any] = mapped_column(JsonType, default=dict)
+
+
+class Defect(Base):
+    """Mangel auf der Baustelle mit Status und Termin."""
+    __tablename__ = "defects"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(Integer, index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="")
+    place: Mapped[str] = mapped_column(String(200), default="")
+    assignee: Mapped[str] = mapped_column(String(150), default="")  # Benutzername, optional
+    status: Mapped[str] = mapped_column(String(12), default="offen", index=True)  # offen | arbeit | erledigt
+    due: Mapped[str] = mapped_column(String(10), default="")
+    created_by: Mapped[str] = mapped_column(String(150), default="")
+    updated_by: Mapped[str] = mapped_column(String(150), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class Snippet(Base):
+    """Textbaustein für wiederkehrende Tätigkeiten; ``shared`` = für alle sichtbar."""
+    __tablename__ = "snippets"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(Integer, index=True)
+    owner_name: Mapped[str] = mapped_column(String(150), default="")
+    text: Mapped[str] = mapped_column(String(500))
+    shared: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class Attachment(Base):
+    """Foto an einem Kabel oder Schrank. Zugeordnet über die Bezeichnung, damit es neue Importe überlebt."""
+    __tablename__ = "attachments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(Integer, index=True)
+    kind: Mapped[str] = mapped_column(String(10))  # kabel | schrank
+    ref: Mapped[str] = mapped_column(String(200), index=True)
+    filename: Mapped[str] = mapped_column(String(80))
+    caption: Mapped[str] = mapped_column(String(200), default="")
+    created_by: Mapped[str] = mapped_column(String(150), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Drum(Base):
+    """Kabeltrommel: Anfangslänge, Standort; der Rest ergibt sich aus den Abzügen."""
+    __tablename__ = "drums"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(Integer, index=True)
+    label: Mapped[str] = mapped_column(String(100))
+    cable_type: Mapped[str] = mapped_column(String(150), default="")
+    length: Mapped[float] = mapped_column(Float, default=0)
+    location: Mapped[str] = mapped_column(String(10), default="baustelle")  # baustelle | lager | leer
+    note: Mapped[str] = mapped_column(String(500), default="")
+    created_by: Mapped[str] = mapped_column(String(150), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class DrumPull(Base):
+    """Von einer Trommel abgezogene Länge, wahlweise mit Kabelnummer."""
+    __tablename__ = "drum_pulls"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    drum_id: Mapped[int] = mapped_column(Integer, index=True)
+    cable_no: Mapped[str] = mapped_column(String(200), default="")
+    length: Mapped[float] = mapped_column(Float, default=0)
+    by: Mapped[str] = mapped_column(String(150), default="")
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CableTest(Base):
+    """Prüfliste: ein Kabel (nach Nummer), das geprüft werden soll bzw. wurde."""
+    __tablename__ = "cable_tests"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(Integer, index=True)
+    cable_no: Mapped[str] = mapped_column(String(200), index=True)
+    result: Mapped[str] = mapped_column(String(10), default="offen")  # offen | ok | fehler
+    note: Mapped[str] = mapped_column(String(500), default="")
+    tested_by: Mapped[str] = mapped_column(String(150), default="")
+    tested_on: Mapped[str] = mapped_column(String(10), default="")
+    created_by: Mapped[str] = mapped_column(String(150), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PushSubscription(Base):
+    """Ein Gerät, das Benachrichtigungen erhalten möchte (Web Push)."""
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    endpoint: Mapped[str] = mapped_column(String(1000), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

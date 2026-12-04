@@ -1,3 +1,6 @@
+import { Link } from "react-router-dom";
+import { FormatCard, PushCard, TwoFactorCard } from "../components/AccountExtras";
+import { APP_VERSION } from "../changelog";
 import { confirmDialog } from "../dialog";
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
@@ -51,6 +54,10 @@ export function AccountPage() {
       {message && <p className="ok">{message}</p>}
       {error && <p className="error">{error}</p>}
 
+      <TwoFactorCard />
+      <PushCard />
+      <FormatCard />
+
       <section className="card">
         <h2>API-Keys (Windows-App / Skripte)</h2>
         <p className="muted">Ein Key gibt dieselben Rechte wie dein Konto. Senden als Header <code>X-API-Key</code>. Der Schlüssel wird nur einmal angezeigt.</p>
@@ -85,6 +92,7 @@ export function AccountPage() {
           </form>
         </section>
       )}
+      <p className="muted small">Version {APP_VERSION} · <Link to="/neu">Was ist neu</Link></p>
     </div>
   );
 }

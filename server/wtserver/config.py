@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     backup_keep: int = 14  # Anzahl automatischer Sicherungen
     backup_include_files: bool = False  # Excel-Dateien aus den Projektordnern mitsichern
 
+    # Erinnerung per Benachrichtigung (werktags ab dieser Uhrzeit, Zeitzone TIMEZONE)
+    reminder_time: str = "07:30"
+
     # Bootstrap-Admin (wird beim Start angelegt, falls noch kein Benutzer existiert)
     admin_username: str = "admin"
     admin_password: str = ""
@@ -56,6 +59,12 @@ class Settings(BaseSettings):
     oidc_scopes: str = "openid profile email"
     oidc_groups_claim: str = "groups"
     oidc_admin_group: str = ""
+
+    # Personenvorschläge aus Authentik (OIDC selbst liefert keine Benutzerliste)
+    authentik_url: str = ""  # z. B. https://auth.example.org
+    authentik_token: str = ""  # API-Token eines Dienstkontos mit dem Recht "Can view User"
+    authentik_group: str = ""  # nur Mitglieder dieser Gruppe vorschlagen (leer = alle aktiven Benutzer)
+    authentik_subject: str = "hashed_user_id"  # wie "Subject mode" im OIDC-Provider
 
     # Generisches OAuth2 (z. B. GitHub, Gitea): Userinfo-Endpunkt liefert die Identität
     oauth2_name: str = "OAuth2"

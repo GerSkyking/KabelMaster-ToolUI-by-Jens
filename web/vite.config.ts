@@ -28,6 +28,7 @@ export default defineConfig({
       workbox: {
         // App-Shell offline verfÃ¼gbar; API-Aufrufe laufen nie Ã¼ber den Cache (Offline-Daten liegen in IndexedDB)
         navigateFallback: "/index.html",
+        importScripts: ["push-sw.js"], // Benachrichtigungen empfangen
         navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ["**/*.{js,css,html,svg,png,webmanifest}"],
       },

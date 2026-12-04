@@ -31,7 +31,7 @@ def test_light_edition_has_no_planning_routes() -> None:
         from wtserver.main import app
         paths = set(app.openapi()["paths"])
         assert "/api/edition" in paths and "/api/datasets/{dataset_id}/tools/{tool}/preview" in paths
-        assert not any(p.startswith(("/api/shop", "/api/board", "/api/worklog", "/api/schedule", "/api/backups")) for p in paths), paths
+        assert not any(p.startswith(("/api/shop", "/api/board", "/api/worklog", "/api/schedule", "/api/admin/backups", "/api/defects", "/api/cables")) for p in paths), paths
         print("light-ok")
     """)
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,

@@ -1,10 +1,13 @@
 """Bautagebuch als Excel (in die hochgeladene Firmenvorlage) und als PDF.
 
+Unterschriften erscheinen nur im PDF.
+
 Excel: Die Werte werden direkt in das XML der Vorlage geschrieben, damit Logo, Wetter-Kästchen, Formeln und Blattschutz
 erhalten bleiben (openpyxl würde die Kästchen und Teile der Formatierung verlieren). Eingaben landen als reiner Text in
 den Zellen, nie als Formel. Die Vorlage selbst gehört nicht ins Repository; sie wird in der App hochgeladen."""
 from __future__ import annotations
 
+import base64
 import io
 import posixpath
 import re
@@ -530,11 +533,20 @@ def build_pdf(report: dict, logo: bytes | None = None, photos: list[tuple[Path, 
     page.room(66)
     y = page.y - 62
     signed = f"{report['closed_by']}, {de_date(report['closed_day'])}" if report.get("closed_by") else ""
-    for x, label, caption, value in ((_LEFT, "Aufgestellt:", "Datum, Unterschrift Bauleiter/AN", signed),
-                                     (_LEFT + half, "Erhalten:", "Datum, Unterschrift Bauleiter/AG", "")):
+    signatures = report.get("signatures") or {}
+    for x, role, label, caption, value in ((_LEFT, "an", "Aufgestellt:", "Datum, Unterschrift Bauleiter/AN", signed),
+                                           (_LEFT + half, "ag", "Erhalten:", "Datum, Unterschrift Bauleiter/AG", "")):
         c.rect(x, y, half, 62)
         c.setFont(_BOLD, 9)
         c.drawString(x + 5, y + 50, label)
+        mark = signatures.get(role)
+        if mark:
+            value = f"{mark['name']}, {de_date(mark['day'])}"
+            try:
+                picture = ImageReader(io.BytesIO(base64.b64decode(mark["image"].split(",", 1)[1])))
+                c.drawImage(picture, x + 70, y + 29, half - 80, 31, preserveAspectRatio=True, anchor="c", mask="auto")
+            except Exception:  # noqa: BLE001 - der Name steht trotzdem da
+                pass
         c.setFont(_FONT, 9.5)
         c.drawString(x + 5, y + 20, _fit(value, half - 10, 9.5))
         c.line(x + 5, y + 15, x + half - 5, y + 15)

@@ -87,7 +87,12 @@ export function CableView({ backend, actions, exportItems }: { backend: Backend;
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const viewKey = `cable-view:${backend.key}`;
-  const initialView = useMemo(() => loadView(viewKey), [viewKey]);
+  const initialView = useMemo(() => {
+    const view = loadView(viewKey);
+    // Aus Suche oder Kabelseite (?q=W-12): genau danach filtern, andere Filter für diesen Besuch aus
+    const wanted = new URLSearchParams(window.location.search).get("q");
+    return wanted ? { ...view, query: wanted, filter: "all" as const, sections: null, targets: null } : view;
+  }, [viewKey]);
   const [filter, setFilter] = useState<Filter>(initialView.filter);
   const [query, setQuery] = useState(initialView.query);
   const [showSettings, setShowSettings] = useState(false);

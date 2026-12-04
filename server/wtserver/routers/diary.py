@@ -5,24 +5,25 @@ Stunden. Beim Speichern werden PDF und (mit Vorlage) Excel zusätzlich im Projek
 ``bautagebuch/<Jahr>/KW<ww>/`` abgelegt."""
 from __future__ import annotations
 
+import base64
 import io
 import logging
 import secrets
 import shutil
 import zipfile
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse, Response
-from PIL import Image, ImageOps
+from PIL import Image
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from wtserver import audit, diary_docs
+from wtserver import audit, diary_docs, photos, reminders, weather
 from wtserver.config import Settings, get_settings
 from wtserver.db import get_db
 from wtserver.models import DiaryConfig, DiaryPhoto, DiaryReport, Project, User, WorkLog, utcnow
@@ -33,8 +34,7 @@ log = logging.getLogger("wtserver")
 router = APIRouter(prefix="/api/diary", tags=["diary"])
 
 MAX_PHOTOS = 12
-MAX_PHOTO_MB = 12
-MAX_PHOTO_EDGE = 1600
+SIGNATURE_ROLES = ("an", "ag")  # Auftragnehmer (aufgestellt), Auftraggeber (erhalten)
 MAX_TEMPLATE_MB = 5
 MAX_ZIP_REPORTS = 400
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -62,6 +62,18 @@ class ConfigIn(BaseModel):
     site2: str = Field(default="", max_length=200)
     default_hours: float = Field(default=8, ge=0, le=24)
     persons: list[Person] = Field(default_factory=list, max_length=200)
+    weather_place: str = Field(default="", max_length=120)
+    reminder: bool = True
+
+
+class SignatureIn(BaseModel):
+    role: str = Field(pattern="^(an|ag)$")
+    name: str = Field(min_length=1, max_length=120)
+    image: str = Field(min_length=30, max_length=400_000)  # data:image/png;base64,…
+
+
+class DayIn(BaseModel):
+    day: str
 
 
 class ReportData(BaseModel):
@@ -109,7 +121,8 @@ def _config(db: Session, project_id: int) -> dict:
     if row is None:
         return ConfigIn().model_dump()
     return {"order_no": row.order_no, "site1": row.site1, "site2": row.site2,
-            "default_hours": row.default_hours, "persons": row.persons or []}
+            "default_hours": row.default_hours, "persons": row.persons or [],
+            "weather_place": row.weather_place or "", "reminder": row.reminder is not False}
 
 
 def _duplicates(db: Session, project_id: int) -> set[str]:
@@ -179,6 +192,7 @@ def put_config(project_id: int, body: ConfigIn, request: Request, user: User = D
     row.order_no, row.site1, row.site2 = body.order_no.strip(), body.site1.strip(), body.site2.strip()
     row.default_hours = body.default_hours
     row.persons = [p.model_dump() for p in body.persons]
+    row.weather_place, row.reminder = body.weather_place.strip(), body.reminder
     audit.record(db, request, "diary_config_saved", user, f"project:{project_id}", {"persons": len(body.persons)})
     db.commit()
     return _config(db, project_id)
@@ -195,6 +209,46 @@ def persons_from_template(project_id: int, user: User = Depends(current_user), d
         return diary_docs.template_persons(path)
     except diary_docs.TemplateError as exc:
         raise HTTPException(422, str(exc)) from None
+
+
+# ---- Erinnerung und Wetter ----
+
+def _today(settings: Settings) -> date:
+    return datetime.now(tzinfo(settings)).date()
+
+
+@router.get("/reminders")
+def list_reminders(user: User = Depends(current_user), db: Session = Depends(get_db),
+                   settings: Settings = Depends(get_settings)) -> list[dict]:
+    return reminders.for_user(db, user, _today(settings))
+
+
+@router.post("/{project_id}/skip-day")
+def skip_day(project_id: int, body: DayIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    """„An diesem Tag war niemand auf der Baustelle“ - dann wird nicht mehr daran erinnert."""
+    _manager(db, user, project_id)
+    day = valid_day(body.day, "Datum")
+    row = db.get(DiaryConfig, project_id)
+    if row is None:
+        row = DiaryConfig(project_id=project_id)
+        db.add(row)
+    row.skipped_days = sorted({*(row.skipped_days or []), day})[-400:]
+    db.commit()
+    return {"ok": True}
+
+
+@router.get("/{project_id}/weather")
+def weather_suggestion(project_id: int, day: str, user: User = Depends(current_user), db: Session = Depends(get_db),
+                       settings: Settings = Depends(get_settings)) -> dict:
+    _manager(db, user, project_id)
+    day = valid_day(day, "Datum")
+    place = _config(db, project_id).get("weather_place", "") or db.get(Project, project_id).site_address
+    if not place:
+        raise HTTPException(409, "Zuerst die Adresse der Baustelle (oder unter Stammdaten den Ort) eintragen.")
+    try:
+        return weather.suggest(place, day, settings.timezone)
+    except weather.WeatherError as exc:
+        raise HTTPException(502, str(exc)) from None
 
 
 # ---- Ablage im Projektordner ----
@@ -223,6 +277,7 @@ def _photos(db: Session, report_id: int) -> list[DiaryPhoto]:
 def _as_dict(settings: Settings, report: DiaryReport) -> dict:
     closed_day = to_local(report.closed_at, tzinfo(settings)).strftime("%Y-%m-%d") if report.closed_at else ""
     return {"number": report.number, "day": report.day, "data": report.data, "closed_day": closed_day,
+            "signatures": report.signatures or {},
             "closed_by": report.closed_by if report.closed else ""}
 
 
@@ -282,7 +337,7 @@ def _full(db: Session, settings: Settings, report: DiaryReport, stored: bool = T
             "photo_list": [{"id": p.id, "caption": p.caption,
                             "url": f"/api/diary/{report.project_id}/reports/{report.id}/photos/{p.id}"} for p in photos],
             "excel_cut": diary_docs.excel_overflow(report.data) if template_path(settings).is_file() else [],
-            "stored": stored}
+            "signatures": report.signatures or {}, "stored": stored}
 
 
 def _report(db: Session, user: User, project_id: int, report_id: int) -> tuple[Project, DiaryReport]:
@@ -387,7 +442,10 @@ def update_report(project_id: int, report_id: int, body: ReportIn, user: User = 
     _check_number(db, project_id, body.number, report.id)
     old = (report.day, report.number)
     report.number, report.day = body.number, valid_day(body.day, "Datum")
-    report.data = body.data.model_dump()
+    data = body.data.model_dump()
+    if report.signatures and (data != report.data or report.day != old[0] or report.number != old[1]):
+        report.signatures = None  # Unterschriften gelten nur für den unterschriebenen Stand
+    report.data = data
     report.version += 1
     report.updated_by = _who(user)
     try:
@@ -450,21 +508,7 @@ def add_photo(project_id: int, report_id: int, file: UploadFile = File(...), cap
     _open(report)
     if len(_photos(db, report.id)) >= MAX_PHOTOS:
         raise HTTPException(422, f"Höchstens {MAX_PHOTOS} Fotos je Bericht.")
-    content = file.file.read(MAX_PHOTO_MB * 1024 * 1024 + 1)
-    if len(content) > MAX_PHOTO_MB * 1024 * 1024:
-        raise HTTPException(413, f"Foto größer als {MAX_PHOTO_MB} MB.")
-    try:  # neu kodieren: nur echte Bilder, gedreht wie aufgenommen, ohne Ortsangaben und handlich klein
-        with Image.open(io.BytesIO(content), formats=("JPEG", "PNG", "WEBP")) as image:
-            if image.width * image.height > 60_000_000:
-                raise ValueError("zu viele Pixel")
-            picture = ImageOps.exif_transpose(image).convert("RGB")
-        picture.thumbnail((MAX_PHOTO_EDGE, MAX_PHOTO_EDGE))
-    except Exception:  # noqa: BLE001 - jede Art kaputter oder fremder Datei
-        raise HTTPException(422, "Das Foto konnte nicht gelesen werden (JPG, PNG oder WebP).") from None
-    folder = _photo_folder(settings, project, report.id)
-    folder.mkdir(parents=True, exist_ok=True)
-    name = f"{secrets.token_hex(8)}.jpg"
-    picture.save(folder / name, "JPEG", quality=82)
+    name = photos.store(file, _photo_folder(settings, project, report.id))
     db.add(DiaryPhoto(report_id=report.id, filename=name, caption=diary_docs.clean(caption).strip()[:200]))
     db.commit()
     return _full(db, settings, report, _store(db, settings, project, report))
@@ -497,6 +541,59 @@ def delete_photo(project_id: int, report_id: int, photo_id: int, user: User = De
     db.delete(photo)
     db.commit()
     path.unlink(missing_ok=True)
+    return _full(db, settings, report, _store(db, settings, project, report))
+
+
+# ---- Unterschriften ----
+
+def _signature_image(data_url: str) -> str:
+    """Nur ein echtes PNG annehmen und neu schreiben (klein, ohne Beiwerk)."""
+    try:
+        prefix, encoded = data_url.split(",", 1)
+        if prefix != "data:image/png;base64":
+            raise ValueError
+        with Image.open(io.BytesIO(base64.b64decode(encoded, validate=True)), formats=("PNG",)) as image:
+            if image.width * image.height > 4_000_000:
+                raise ValueError
+            picture = image.convert("RGBA")
+        picture.thumbnail((600, 200))
+        out = io.BytesIO()
+        picture.save(out, "PNG", optimize=True)
+    except Exception:  # noqa: BLE001
+        raise HTTPException(422, "Die Unterschrift konnte nicht gelesen werden.") from None
+    return "data:image/png;base64," + base64.b64encode(out.getvalue()).decode()
+
+
+@router.post("/{project_id}/reports/{report_id}/signatures")
+def sign(project_id: int, report_id: int, body: SignatureIn, request: Request, user: User = Depends(current_user),
+         db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    """Einfache Unterschrift mit Finger oder Maus (keine qualifizierte elektronische Signatur). Auch nach dem
+    Abschließen möglich, solange für die Seite noch niemand unterschrieben hat."""
+    project, report = _report(db, user, project_id, report_id)
+    signatures = dict(report.signatures or {})
+    if report.closed and body.role in signatures:
+        raise HTTPException(409, "Hier ist bereits unterschrieben.")
+    signatures[body.role] = {"name": diary_docs.clean(body.name).replace("\n", " ").strip(),
+                             "image": _signature_image(body.image), "day": _today(settings).isoformat()}
+    report.signatures = signatures
+    report.version += 1
+    audit.record(db, request, "diary_report_signed", user, f"project:{project_id}",
+                 {"number": report.number, "role": body.role, "name": signatures[body.role]["name"]})
+    db.commit()
+    return _full(db, settings, report, _store(db, settings, project, report))
+
+
+@router.delete("/{project_id}/reports/{report_id}/signatures/{role}")
+def unsign(project_id: int, report_id: int, role: str, request: Request, user: User = Depends(current_user),
+           db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    project, report = _report(db, user, project_id, report_id)
+    _open(report)
+    signatures = {k: v for k, v in (report.signatures or {}).items() if k != role}
+    report.signatures = signatures or None
+    report.version += 1
+    audit.record(db, request, "diary_signature_removed", user, f"project:{project_id}",
+                 {"number": report.number, "role": role})
+    db.commit()
     return _full(db, settings, report, _store(db, settings, project, report))
 
 

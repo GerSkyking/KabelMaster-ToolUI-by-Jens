@@ -1,0 +1,328 @@
+"""Rund ums Kabel: suchen nach Nummer (auch per QR-Code), Prüfliste, Kabeltrommeln und Fotos an Kabel oder Schrank."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from wtserver import audit, photos
+from wtserver.config import Settings, get_settings
+from wtserver.db import get_db
+from wtserver.models import Attachment, CableTest, Drum, DrumPull, Project, Row, User, utcnow
+from wtserver.scope import tzinfo, valid_day
+from wtserver.security import current_user, get_project
+
+router = APIRouter(prefix="/api/cables", tags=["cables"])
+
+MAX_PHOTOS_PER_REF = 20
+_CABLE_COLUMN = re.compile(r"^(w?nummer|kabel(nummer|nr|name|bezeichnung|id|kennzeichen|kennzeichnung)?)$")
+
+
+def _plain(value: Any) -> str:
+    return "" if value is None else str(value).strip()
+
+
+def cable_column(columns: list[str], mapping: dict) -> str:
+    """Spalte mit der Kabelnummer: die zugeordnete, sonst eine passend benannte, sonst die erste."""
+    if mapping.get("cable_id") in columns:
+        return mapping["cable_id"]
+    named = next((c for c in columns if _CABLE_COLUMN.match(re.sub(r"[\W_]+", "", c.lower()))), None)
+    return named or (columns[0] if columns else "")
+
+
+def find_rows(db: Session, project: Project, numbers: set[str]) -> dict[str, list[dict[str, Any]]]:
+    """Zeilen zu Kabelnummern (ohne Groß-/Kleinschreibung) über alle Listen des Projekts."""
+    found: dict[str, list[dict[str, Any]]] = {}
+    wanted = {n.casefold() for n in numbers}
+    for dataset in project.datasets:
+        column = cable_column(dataset.columns, dataset.settings.get("mapping") or {})
+        if not column or not wanted:
+            continue
+        for row in db.scalars(select(Row).where(Row.dataset_id == dataset.id, Row.deleted.is_(False)).order_by(Row.idx)):
+            key = _plain(row.data.get(column)).casefold()
+            if key in wanted:
+                found.setdefault(key, []).append(
+                    {"dataset_id": dataset.id, "dataset": dataset.name, "row_id": row.id, "column": column,
+                     "data": {c: row.data.get(c) for c in dataset.columns}})
+    return found
+
+
+@router.get("/{project_id}/find")
+def find_cable(project_id: int, no: str, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    project = get_project(db, user, project_id)
+    number = no.strip()
+    return {"cable": number, "matches": find_rows(db, project, {number}).get(number.casefold(), [])}
+
+
+@router.get("/{project_id}/numbers")
+def cable_numbers(project_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> list[dict]:
+    """Kabelnummern und Schränke je Liste, für die QR-Etiketten."""
+    project = get_project(db, user, project_id)
+    result = []
+    for dataset in project.datasets:
+        column = cable_column(dataset.columns, dataset.settings.get("mapping") or {})
+        if not column:
+            continue
+        rows = db.scalars(select(Row).where(Row.dataset_id == dataset.id, Row.deleted.is_(False)).order_by(Row.idx))
+        numbers = list(dict.fromkeys(n for n in (_plain(r.data.get(column)) for r in rows) if n))
+        result.append({"dataset_id": dataset.id, "dataset": dataset.name, "column": column, "numbers": numbers})
+    return result
+
+
+# ---- Prüfliste ----
+
+class TestsIn(BaseModel):
+    numbers: str = Field(min_length=1, max_length=8000)  # eine oder mehrere, getrennt durch Zeile, Komma oder Semikolon
+
+
+class TestPatch(BaseModel):
+    result: str | None = Field(default=None, pattern="^(offen|ok|fehler)$")
+    note: str | None = Field(default=None, max_length=500)
+    tested_on: str | None = None
+
+
+def split_numbers(text: str) -> list[str]:
+    parts = (p.strip()[:200] for p in re.split(r"[\n;,\t]+", text))
+    return list({p.casefold(): p for p in parts if p}.values())
+
+
+def _test_out(t: CableTest, matches: list[dict]) -> dict[str, Any]:
+    return {"id": t.id, "cable_no": t.cable_no, "result": t.result, "note": t.note, "tested_by": t.tested_by,
+            "tested_on": t.tested_on, "known": bool(matches),
+            "where": ", ".join(dict.fromkeys(m["dataset"] for m in matches))}
+
+
+@router.get("/{project_id}/tests")
+def list_tests(project_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> list[dict]:
+    project = get_project(db, user, project_id)
+    tests = list(db.scalars(select(CableTest).where(CableTest.project_id == project.id).order_by(CableTest.id)))
+    found = find_rows(db, project, {t.cable_no for t in tests})
+    return [_test_out(t, found.get(t.cable_no.casefold(), [])) for t in tests]
+
+
+@router.post("/{project_id}/tests", status_code=201)
+def add_tests(project_id: int, body: TestsIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    project = get_project(db, user, project_id, "editor")
+    numbers = split_numbers(body.numbers)
+    if len(numbers) > 500:
+        raise HTTPException(422, "Höchstens 500 Kabel auf einmal.")
+    have = {n.casefold() for n in db.scalars(select(CableTest.cable_no).where(CableTest.project_id == project.id))}
+    found = find_rows(db, project, set(numbers))
+    fresh = [n for n in numbers if n.casefold() not in have]
+    db.add_all(CableTest(project_id=project.id, cable_no=n, created_by=user.username) for n in fresh)
+    db.commit()
+    return {"added": len(fresh), "already": [n for n in numbers if n.casefold() in have],
+            "unknown": [n for n in fresh if n.casefold() not in found]}
+
+
+def _test(db: Session, user: User, project_id: int, test_id: int) -> CableTest:
+    get_project(db, user, project_id, "editor")
+    test = db.get(CableTest, test_id)
+    if test is None or test.project_id != project_id:
+        raise HTTPException(404, "Eintrag nicht gefunden.")
+    return test
+
+
+@router.patch("/{project_id}/tests/{test_id}")
+def update_test(project_id: int, test_id: int, body: TestPatch, request: Request, user: User = Depends(current_user),
+                db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    test = _test(db, user, project_id, test_id)
+    if body.note is not None:
+        test.note = body.note.strip()
+    if body.result is not None:
+        test.result = body.result
+        if body.result == "offen":
+            test.tested_by, test.tested_on = "", ""
+        else:
+            from datetime import datetime
+
+            test.tested_by = user.display_name or user.username
+            test.tested_on = datetime.now(tzinfo(settings)).date().isoformat()
+        audit.record(db, request, "cable_tested", user, f"project:{project_id}",
+                     {"cable": test.cable_no, "result": body.result})
+    if body.tested_on:
+        test.tested_on = valid_day(body.tested_on, "Prüfdatum")
+    db.commit()
+    return _test_out(test, find_rows(db, db.get(Project, project_id), {test.cable_no}).get(test.cable_no.casefold(), []))
+
+
+@router.delete("/{project_id}/tests/{test_id}", status_code=204, response_model=None)
+def delete_test(project_id: int, test_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> None:
+    db.delete(_test(db, user, project_id, test_id))
+    db.commit()
+
+
+# ---- Kabeltrommeln ----
+
+class DrumIn(BaseModel):
+    label: str = Field(min_length=1, max_length=100)
+    cable_type: str = Field(default="", max_length=150)
+    length: float = Field(ge=0, le=100_000)
+    location: str = Field(default="baustelle", pattern="^(baustelle|lager|leer)$")
+    note: str = Field(default="", max_length=500)
+
+
+class PullIn(BaseModel):
+    cable_no: str = Field(default="", max_length=200)
+    length: float = Field(gt=0, le=100_000)
+
+
+def _drum_out(db: Session, d: Drum) -> dict[str, Any]:
+    pulls = list(db.scalars(select(DrumPull).where(DrumPull.drum_id == d.id).order_by(DrumPull.id.desc())))
+    used = round(sum(p.length for p in pulls), 2)
+    return {"id": d.id, "label": d.label, "cable_type": d.cable_type, "length": d.length, "location": d.location,
+            "note": d.note, "used": used, "rest": round(d.length - used, 2),
+            "pulls": [{"id": p.id, "cable_no": p.cable_no, "length": p.length, "by": p.by, "at": p.at} for p in pulls]}
+
+
+def _drum(db: Session, user: User, project_id: int, drum_id: int) -> Drum:
+    get_project(db, user, project_id, "editor")
+    drum = db.get(Drum, drum_id)
+    if drum is None or drum.project_id != project_id:
+        raise HTTPException(404, "Trommel nicht gefunden.")
+    return drum
+
+
+@router.get("/{project_id}/drums")
+def list_drums(project_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> list[dict]:
+    get_project(db, user, project_id)
+    rows = db.scalars(select(Drum).where(Drum.project_id == project_id).order_by(Drum.cable_type, Drum.label))
+    return [_drum_out(db, d) for d in rows]
+
+
+def _unique_label(db: Session, project_id: int, label: str, own: int | None = None) -> str:
+    label = label.strip()
+    other = db.scalar(select(Drum.id).where(Drum.project_id == project_id, func.lower(Drum.label) == label.lower()))
+    if other is not None and other != own:
+        raise HTTPException(409, f"Die Trommel „{label}“ gibt es schon.")
+    return label
+
+
+@router.post("/{project_id}/drums", status_code=201)
+def add_drum(project_id: int, body: DrumIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    get_project(db, user, project_id, "editor")
+    drum = Drum(project_id=project_id, **{**body.model_dump(), "label": _unique_label(db, project_id, body.label)},
+                created_by=user.username)
+    db.add(drum)
+    db.commit()
+    return _drum_out(db, drum)
+
+
+@router.put("/{project_id}/drums/{drum_id}")
+def update_drum(project_id: int, drum_id: int, body: DrumIn, user: User = Depends(current_user),
+                db: Session = Depends(get_db)) -> dict:
+    drum = _drum(db, user, project_id, drum_id)
+    for key, value in body.model_dump().items():
+        setattr(drum, key, value)
+    drum.label = _unique_label(db, project_id, body.label, drum.id)
+    db.commit()
+    return _drum_out(db, drum)
+
+
+@router.delete("/{project_id}/drums/{drum_id}", status_code=204, response_model=None)
+def delete_drum(project_id: int, drum_id: int, request: Request, user: User = Depends(current_user),
+                db: Session = Depends(get_db)) -> None:
+    drum = _drum(db, user, project_id, drum_id)
+    audit.record(db, request, "drum_deleted", user, f"project:{project_id}", {"label": drum.label})
+    db.execute(delete(DrumPull).where(DrumPull.drum_id == drum.id))
+    db.delete(drum)
+    db.commit()
+
+
+@router.post("/{project_id}/drums/{drum_id}/pulls", status_code=201)
+def add_pull(project_id: int, drum_id: int, body: PullIn, user: User = Depends(current_user),
+             db: Session = Depends(get_db)) -> dict:
+    """Mehr abziehen als drauf ist wird angenommen (die Angabe auf der Trommel stimmt oft nicht genau) und angezeigt."""
+    drum = _drum(db, user, project_id, drum_id)
+    db.add(DrumPull(drum_id=drum.id, cable_no=body.cable_no.strip(), length=body.length,
+                    by=user.display_name or user.username, at=utcnow()))
+    db.commit()
+    return _drum_out(db, drum)
+
+
+@router.delete("/{project_id}/drums/{drum_id}/pulls/{pull_id}")
+def delete_pull(project_id: int, drum_id: int, pull_id: int, user: User = Depends(current_user),
+                db: Session = Depends(get_db)) -> dict:
+    drum = _drum(db, user, project_id, drum_id)
+    pull = db.get(DrumPull, pull_id)
+    if pull is None or pull.drum_id != drum.id:
+        raise HTTPException(404, "Eintrag nicht gefunden.")
+    db.delete(pull)
+    db.commit()
+    return _drum_out(db, drum)
+
+
+# ---- Fotos an Kabel oder Schrank ----
+
+def _folder(settings: Settings, project: Project) -> Path:
+    return settings.projects_dir / project.slug / "anhaenge"
+
+
+def _attachment_out(a: Attachment) -> dict[str, Any]:
+    return {"id": a.id, "kind": a.kind, "ref": a.ref, "caption": a.caption, "by": a.created_by, "at": a.created_at,
+            "url": f"/api/cables/{a.project_id}/photos/{a.id}"}
+
+
+@router.get("/{project_id}/photos")
+def list_photos(project_id: int, kind: str = "", ref: str = "", user: User = Depends(current_user),
+                db: Session = Depends(get_db)) -> list[dict]:
+    get_project(db, user, project_id)
+    query = select(Attachment).where(Attachment.project_id == project_id)
+    if kind:
+        query = query.where(Attachment.kind == kind)
+    rows = db.scalars(query.order_by(Attachment.kind, Attachment.ref, Attachment.id))
+    # Vergleich in Python: SQLite kennt bei Umlauten keine Groß-/Kleinschreibung
+    return [_attachment_out(a) for a in rows if not ref or a.ref.casefold() == ref.strip().casefold()]
+
+
+@router.post("/{project_id}/photos", status_code=201)
+def add_photo(project_id: int, file: UploadFile = File(...), kind: str = Form(...), ref: str = Form(...),
+              caption: str = Form(""), user: User = Depends(current_user), db: Session = Depends(get_db),
+              settings: Settings = Depends(get_settings)) -> dict:
+    project = get_project(db, user, project_id, "editor")
+    ref = ref.strip()[:200]
+    if kind not in ("kabel", "schrank") or not ref:
+        raise HTTPException(422, "Bitte Kabel oder Schrank angeben.")
+    if len(list_photos(project_id, kind, ref, user, db)) >= MAX_PHOTOS_PER_REF:
+        raise HTTPException(422, f"Höchstens {MAX_PHOTOS_PER_REF} Fotos je {'Kabel' if kind == 'kabel' else 'Schrank'}.")
+    name = photos.store(file, _folder(settings, project))
+    attachment = Attachment(project_id=project.id, kind=kind, ref=ref, filename=name, caption=caption.strip()[:200],
+                            created_by=user.display_name or user.username)
+    db.add(attachment)
+    db.commit()
+    return _attachment_out(attachment)
+
+
+def _attachment(db: Session, project_id: int, attachment_id: int) -> Attachment:
+    attachment = db.get(Attachment, attachment_id)
+    if attachment is None or attachment.project_id != project_id:
+        raise HTTPException(404, "Foto nicht gefunden.")
+    return attachment
+
+
+@router.get("/{project_id}/photos/{attachment_id}")
+def get_photo(project_id: int, attachment_id: int, user: User = Depends(current_user), db: Session = Depends(get_db),
+              settings: Settings = Depends(get_settings)) -> FileResponse:
+    project = get_project(db, user, project_id)
+    path = _folder(settings, project) / _attachment(db, project_id, attachment_id).filename
+    if not path.is_file():
+        raise HTTPException(404, "Foto nicht gefunden.")
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+
+
+@router.delete("/{project_id}/photos/{attachment_id}", status_code=204, response_model=None)
+def delete_photo(project_id: int, attachment_id: int, request: Request, user: User = Depends(current_user),
+                 db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> None:
+    project = get_project(db, user, project_id, "editor")
+    attachment = _attachment(db, project_id, attachment_id)
+    path = _folder(settings, project) / attachment.filename
+    audit.record(db, request, "cable_photo_deleted", user, f"project:{project_id}", {"ref": attachment.ref})
+    db.delete(attachment)
+    db.commit()
+    path.unlink(missing_ok=True)

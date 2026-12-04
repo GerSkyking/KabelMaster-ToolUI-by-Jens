@@ -10,13 +10,14 @@ import re
 from collections import defaultdict
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import BackgroundTasks, APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
 from openpyxl import Workbook
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from wtserver import push
 from wtserver.config import Settings, get_settings
 from wtserver.db import get_db
 from wtserver.models import Dataset, ProjectMember, RowChange, User, WorkLog
@@ -131,7 +132,8 @@ def _authors(db: Session, rows: list[WorkLog]) -> dict[int, str]:
 
 
 @router.post("", status_code=201)
-def create_log(body: LogIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+def create_log(body: LogIn, tasks: BackgroundTasks, user: User = Depends(current_user),
+               db: Session = Depends(get_db)) -> dict:
     if body.author_id is not None and body.author_id != user.id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Diesen Eintrag hat ein anderes Konto geschrieben. Bitte damit anmelden.")
     project = get_project(db, user, body.project_id)  # jedes Mitglied darf für sich dokumentieren
@@ -153,7 +155,13 @@ def create_log(body: LogIn, user: User = Depends(current_user), db: Session = De
                     day=day, text=text, hours=body.hours)
     db.add(entry)
     db.commit()
-    return _out(db, user, [entry])[0]
+    out = _out(db, user, [entry])[0]
+    if out["mentions"]:
+        targets = [u.id for u in db.scalars(select(User).where(User.username.in_(out["mentions"]))) if u.id != user.id]
+        if targets:
+            tasks.add_task(push.notify, targets, f"{user.display_name or user.username} hat dich erwähnt",
+                           f"{project.name}: {text[:200]}", f"/projects/{project.id}/worklog")
+    return out
 
 
 def _mine(db: Session, user: User, log_id: int) -> WorkLog:

@@ -1,7 +1,8 @@
 import { confirmDialog } from "../dialog";
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { api, errorText } from "../api";
+import { Timeline } from "../components/Timeline";
 import { addDays, deDay, deWhen, isoDay, parseDay, today, useProjects } from "../planning";
 
 interface Ev {
@@ -32,6 +33,13 @@ export function SchedulePage() {
   const [selected, setSelected] = useState<string>(today());
   const [form, setForm] = useState<Ev | "new" | null>(null);
   const [error, setError] = useState("");
+  const view = params.get("view") === "zeitstrahl" ? "zeitstrahl" : "kalender";
+  const [all, setAll] = useState<Ev[] | null>(null); // alle Einträge für den Zeitstrahl
+  const setParam = (key: string, value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value); else next.delete(key);
+    setParams(next, { replace: key === "view" });
+  };
 
   const gridStart = mondayOf(month);
   const gridEnd = addDays(gridStart, 41);
@@ -40,16 +48,28 @@ export function SchedulePage() {
 
   const load = useCallback(async () => {
     try {
-      const [c, a] = await Promise.all([
+      const [c, a, t] = await Promise.all([
         api<Calendar>(`/api/schedule?start=${gridStart}&end=${gridEnd}${q}`),
         api<Calendar>(`/api/schedule?start=${addDays(today(), -60)}&end=${addDays(today(), 400)}${q}`),
+        view === "zeitstrahl" ? api<Calendar>(`/api/schedule?start=${addDays(today(), -730)}&end=${addDays(today(), 1095)}${q}`) : null,
       ]);
       setCal(c);
+      setAll(t?.events ?? null);
       setAgenda(a.events.filter((e) => e.kind === "phase" || e.kind === "meilenstein"));
       setError("");
     } catch (e) { setError(errorText(e)); }
-  }, [gridStart, gridEnd, q]);
+  }, [gridStart, gridEnd, q, view]);
   useEffect(() => void load(), [load]);
+
+  const blank = (start: string, end: string): Ev => ({
+    id: 0, project_id: scope === "all" ? null : Number(scope), project: "", title: "", start, end: end || start, kind: "termin",
+    color: "blue", note: "", done: false, created_by: "",
+  });
+  const moveEvent = async (e: Ev, start: string, end: string) => {
+    setAll((list) => list?.map((x) => (x.id === e.id ? { ...x, start, end } : x)) ?? null); // sofort zeigen
+    try { await api(`/api/schedule/events/${e.id}`, { method: "PATCH", body: { start, end } }); } catch (err) { setError(errorText(err)); }
+    await load();
+  };
 
   const items = useMemo<Item[]>(() => {
     const own = (cal?.events ?? []).map((e) => ({ key: `e${e.id}`, title: e.title, start: e.start, end: e.end, color: e.color, ev: e, done: e.done }));
@@ -72,21 +92,39 @@ export function SchedulePage() {
       <h1 className={inProject ? "sr-only" : undefined}>Zeitplan &amp; Kalender</h1>
       <div className="search-row">
         {!inProject && (
-          <select value={scope} onChange={(e) => setParams(e.target.value === "all" ? {} : { project: e.target.value })} aria-label="Projekt">
+          <select value={scope} onChange={(e) => setParam("project", e.target.value === "all" ? "" : e.target.value)} aria-label="Projekt">
             <option value="all">Alle Projekte</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         )}
-        <span className="segmented">
-          <button onClick={() => shift(-1)} aria-label="Voriger Monat">‹</button>
-          <button onClick={() => { setMonth(today().slice(0, 7) + "-01"); setSelected(today()); }}>Heute</button>
-          <button onClick={() => shift(1)} aria-label="Nächster Monat">›</button>
+        <span className="segmented" role="group" aria-label="Ansicht">
+          <button className={view === "kalender" ? "active" : ""} onClick={() => setParam("view", "")}>Kalender</button>
+          <button className={view === "zeitstrahl" ? "active" : ""} onClick={() => setParam("view", "zeitstrahl")}>Zeitstrahl</button>
         </span>
-        <b className="month-title">{monthTitle(month)}</b>
+        {view === "kalender" && (
+          <>
+            <span className="segmented">
+              <button onClick={() => shift(-1)} aria-label="Voriger Monat">‹</button>
+              <button onClick={() => { setMonth(today().slice(0, 7) + "-01"); setSelected(today()); }}>Heute</button>
+              <button onClick={() => shift(1)} aria-label="Nächster Monat">›</button>
+            </span>
+            <b className="month-title">{monthTitle(month)}</b>
+          </>
+        )}
         {canWrite && <button className="primary" onClick={() => setForm("new")}>Neuer Eintrag</button>}
       </div>
       {error && <p className="error">{error}</p>}
 
+      {view === "zeitstrahl" && form && (
+        <EventForm key={form === "new" ? "new" : `${form.id}-${form.start}-${form.end}`} ev={form === "new" ? null : form} scope={scope} selected={selected} projects={projects}
+                   onDone={() => { setForm(null); void load(); }} onCancel={() => setForm(null)} onError={setError} />
+      )}
+      {view === "zeitstrahl" && all === null && !error && <p className="muted"><span className="spinner" /> Lade …</p>}
+      {view === "zeitstrahl" && all && (
+        <Timeline events={all} canWrite={canWrite} showProject={scope === "all"}
+                  onCreate={(start, end) => setForm(blank(start, end))} onOpen={setForm} onChange={moveEvent} onDone={(e) => void toggleDone(e)} />
+      )}
+      {view === "kalender" && (<>
       <div className="cal-wrap">
         <div className="cal-grid" role="grid">
           {WEEKDAYS.map((d) => <div key={d} className="cal-head">{d}</div>)}
@@ -131,7 +169,7 @@ export function SchedulePage() {
       </div>
 
       {form && (
-        <EventForm ev={form === "new" ? null : form} scope={scope} selected={selected} projects={projects}
+        <EventForm key={form === "new" ? "new" : `${form.id}-${form.start}`} ev={form === "new" ? null : form} scope={scope} selected={selected} projects={projects}
                    onDone={() => { setForm(null); void load(); }} onCancel={() => setForm(null)} onError={setError} />
       )}
 
@@ -153,6 +191,7 @@ export function SchedulePage() {
       </section>
 
       <Feeds cal={cal} scope={scope} canWrite={canWrite} projects={projects} onChanged={load} onError={setError} />
+      </>)}
     </div>
   );
 }
@@ -168,6 +207,8 @@ function EventForm({ ev, scope, selected, projects, onDone, onCancel, onError }:
     project: ev ? (ev.project_id ? String(ev.project_id) : "none") : scope === "all" ? "none" : scope,
   });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const box = useRef<HTMLFormElement>(null);
+  useEffect(() => { box.current?.scrollIntoView({ block: "nearest" }); }, []); // nichts zurückgeben: sonst hält React es für eine Aufräumfunktion
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     try {
@@ -182,7 +223,7 @@ function EventForm({ ev, scope, selected, projects, onDone, onCancel, onError }:
     try { await api(`/api/schedule/events/${ev.id}`, { method: "DELETE" }); onDone(); } catch (err) { onError(errorText(err)); }
   };
   return (
-    <form className="card" onSubmit={(e) => void submit(e)}>
+    <form className="card" ref={box} onSubmit={(e) => void submit(e)}>
       <h2>{fresh ? "Neuer Eintrag" : "Eintrag bearbeiten"}</h2>
       <div className="inline-form">
         <input className="wide" required aria-label="Titel" placeholder="Titel, z. B. Rohbau Halle 2" value={f.title} onChange={set("title")} maxLength={200} />

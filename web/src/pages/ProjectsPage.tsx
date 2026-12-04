@@ -8,6 +8,9 @@ export interface ProjectSummary {
   name: string;
   description: string;
   role: string;
+  site_address: string;
+  hotel_name: string;
+  hotel_address: string;
   datasets: { id: number; name: string }[];
 }
 

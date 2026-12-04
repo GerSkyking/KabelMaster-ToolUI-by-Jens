@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationError
 
-from wtserver import excel_transfer as xt
+from wtserver import excel_transfer as xt, ods_writer
 from wtserver.models import User
 from wtserver.security import current_user
 
@@ -74,6 +74,19 @@ def _run(func, source: UploadFile, target: UploadFile, cfg: dict[str, Any], appl
     stem = (target.filename or "Ziel").rsplit(".", 1)[0]
     return Response(content, media_type=XLSX,
                     headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(stem + ' (aktualisiert).xlsx')}"})
+
+
+@router.post("/to-ods")
+def to_ods(file: UploadFile = File(...), _user: User = Depends(current_user)) -> Response:
+    """Eine .xlsx-Datei als OpenDocument-Tabelle zurückgeben (für den Download in LibreOffice-Format)."""
+    data = _read(file)
+    try:
+        content = ods_writer.convert(data)
+    except Exception as exc:  # noqa: BLE001 - jede kaputte oder zu große Datei
+        raise HTTPException(422, "Die Tabelle konnte nicht umgewandelt werden.") from exc
+    stem = (file.filename or "Tabelle").rsplit(".", 1)[0]
+    return Response(content, media_type=ods_writer.MIME,
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(stem + '.ods')}"})
 
 
 @router.post("/inspect")

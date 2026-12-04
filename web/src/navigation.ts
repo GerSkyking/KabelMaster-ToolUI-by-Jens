@@ -9,6 +9,7 @@ export interface NavItem { to: string; label: string; icon: string; feature: str
 
 export const NAV: NavItem[] = [
   { to: "/", label: "Projekte", icon: "projects", feature: "projects", group: "main", primary: true },
+  { to: "/heute", label: "Heute", icon: "today", feature: "today", group: "main", primary: true },
   { to: "/tools", label: "Werkzeuge", icon: "templates", feature: "tools", group: "main", primary: true },
   { to: "/excel", label: "Excel-Tools", icon: "tools", feature: "tools", group: "main", primary: true },
   { to: "/shop", label: "Einkauf", icon: "shop", feature: "shop", group: "site", primary: true },
@@ -21,6 +22,7 @@ export const NAV: NavItem[] = [
   { to: "/account", label: "Konto", icon: "account", feature: "projects", group: "system" },
   { to: "/admin", label: "Verwaltung", icon: "admin", feature: "admin", group: "system", adminOnly: true },
   { to: "/help", label: "Hilfe", icon: "help", feature: "projects", group: "system" },
+  { to: "/neu", label: "Was ist neu", icon: "packages", feature: "projects", group: "system" },
 ];
 
 export function visibleNav(edition: Edition, isAdmin: boolean): NavItem[] {

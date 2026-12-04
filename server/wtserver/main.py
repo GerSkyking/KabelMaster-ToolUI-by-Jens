@@ -17,9 +17,10 @@ from wtserver.accounts import ensure_bootstrap_admin
 from wtserver.config import get_settings
 from wtserver.db import SessionLocal, engine
 from wtserver.logging_setup import request_id_var, setup_logging
+from wtserver.version import VERSION
 from wtserver import backup
 from wtserver.security import session_needs_refresh
-from wtserver.routers import account, auth, backups, board, conflicts, datasets, diary, edition, exceltools, history, notes, overview, projects, schedule, share, shop, templates, tools, translate, worklog
+from wtserver.routers import account, auth, backups, board, cables, conflicts, datasets, defects, diary, edition, exceltools, history, home, notes, overview, projects, schedule, share, shop, templates, tools, translate, worklog
 
 log = logging.getLogger("wtserver")
 settings = get_settings()
@@ -34,9 +35,8 @@ async def lifespan(_: FastAPI):
     settings.projects_dir.mkdir(parents=True, exist_ok=True)
     with SessionLocal() as db:
         ensure_bootstrap_admin(db, settings)
-    scheduler = backup.BackupScheduler(SessionLocal, settings)
-    if settings.backup_enabled:
-        scheduler.start()
+    scheduler = backup.BackupScheduler(SessionLocal, settings)  # Sicherungen und tägliche Erinnerungen
+    scheduler.start()
     if settings.session_hours < 24 * 7:
         log.warning("SESSION_HOURS=%s: Anmeldungen laufen schon nach %s Stunden ohne Nutzung ab. "
                     "Für 30 Tage SESSION_HOURS=720 in .env setzen.", settings.session_hours, settings.session_hours)
@@ -46,7 +46,7 @@ async def lifespan(_: FastAPI):
     scheduler.stop()
 
 
-app = FastAPI(title="UW Kabel-Master ToolUI by Jens", version="1.0.0", lifespan=lifespan,
+app = FastAPI(title="UW Kabel-Master ToolUI by Jens", version=VERSION, lifespan=lifespan,
               docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
 
 if settings.cors_origins:
@@ -86,8 +86,8 @@ async def request_middleware(request: Request, call_next):
     return response
 
 
-_CORE_ROUTERS = (auth, projects, datasets, exceltools, history, notes, conflicts, tools, templates, overview, share, account, edition)
-_FULL_ONLY_ROUTERS = (translate, backups, shop, board, worklog, diary, schedule)  # fehlen in der abgespeckten Ausgabe (EDITION=light)
+_CORE_ROUTERS = (auth, projects, datasets, exceltools, history, notes, conflicts, tools, templates, overview, share, account, edition, home)
+_FULL_ONLY_ROUTERS = (translate, backups, shop, board, worklog, diary, schedule, defects, cables)  # fehlen in der abgespeckten Ausgabe (EDITION=light)
 for module in _CORE_ROUTERS + (() if settings.edition.strip().lower() == "light" else _FULL_ONLY_ROUTERS):
     app.include_router(module.router)
 

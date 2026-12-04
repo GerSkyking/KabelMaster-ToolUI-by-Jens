@@ -6,17 +6,19 @@ import secrets
 import shutil
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from wtserver import audit, tabular
+from wtserver import audit, directory, tabular
 from wtserver.config import Settings, get_settings
 from wtserver.db import get_db
-from wtserver.models import BoardNote, CalendarFeed, Dataset, DiaryConfig, DiaryPhoto, DiaryReport, Project, ProjectMember, ScheduleEvent, ShopRequest, User, WorkLog, purge_datasets
-from wtserver.security import PROJECT_RANK, current_user, find_user_by_name, get_project, project_role
+from wtserver.models import (Attachment, BoardNote, CableTest, CalendarFeed, Dataset, Defect, DiaryConfig, DiaryPhoto,
+                             DiaryReport, Drum, DrumPull, Project, ProjectMember, ScheduleEvent, ShopRequest, User, WorkLog,
+                             purge_datasets)
+from wtserver.security import PROJECT_RANK, SITE_MANAGER_ROLES, current_user, find_user_by_name, get_project, project_role
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -26,6 +28,12 @@ ALLOWED_UPLOADS = {".xlsx", ".xls", ".ods", ".pdf", ".csv"}
 class ProjectIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     description: str = ""
+
+
+class PlacesIn(BaseModel):
+    site_address: str = Field(default="", max_length=300)
+    hotel_name: str = Field(default="", max_length=200)
+    hotel_address: str = Field(default="", max_length=300)
 
 
 class MemberIn(BaseModel):
@@ -69,6 +77,9 @@ def project_out(db: Session, user: User, project: Project) -> dict:
         "slug": project.slug,
         "name": project.name,
         "description": project.description,
+        "site_address": project.site_address or "",
+        "hotel_name": project.hotel_name or "",
+        "hotel_address": project.hotel_address or "",
         "role": project_role(db, user, project),
         "seq": project.seq,
         "created_at": project.created_at,
@@ -103,6 +114,18 @@ def create_project(
     return project_out(db, user, project)
 
 
+@router.put("/{project_id}/places")
+def set_places(project_id: int, body: PlacesIn, request: Request, user: User = Depends(current_user),
+               db: Session = Depends(get_db)) -> dict:
+    """Adresse der Baustelle und des Hotels - für alle, die im Projekt arbeiten."""
+    project = get_project(db, user, project_id, "editor")
+    for key, value in body.model_dump().items():
+        setattr(project, key, " ".join(value.split()))
+    audit.record(db, request, "project_places", user, f"project:{project.id}")
+    db.commit()
+    return project_out(db, user, project)
+
+
 @router.get("/{project_id}")
 def read_project(project_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     return project_out(db, user, get_project(db, user, project_id))
@@ -131,7 +154,9 @@ def delete_project(
     purge_datasets(db, [d.id for d in project.datasets])
     reports = select(DiaryReport.id).where(DiaryReport.project_id == project.id)
     db.execute(delete(DiaryPhoto).where(DiaryPhoto.report_id.in_(reports)))
-    for model in (ShopRequest, BoardNote, WorkLog, ScheduleEvent, CalendarFeed, DiaryReport, DiaryConfig):
+    db.execute(delete(DrumPull).where(DrumPull.drum_id.in_(select(Drum.id).where(Drum.project_id == project.id))))
+    for model in (ShopRequest, BoardNote, WorkLog, ScheduleEvent, CalendarFeed, DiaryReport, DiaryConfig, Defect,
+                  Attachment, Drum, CableTest):
         db.execute(delete(model).where(model.project_id == project.id))
     db.delete(project)
     db.commit()
@@ -146,13 +171,36 @@ def list_members(project_id: int, user: User = Depends(current_user), db: Sessio
             for m in project.members]
 
 
+@router.get("/{project_id}/people")
+def search_people(
+    project_id: int, q: str = Query(min_length=2, max_length=60),
+    user: User = Depends(current_user), db: Session = Depends(get_db), settings: Settings = Depends(get_settings),
+) -> dict:
+    """Personenvorschläge für Mitglieder und Bautagebuch - nur für die Bauleitung, ohne E-Mail und Verzeichniskennung."""
+    project = get_project(db, user, project_id)
+    if project_role(db, user, project) not in SITE_MANAGER_ROLES:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Personen suchen darf nur die Bauleitung.")
+    if len(q.strip()) < 2:
+        return {"people": [], "warnings": []}
+    people, warnings = directory.search(db, settings, q)
+    return {
+        "people": [{"username": p.username, "name": p.name, "first": p.first, "last": p.last, "source": p.source}
+                   for p in people],
+        "warnings": warnings,
+    }
+
+
 @router.put("/{project_id}/members")
 def set_member(
     project_id: int, body: MemberIn, request: Request,
-    user: User = Depends(current_user), db: Session = Depends(get_db),
+    user: User = Depends(current_user), db: Session = Depends(get_db), settings: Settings = Depends(get_settings),
 ) -> dict:
     project = get_project(db, user, project_id, "owner")
     target = find_user_by_name(db, body.username)
+    if target is None:  # steht die Person nur im Verzeichnis (noch nie angemeldet)?
+        target = directory.provision(db, settings, body.username)
+        if target is not None:
+            audit.record(db, request, "user_precreated", user, detail={"user": target.username, "provider": target.provider})
     if target is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Benutzer nicht gefunden.")
     member = next((m for m in project.members if m.user_id == target.id), None)

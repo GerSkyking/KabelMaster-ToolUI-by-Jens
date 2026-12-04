@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:  # vor jedem Release
 
 jobs:
   server:
@@ -14,8 +15,8 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: server/requirements-dev.txt
-      - run: pip install -r server/requirements-dev.txt httpx
+          cache-dependency-path: server/constraints.txt
+      - run: pip install -r server/requirements-dev.txt -c server/constraints.txt
       - run: python -m pytest -q
         working-directory: server
 

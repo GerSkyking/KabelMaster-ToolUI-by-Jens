@@ -10,7 +10,7 @@ export function HelpPage() {
         <h2>Der übliche Ablauf</h2>
         <p>Im Projekt bleibt oben die <b>Projektleiste</b> stehen: Übersicht, Listen, Dateien, Notizen, Tagesbericht, Bautagebuch, Kalender, Einkauf, Whiteboard und Mitglieder. Darüber wechselst du das Projekt.</p>
         <ol>
-          <li><b>Projekt anlegen</b> (Startseite) und Kolleginnen und Kollegen unter <i>Mitglieder</i> hinzufügen.</li>
+          <li><b>Projekt anlegen</b> (Startseite) und Kolleginnen und Kollegen unter <i>Mitglieder</i> hinzufügen. Beim Tippen schlägt die App Personen vor – ist ein Firmenverzeichnis angebunden, auch solche, die sich noch nie angemeldet haben.</li>
           <li><b>Excel-Datei hochladen</b> (Projekt → Dateien) – auch LibreOffice (<i>.ods</i>) oder CSV. Mehrere Dateien gehen auf einmal, auch per Drag &amp; Drop.</li>
           <li><b>Als Liste importieren.</b> Hat die Datei mehrere Blätter, wählst du: alle Blätter zu einer Liste, ein Blatt oder nur das erste.</li>
           <li><b>Spalten zuordnen</b> (Liste → Kabelzug → Spalten): Kabel-ID, Soll-Länge, Von, Bis, Ist-Länge, Datum …</li>
@@ -43,7 +43,20 @@ export function HelpPage() {
           <li><b>Whiteboard:</b> Haftnotizen frei verschieben; eines je Projekt und ein gemeinsames zur Planung über alle Projekte. Andere sehen Änderungen nach wenigen Sekunden.</li>
           <li><b>Kalender:</b> Phasen, Termine, Urlaub und Meilensteine je Projekt. Externe Kalender (iCal-/ICS-Link von Nextcloud, Google, Outlook) lassen sich einbinden und erscheinen schreibgeschützt.</li>
           <li><b>Tagesbericht:</b> deine Notizen, was du im Projekt gemacht hast, mit Auswertung nach Tag, Woche, Monat und Jahr. Ohne Netz geschriebene Einträge werden vorgemerkt und später übertragen. Die Bauleitung (Mitglieder mit Rolle <i>Bauleiter</i> oder <i>Besitzer</i>) sieht unter <i>Bautagebuch</i> die Einträge aller und exportiert sie nach Excel. Sie kann auch Einträge für andere anlegen, nach Person filtern und über <i>Drucken / PDF</i> ausgeben. Mit <i>@Benutzername</i> erwähnst du ein Mitglied; es sieht den Eintrag unter <i>An dich</i>.</li>
-          <li><b>Bautagebuch</b> (nur Bauleitung): einmal unter <i>Stammdaten</i> Auftrag, Baustelle und Personen eintragen. Dann je Tag <i>Neuer Bericht</i>: Personen wie zuletzt oder aus den Tagesberichten übernehmen, Tagesleistung ergänzen, Fotos anhängen, speichern. <i>Abschließen</i> sperrt das Blatt. Fertige Berichte lädst du als PDF, Excel oder gesammelt als ZIP herunter.</li>
+          <li><b>Bautagebuch</b> (nur Bauleitung): einmal unter <i>Stammdaten</i> Auftrag, Baustelle und Personen eintragen (oder im Verzeichnis suchen und <i>Übernehmen</i>; die Funktion wählst du selbst). Dann je Tag <i>Neuer Bericht</i>: Personen wie zuletzt oder aus den Tagesberichten übernehmen, Tagesleistung ergänzen, Fotos anhängen, speichern. <i>Abschließen</i> sperrt das Blatt. Fertige Berichte lädst du als PDF, Excel oder gesammelt als ZIP herunter.</li>
+        </ul>
+      </section>
+
+      <section className="card">
+        <h2>Heute, Suche und Baustelle</h2>
+        <ul>
+          <li><b>Heute</b> zeigt Termine der nächsten Tage, Überfälliges, Mängel, Erwähnungen, fehlende Berichte und die Navigation zu Baustelle und Hotel. Die <b>Lupe</b> im Kopf durchsucht alle deine Projekte.</li>
+          <li><b>Adressen:</b> in der Projektübersicht Baustelle und Hotel eintragen; ein Tipp startet die Navigation.</li>
+          <li><b>Prüfungen:</b> Kabelnummer eintippen (oder mehrere), danach <i>OK</i> oder <i>Fehler</i> antippen.</li>
+          <li><b>Trommeln:</b> Trommel mit Länge anlegen, nach jedem Zug die Meter abziehen; oben steht der Rest auf der Baustelle je Kabeltyp.</li>
+          <li><b>Fotos &amp; QR:</b> Kabel oder Schrank öffnen, fotografieren, QR-Etiketten drucken. Wer den Code scannt, landet auf dieser Seite.</li>
+          <li><b>Mängel:</b> erfassen, jemandem zuweisen, Termin setzen. Offene lassen sich ins Bautagebuch übernehmen.</li>
+          <li><b>Zeitstrahl</b> (im Kalender): in eine freie Fläche tippen oder aufziehen legt einen Termin an; <i>Strg + Mausrad</i> oder +/− zoomt.</li>
         </ul>
       </section>
 
@@ -54,6 +67,7 @@ export function HelpPage() {
           <li><b>Excel-Export bei mehreren Blättern:</b> Wurden die Blätter zu einer Liste zusammengefasst, entsteht beim Export wieder eine Mappe mit denselben Blättern. Formatierungen und Formeln der Originaldatei bleiben dabei nicht erhalten.</li>
           <li><b>Notizen</b> (Projekt) sind Markdown: <code># Überschrift</code>, <code>- [ ] Aufgabe</code>, <code>**fett**</code>. Häkchen lassen sich in der Ansicht anklicken.</li>
           <li><b>Vorlagen</b> speichern die Einstellungen eines Reiters (Spalten, Suchbegriffe, Layout) unter deinem Namen; alle können sie benutzen.</li>
+          <li><b>Zwei-Faktor, Benachrichtigungen, Excel oder LibreOffice:</b> unter <Link to="/account">Konto</Link>. Was sich geändert hat, steht unter <Link to="/neu">Was ist neu</Link>.</li>
           <li><b>Windows-App:</b> unter <Link to="/account">Konto</Link> einen API-Key erzeugen und in der App unter Server → Verbindung eintragen.</li>
           <li><b>Löschen:</b> Dateien landen im Papierkorb des Servers. Projekte und Listen werden aus der Datenbank entfernt – Sicherungen (Verwaltung) schützen davor.</li>
         </ul>

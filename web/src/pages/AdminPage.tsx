@@ -1,11 +1,11 @@
-import { promptDialog } from "../dialog";
+import { confirmDialog, promptDialog } from "../dialog";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { BackupsPanel } from "./BackupsPanel";
 
-interface AdminUser { id: number; username: string; email: string; provider: string; role: string; is_active: boolean; last_login_at: string | null }
+interface AdminUser { id: number; username: string; email: string; provider: string; role: string; is_active: boolean; last_login_at: string | null; totp?: boolean }
 interface AuditEntry { id: number; ts: string; username: string; action: string; target: string; ip: string; detail: Record<string, unknown> }
 
 export function AdminPage() {
@@ -62,6 +62,7 @@ export function AdminPage() {
                   <td className="actions">
                     <button onClick={() => void patch(u.id, { role: u.role === "admin" ? "user" : "admin" })}>{u.role === "admin" ? "Zu Benutzer" : "Zu Admin"}</button>
                     <button onClick={() => void patch(u.id, { is_active: !u.is_active })}>{u.is_active ? "Sperren" : "Entsperren"}</button>
+                    {u.totp && <button onClick={() => void confirmDialog(`Zwei-Faktor-Anmeldung von ${u.username} zurücksetzen? Danach genügt wieder das Passwort.`, { ok: "Zurücksetzen", danger: true }).then((yes) => { if (yes) void patch(u.id, { reset_totp: true }); })}>2FA zurücksetzen</button>}
                     {u.provider === "local" && <button onClick={() => void promptDialog(`Neues Passwort für ${u.username} (min. 10 Zeichen)`, "", { type: "password" }).then((pw) => { if (pw) void patch(u.id, { password: pw }); })}>Passwort</button>}
                   </td>
                 </tr>

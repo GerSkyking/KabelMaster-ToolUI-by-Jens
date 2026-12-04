@@ -10,11 +10,11 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from wtserver import audit, backup as engine
+from wtserver import audit, backup as engine, backup_target, store
 from wtserver.config import Settings, get_settings
 from wtserver.db import get_db
 from wtserver.models import Backup, User
@@ -25,6 +25,14 @@ router = APIRouter(prefix="/api/admin/backups", tags=["backups"])
 
 class CreateIn(BaseModel):
     include_files: bool | None = None
+
+
+class TargetIn(BaseModel):
+    type: str = Field(pattern="^(off|folder|webdav)$")
+    path: str = Field(default="", max_length=500)
+    url: str = Field(default="", max_length=500)
+    username: str = Field(default="", max_length=200)
+    password: str | None = Field(default=None, max_length=300)  # None = unverändert lassen
 
 
 class CompareIn(BaseModel):
@@ -61,7 +69,7 @@ def _data(db: Session, settings: Settings, backup_id: int | None) -> dict[str, A
 def list_backups(_: User = Depends(require_admin), db: Session = Depends(get_db),
                  settings: Settings = Depends(get_settings)) -> dict:
     items = db.scalars(select(Backup).order_by(Backup.created_at.desc()))
-    return {"backups": [_out(b) for b in items],
+    return {"backups": [_out(b) for b in items], "target": backup_target.public(db),
             "schedule": {"enabled": settings.backup_enabled, "time": settings.backup_time,
                          "keep": settings.backup_keep, "include_files": settings.backup_include_files}}
 
@@ -73,6 +81,53 @@ def create(body: CreateIn, request: Request, user: User = Depends(require_admin)
     audit.record(db, request, "backup_created", user, f"backup:{backup.id}")
     db.commit()
     return _out(backup)
+
+
+@router.put("/target")
+def set_target(body: TargetIn, request: Request, user: User = Depends(require_admin), db: Session = Depends(get_db),
+               settings: Settings = Depends(get_settings)) -> dict:
+    old = backup_target.config(db)
+    value = {"type": body.type, "path": body.path.strip(), "url": body.url.strip(), "username": body.username.strip()}
+    if value["type"] == "folder" and not Path(value["path"]).is_absolute():
+        raise HTTPException(422, "Bitte den vollständigen Pfad des Ordners angeben.")
+    if value["type"] == "webdav" and not value["url"].startswith(("https://", "http://")):
+        raise HTTPException(422, "Die WebDAV-Adresse beginnt mit https://")
+    # ein gespeichertes Passwort darf nicht an eine andere Adresse geschickt werden
+    keep = body.password is None and (value["url"], value["username"]) == (old["url"], old["username"])
+    value["password"] = old["password"] if keep else store.encrypt(settings, body.password or "")
+    store.put(db, backup_target.KEY, value)
+    store.put(db, backup_target.STATUS_KEY, None)
+    audit.record(db, request, "backup_target_saved", user, "backup", {"type": value["type"]})
+    db.commit()
+    return backup_target.public(db)
+
+
+@router.post("/{backup_id}/target")
+def send_to_target(backup_id: int, user: User = Depends(require_admin), db: Session = Depends(get_db),
+                   settings: Settings = Depends(get_settings)) -> dict:
+    """Eine vorhandene Sicherung (nochmals) übertragen - zugleich der Test der Einstellungen."""
+    try:
+        path = engine.backup_path(settings, _get(db, backup_id))
+    except engine.BackupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    result = backup_target.copy(db, settings, path)
+    if result is None:
+        raise HTTPException(409, "Es ist kein zweites Ziel eingestellt.")
+    return result
+
+
+@router.post("/{backup_id}/restore-template")
+def restore_template(backup_id: int, request: Request, user: User = Depends(require_admin),
+                     db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    try:
+        path = engine.backup_path(settings, _get(db, backup_id))
+        if not engine.restore_diary_template(settings, path, overwrite=True):
+            raise HTTPException(404, "Diese Sicherung enthält keine Bautagebuch-Vorlage.")
+    except engine.BackupError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    audit.record(db, request, "diary_template_restored", user, f"backup:{backup_id}")
+    db.commit()
+    return {"ok": True}
 
 
 @router.post("/upload", status_code=201)

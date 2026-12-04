@@ -9,7 +9,8 @@ from wtserver.config import get_settings
 router = APIRouter(prefix="/api", tags=["edition"])
 
 # Funktionen der Web-App; die abgespeckte Ausgabe lässt Planung/Verwaltung weg und behält Listen + Werkzeuge.
-FEATURES_FULL = ["projects", "tools", "shop", "board", "schedule", "worklog", "templates", "backups", "admin", "share"]
+FEATURES_FULL = ["projects", "tools", "shop", "board", "schedule", "worklog", "templates", "backups", "admin", "share",
+                 "defects", "cables", "today"]
 FEATURES_LIGHT = ["projects", "tools", "templates", "share"]
 
 

@@ -9,6 +9,8 @@ export function LoginPage() {
   const location = useLocation();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [needCode, setNeedCode] = useState(false);
   const [error, setError] = useState(
     params.get("error") === "extern" ? "Externe Anmeldung fehlgeschlagen." :
     params.get("error") === "gesperrt" ? "Dieses Konto ist gesperrt oder darf sich nicht selbst anlegen." : "",
@@ -22,7 +24,7 @@ export function LoginPage() {
     setBusy(true);
     setError("");
     try {
-      await login(username, password);
+      if (!(await login(username, password, code))) setNeedCode(true);
     } catch (err) {
       setError(err instanceof OfflineError ? "Server nicht erreichbar." : err instanceof ApiError ? err.message : "Anmeldung fehlgeschlagen.");
     } finally {
@@ -40,6 +42,10 @@ export function LoginPage() {
         <form onSubmit={submit} className="card">
           <label>Benutzername<input autoFocus autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required /></label>
           <label>Passwort<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
+          {needCode && (
+            <label>Code aus der Authenticator-App<input autoFocus required inputMode="text" autoComplete="one-time-code" maxLength={20} value={code} onChange={(e) => setCode(e.target.value)} />
+              <small className="muted">Ohne Handy: einen Wiederherstellungscode eingeben.</small></label>
+          )}
           {config?.ldap && <p className="muted">Auch mit LDAP-/Domänen-Konto möglich.</p>}
           {error && <p className="error">{error}</p>}
           <button className="primary" disabled={busy}>{busy ? "Anmelden …" : "Anmelden"}</button>

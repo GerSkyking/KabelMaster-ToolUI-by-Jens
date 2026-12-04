@@ -15,6 +15,10 @@ interface Section { key: string; label: string; path: string; feature?: string; 
 const SECTIONS: Section[] = [
   { key: "uebersicht", label: "Übersicht", path: "" },
   { key: "listen", label: "Listen", path: "/listen" },
+  { key: "pruefungen", label: "Prüfungen", path: "/pruefungen", feature: "cables" },
+  { key: "trommeln", label: "Trommeln", path: "/trommeln", feature: "cables" },
+  { key: "kabel", label: "Fotos & QR", path: "/kabel", feature: "cables" },
+  { key: "maengel", label: "Mängel", path: "/maengel", feature: "defects" },
   { key: "dateien", label: "Dateien", path: "/dateien" },
   { key: "notizen", label: "Notizen", path: "/notizen" },
   { key: "tagesbericht", label: "Tagesbericht", path: "/worklog", feature: "worklog" },

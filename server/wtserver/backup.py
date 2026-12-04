@@ -1,7 +1,8 @@
 """Sicherungen (ZIP mit JSON), Versionsvergleich und Wiederherstellung je Projekt.
 
 Eine Sicherung enthält Projekte, Mitglieder (nach Benutzername), Listen mit allen Zeilen, Notizen, das Bautagebuch,
-Vorlagen und optional die Excel-Dateien der Projektordner samt Bautagebuch-Fotos. Zeilen werden beim Vergleich über (Projekt, Liste, Zeilennummer) zugeordnet.
+Mängel, Trommeln, Prüflisten, Textbausteine, Vorlagen, die Bautagebuch-Excel-Vorlage und optional die Excel-Dateien
+der Projektordner samt Fotos. Zeilen werden beim Vergleich über (Projekt, Liste, Zeilennummer) zugeordnet.
 """
 from __future__ import annotations
 
@@ -18,14 +19,24 @@ from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from wtserver import backup_target, daily_reminders
 from wtserver.config import Settings
 from wtserver.excel_styles import STYLE_KEY
-from wtserver.models import (Backup, Dataset, DiaryConfig, DiaryPhoto, DiaryReport, Note, Project, ProjectMember, Row,
-                             RowChange, Template, User, utcnow)
+from wtserver.models import (Attachment, Backup, CableTest, Dataset, Defect, DiaryConfig, DiaryPhoto, DiaryReport, Drum,
+                             DrumPull, Note, Project, ProjectMember, Row, RowChange, Snippet, Template, User, utcnow)
 
 log = logging.getLogger("wtserver.backup")
 FORMAT_VERSION = 1
 MAX_DIFF_ITEMS = 1000
+DIARY_TEMPLATE = "bautagebuch_vorlage.xlsx"  # in DATA_DIR und im Archiv
+
+# Spalten der einfachen Projekttabellen, wie sie gesichert werden
+_PLACES = ("site_address", "hotel_name", "hotel_address")
+_DEFECT = ("title", "description", "place", "assignee", "status", "due", "created_by", "updated_by")
+_ATTACHMENT = ("kind", "ref", "filename", "caption", "created_by")
+_DRUM = ("label", "cable_type", "length", "location", "note", "created_by")
+_PULL = ("cable_no", "length", "by")
+_TEST = ("cable_no", "result", "note", "tested_by", "tested_on", "created_by")
 
 
 class BackupError(ValueError):
@@ -39,12 +50,31 @@ def _diary_snapshot(db: Session, project_id: int) -> dict[str, Any]:
     reports = []
     for r in db.scalars(select(DiaryReport).where(DiaryReport.project_id == project_id).order_by(DiaryReport.number)):
         photos = db.scalars(select(DiaryPhoto).where(DiaryPhoto.report_id == r.id).order_by(DiaryPhoto.id))
-        reports.append({"id": r.id, "number": r.number, "day": r.day, "data": r.data, "closed": r.closed,
+        reports.append({"id": r.id, "signatures": r.signatures, "number": r.number, "day": r.day, "data": r.data, "closed": r.closed,
                         "closed_by": r.closed_by, "closed_at": r.closed_at.isoformat() if r.closed_at else None,
                         "by": r.updated_by, "photos": [{"file": p.filename, "caption": p.caption} for p in photos]})
     return {"config": None if config is None else {
         "order_no": config.order_no, "site1": config.site1, "site2": config.site2,
-        "default_hours": config.default_hours, "persons": config.persons}, "reports": reports}
+        "default_hours": config.default_hours, "persons": config.persons, "weather_place": config.weather_place,
+        "reminder": config.reminder, "skipped_days": config.skipped_days}, "reports": reports}
+
+
+def _values(item: Any, fields: tuple[str, ...]) -> dict[str, Any]:
+    return {f: getattr(item, f) for f in fields}
+
+
+def _of(db: Session, model, project_id: int) -> list[Any]:
+    return list(db.scalars(select(model).where(model.project_id == project_id).order_by(model.id)))
+
+
+def _extras_snapshot(db: Session, project_id: int) -> dict[str, Any]:
+    drums = [{**_values(d, _DRUM), "pulls": [
+        {**_values(p, _PULL), "at": p.at.isoformat()}
+        for p in db.scalars(select(DrumPull).where(DrumPull.drum_id == d.id).order_by(DrumPull.id))]}
+        for d in _of(db, Drum, project_id)]
+    return {"defects": [_values(d, _DEFECT) for d in _of(db, Defect, project_id)], "drums": drums,
+            "tests": [_values(t, _TEST) for t in _of(db, CableTest, project_id)],
+            "attachments": [_values(a, _ATTACHMENT) for a in _of(db, Attachment, project_id)]}
 
 
 def snapshot(db: Session, project_ids: list[int] | None = None) -> dict[str, Any]:
@@ -63,12 +93,15 @@ def snapshot(db: Session, project_ids: list[int] | None = None) -> dict[str, Any
                              "settings": dataset.settings,
                              "rows": [{"idx": r.idx, "data": r.data} for r in rows]})
         projects.append({"slug": project.slug, "name": project.name, "description": project.description,
+                         "places": _values(project, _PLACES),
                          "members": [{"username": u, "role": r} for u, r in members], "datasets": datasets,
                          "notes": [{"title": n.title, "body": n.body, "by": n.updated_by} for n in project.notes],
-                         "diary": _diary_snapshot(db, project.id)})
+                         "diary": _diary_snapshot(db, project.id), "extras": _extras_snapshot(db, project.id)})
     templates = [{"owner": t.owner_name, "tab_id": t.tab_id, "name": t.name, "shared": t.shared, "data": t.data}
                  for t in db.scalars(select(Template).order_by(Template.id))] if project_ids is None else []
-    return {"projects": projects, "templates": templates}
+    snippets = [{"owner": s.owner_name, "text": s.text, "shared": s.shared}
+                for s in db.scalars(select(Snippet).order_by(Snippet.id))] if project_ids is None else []
+    return {"projects": projects, "templates": templates, "snippets": snippets}
 
 
 def summarize(data: dict[str, Any]) -> dict[str, Any]:
@@ -95,6 +128,8 @@ def create_backup(db: Session, settings: Settings, kind: str, actor: str, includ
                 "files_included": include_files, "summary": summary}
     with ZipFile(path, "w", ZIP_DEFLATED) as archive:
         archive.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+        if (settings.data_dir / DIARY_TEMPLATE).is_file():  # immer: klein und sonst nirgends vorhanden
+            archive.write(settings.data_dir / DIARY_TEMPLATE, DIARY_TEMPLATE)
         archive.writestr("data.json", json.dumps(data, ensure_ascii=False))
         if include_files:
             for project in data["projects"]:
@@ -108,17 +143,25 @@ def create_backup(db: Session, settings: Settings, kind: str, actor: str, includ
                     for photo in report["photos"]:
                         if (photos / photo["file"]).is_file():
                             archive.write(photos / photo["file"], f"diary/{project['slug']}/{report['number']}/{photo['file']}")
+                for item in project["extras"]["attachments"]:
+                    source = settings.projects_dir / project["slug"] / "anhaenge" / item["filename"]
+                    if source.is_file():
+                        archive.write(source, f"attachments/{project['slug']}/{item['filename']}")
     backup = Backup(filename=filename, kind=kind, created_by=actor, size=path.stat().st_size, summary=summary)
     db.add(backup)
     db.commit()
     log.info("backup_created", extra={"file": filename, "kind": kind, **summary})
+    if kind in ("auto", "manual"):
+        backup_target.copy(db, settings, path)
     return backup
 
 
 def prune(db: Session, settings: Settings) -> int:
     old = list(db.scalars(select(Backup).where(Backup.kind == "auto").order_by(Backup.created_at.desc())))[settings.backup_keep:]
+    target = backup_target.config(db)
     for backup in old:
         (settings.backups_dir / backup.filename).unlink(missing_ok=True)
+        backup_target.remove(settings, target, backup.filename)
         db.delete(backup)
     db.commit()
     return len(old)
@@ -344,6 +387,7 @@ def _restore_diary(db: Session, settings: Settings, project: Project, saved: dic
                 continue
             report = DiaryReport(project_id=project.id, number=item["number"], day=item["day"], data=item["data"],
                                  closed=item["closed"], closed_by=item["closed_by"], updated_by=item["by"],
+                                 signatures=item.get("signatures"),
                                  created_by=item["by"],
                                  closed_at=datetime.fromisoformat(item["closed_at"]) if item["closed_at"] else None)
             db.add(report)
@@ -359,6 +403,56 @@ def _restore_diary(db: Session, settings: Settings, project: Project, saved: dic
     finally:
         if archive:
             archive.close()
+
+
+def _restore_extras(db: Session, settings: Settings, project: Project, saved: dict[str, Any] | None,
+                    archive_path: Path | None) -> None:
+    """Nur Fehlendes zurückholen, vorhandene Einträge bleiben unangetastet."""
+    if not saved:
+        return
+
+    def missing(model, fields: tuple[str, ...], items: list[dict], keys: tuple[str, ...]) -> list[dict]:
+        have = {tuple(getattr(x, k) for k in keys) for x in _of(db, model, project.id)}
+        return [{f: i.get(f) for f in fields} for i in items if tuple(i.get(k) for k in keys) not in have]
+
+    for values in missing(Defect, _DEFECT, saved.get("defects", []), ("title", "place", "description")):
+        db.add(Defect(project_id=project.id, **values))
+    for values in missing(CableTest, _TEST, saved.get("tests", []), ("cable_no",)):
+        db.add(CableTest(project_id=project.id, **values))
+    have_drums = {d.label for d in _of(db, Drum, project.id)}
+    for item in saved.get("drums", []):
+        if item["label"] in have_drums:
+            continue
+        drum = Drum(project_id=project.id, **{f: item.get(f) for f in _DRUM})
+        db.add(drum)
+        db.flush()
+        db.add_all(DrumPull(drum_id=drum.id, at=datetime.fromisoformat(p["at"]), **{f: p.get(f) for f in _PULL})
+                   for p in item["pulls"])
+    fresh = missing(Attachment, _ATTACHMENT, saved.get("attachments", []), ("filename",))
+    if not fresh or archive_path is None:
+        return
+    folder = settings.projects_dir / project.slug / "anhaenge"
+    with ZipFile(archive_path) as archive:
+        names = set(archive.namelist())
+        for values in fresh:
+            member = f"attachments/{project.slug}/{values['filename']}"
+            if member in names and re.fullmatch(r"[0-9a-f]+\.jpg", values["filename"]):
+                folder.mkdir(parents=True, exist_ok=True)
+                (folder / values["filename"]).write_bytes(archive.read(member))
+                db.add(Attachment(project_id=project.id, **values))
+
+
+def restore_diary_template(settings: Settings, archive_path: Path, overwrite: bool = False) -> bool:
+    """Excel-Vorlage des Bautagebuchs zurückholen; ohne ``overwrite`` nur, wenn keine vorhanden ist."""
+    target = settings.data_dir / DIARY_TEMPLATE
+    if target.is_file() and not overwrite:
+        return False
+    with ZipFile(archive_path) as archive:
+        if DIARY_TEMPLATE not in archive.namelist():
+            return False
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(archive.read(DIARY_TEMPLATE))
+    return True
 
 
 def restore_project(db: Session, settings: Settings, data: dict[str, Any], slug: str, actor: str,
@@ -384,6 +478,9 @@ def restore_project(db: Session, settings: Settings, data: dict[str, Any], slug:
             db.flush()
         restored += _restore_rows(db, dataset, item, seq, actor)
     project.seq = seq
+    for key, value in saved.get("places", {}).items():  # nur leere Felder füllen
+        if key in _PLACES and not getattr(project, key):
+            setattr(project, key, value)
     have = {(n.title, n.body) for n in project.notes}
     for note in saved.get("notes", []):  # nur fehlende Notizen zurückholen, vorhandene bleiben unangetastet
         if (note["title"], note["body"]) not in have:
@@ -398,6 +495,9 @@ def restore_project(db: Session, settings: Settings, data: dict[str, Any], slug:
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_bytes(archive.read(name))
     _restore_diary(db, settings, project, saved.get("diary"), archive_path)
+    _restore_extras(db, settings, project, saved.get("extras"), archive_path)
+    if archive_path is not None:
+        restore_diary_template(settings, archive_path)
     db.commit()
     return {"project": slug, "rows": restored}
 
@@ -436,6 +536,11 @@ class BackupScheduler(threading.Thread):
                         prune(db, self._settings)
             except Exception:  # noqa: BLE001 - der Zeitplan darf nie den Server beenden
                 log.exception("Automatische Sicherung fehlgeschlagen")
+            try:
+                with self._factory() as db:
+                    daily_reminders.run(db, self._settings)
+            except Exception:  # noqa: BLE001
+                log.exception("Erinnerungen fehlgeschlagen")
 
     def stop(self) -> None:
         self._halt.set()

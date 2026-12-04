@@ -1,4 +1,5 @@
 fastapi>=0.115,<1.0
+# Die genauen Versionen stehen in constraints.txt.
 # 1.46 verträgt sich nicht mit FastAPI 0.165 (TypeError in get_logger): jede Anfrage endet mit Fehler 500
 opentelemetry-api<1.46
 uvicorn[standard]>=0.30,<1.0
@@ -12,6 +13,7 @@ PyJWT>=2.8,<3.0
 Authlib>=1.3,<2.0
 httpx>=0.27,<1.0
 itsdangerous>=2.2
+cryptography>=42
 ldap3>=2.9,<3.0
 python-multipart>=0.0.9
 # Excel-Import/Export (wiederverwendet core/)

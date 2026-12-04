@@ -1,14 +1,17 @@
 # UW Kabel-Master ToolUI by Jens - Stack
 #
-#   Start (App + Datenbank):            docker compose up -d --build
-#   Mit mitgeliefertem nginx:           docker compose --profile proxy up -d --build
+#   Start (App + Datenbank):            docker compose up -d
+#   Update auf die neueste Version:     docker compose pull && docker compose up -d
+#   Mit mitgeliefertem nginx:           docker compose --profile proxy up -d
+#   Selbst aus dem Quelltext bauen:     docker compose up -d --build
+# Eine bestimmte Version festhalten: APP_IMAGE=ghcr.io/gerskyking/kabelmaster-toolui-by-jens:1.1.0 in .env
 #
 # Alle Daten liegen unter DATA_ROOT (.env, Standard ./data) und überstehen Updates und Neuaufbau der Container:
 #   DATA_ROOT/postgres   Datenbank
 #   DATA_ROOT/app/projects/<projekt>/files   Arbeitsverzeichnisse (Excel-Dateien, Papierkorb)
 #   DATA_ROOT/app/backups                    Sicherungen (ZIP)
 #   DATA_ROOT/app/logs                       Logdateien
-# Die Konfiguration liegt in .env (nicht im Repo). Update: git pull && docker compose up -d --build
+# Die Konfiguration liegt in .env (nicht im Repo).
 #
 # Wenn du bereits einen eigenen Reverse Proxy betreibst, brauchst du das Profil "proxy" nicht: leite
 # dort auf APP_BIND:APP_PORT (Standard 127.0.0.1:8000) weiter. Vorlage: deploy/nginx/external-proxy.conf
@@ -43,7 +46,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: wt-listentool:latest
+    image: ${APP_IMAGE:-ghcr.io/gerskyking/kabelmaster-toolui-by-jens:latest}
     restart: unless-stopped
     depends_on:
       db:

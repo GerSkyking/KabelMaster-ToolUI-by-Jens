@@ -23,6 +23,16 @@ class LdapIdentity:
     is_admin: bool
 
 
+@dataclass
+class LdapPerson:
+    dn: str
+    username: str
+    email: str
+    display_name: str
+    first: str
+    last: str
+
+
 ConnectionFactory = Callable[[Settings, str | None, str | None], Connection]
 
 
@@ -33,11 +43,58 @@ def _first(value: object) -> str:
 
 
 def default_connection(settings: Settings, user_dn: str | None, password: str | None) -> Connection:
-    server = Server(settings.ldap_server_uri, get_info=ALL, tls=Tls() if settings.ldap_start_tls else None)
-    connection = Connection(server, user=user_dn, password=password, raise_exceptions=False)
+    server = Server(settings.ldap_server_uri, get_info=ALL, tls=Tls() if settings.ldap_start_tls else None,
+                    connect_timeout=8)
+    connection = Connection(server, user=user_dn, password=password, raise_exceptions=False, receive_timeout=15)
     if settings.ldap_start_tls:
         connection.start_tls()
     return connection
+
+
+def _people(settings: Settings, search_filter: str, limit: int, connect: ConnectionFactory) -> list[LdapPerson]:
+    """Suche mit dem Dienstkonto. LDAPException, wenn das Verzeichnis nicht antwortet."""
+    connection = connect(settings, settings.ldap_bind_dn or None, settings.ldap_bind_password or None)
+    if not connection.bind():
+        raise LDAPException(f"LDAP-Dienstkonto konnte nicht binden: {connection.result}")
+    connection.search(
+        settings.ldap_user_base,
+        search_filter,
+        search_scope=SUBTREE,
+        attributes=list(dict.fromkeys(
+            [settings.ldap_attr_username, settings.ldap_attr_email, settings.ldap_attr_name, "givenName", "sn"])),
+        size_limit=limit,
+    )
+    people = []
+    for entry in connection.entries:
+        attrs = entry.entry_attributes_as_dict
+        username = _first(attrs.get(settings.ldap_attr_username))
+        if username:
+            people.append(LdapPerson(
+                dn=entry.entry_dn, username=username, email=_first(attrs.get(settings.ldap_attr_email)),
+                display_name=_first(attrs.get(settings.ldap_attr_name)),
+                first=_first(attrs.get("givenName")), last=_first(attrs.get("sn")),
+            ))
+    connection.unbind()
+    return people
+
+
+def search_people(
+    settings: Settings, query: str, limit: int = 12, connect: ConnectionFactory = default_connection
+) -> list[LdapPerson]:
+    """Teiltreffer in Benutzername und Namen. Der Anmeldefilter gilt mit: vorgeschlagen wird nur, wer sich anmelden darf."""
+    term = escape_filter_chars(query)
+    base = settings.ldap_user_filter.replace("{username}", "*")
+    fields = dict.fromkeys([settings.ldap_attr_username, settings.ldap_attr_name, "givenName", "sn"])
+    matches = "".join(f"({field}=*{term}*)" for field in fields)
+    return _people(settings, f"(&{base}(|{matches}))", limit, connect)
+
+
+def find_person(
+    settings: Settings, username: str, connect: ConnectionFactory = default_connection
+) -> LdapPerson | None:
+    """Genau eine Person zum Benutzernamen, wie bei der Anmeldung."""
+    people = _people(settings, settings.ldap_user_filter.format(username=escape_filter_chars(username)), 2, connect)
+    return people[0] if len(people) == 1 else None
 
 
 def authenticate(

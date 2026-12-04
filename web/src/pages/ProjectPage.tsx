@@ -12,6 +12,9 @@ import { PROJECTS_CHANGED } from "../components/ProjectBar";
 import { UpdateFromFile } from "../components/UpdateFromFile";
 import { datasetBackend, syncDataset } from "../sync";
 import { ProjectOverview } from "./ProjectOverview";
+import { PlaceBar } from "../components/PlaceBar";
+import { DirectoryWarnings, PeopleList } from "../components/PeopleList";
+import { usePeople } from "../people";
 import { ROLE, type ProjectSummary } from "./ProjectsPage";
 
 interface FileInfo { name: string; size: number; modified: number; imported: boolean }
@@ -42,6 +45,7 @@ export function ProjectPage() {
   const [error, setError] = useState("");
   const [memberName, setMemberName] = useState("");
   const [memberRole, setMemberRole] = useState("editor");
+  const suggestions = usePeople(id ?? "", memberName);
   const [busy, setBusy] = useState("");
   const [projectName, setProjectName] = useState("");
   const [projectDescription, setProjectDescription] = useState("");
@@ -204,6 +208,7 @@ export function ProjectPage() {
 
       {tab === "uebersicht" && (
         <>
+          <PlaceBar projectId={Number(id)} places={project} canEdit={editor} onSaved={() => void load()} />
           <div className="quick-actions">
             {project.datasets.slice(0, 4).map((d) => <Link key={d.id} to={`/datasets/${d.id}`}><b>{d.name}</b><span>Liste öffnen</span></Link>)}
             {hasFeature(edition, "worklog") && <Link to={`/projects/${id}/worklog`}><b>Tagesbericht</b><span>Eintrag schreiben</span></Link>}
@@ -314,13 +319,15 @@ export function ProjectPage() {
         </ul>
         {owner && (
           <form onSubmit={addMember} className="inline-form">
-            <input aria-label="Benutzername des Mitglieds" placeholder="Benutzername" value={memberName} onChange={(e) => setMemberName(e.target.value)} required />
+            <input className="people-input" aria-label="Benutzername des Mitglieds" placeholder="Name oder Benutzername" list="member-people" autoComplete="off" value={memberName} onChange={(e) => setMemberName(e.target.value)} required />
+            <PeopleList id="member-people" people={suggestions.people} by="username" />
             <select aria-label="Rolle im Projekt" value={memberRole} onChange={(e) => setMemberRole(e.target.value)}>
               <option value="viewer">Lesen</option><option value="editor">Bearbeiten</option><option value="bauleiter">Bauleiter</option><option value="owner">Besitzer</option>
             </select>
             <button className="primary">Hinzufügen</button>
           </form>
         )}
+        {owner && <DirectoryWarnings warnings={suggestions.warnings} />}
       </section>}
 
       {tab === "einstellungen" && !owner && <p className="muted">Einstellungen kann nur der Besitzer des Projekts ändern.</p>}

@@ -10,6 +10,7 @@ import { Icon } from "./components/Icon";
 import { hasFeature, useEdition } from "./edition";
 import { Menu } from "./components/Menu";
 import { ProjectLayout } from "./components/ProjectBar";
+import { Welcome } from "./components/Welcome";
 import { GROUP_LABEL, NavItem, grouped, headerItems, tabBarItems, visibleNav } from "./navigation";
 import { LoginPage } from "./pages/LoginPage";
 import { MorePage } from "./pages/MorePage";
@@ -24,6 +25,9 @@ const AccountPage = lazyPage(() => import("./pages/AccountPage"), "AccountPage")
 const BackupPage = lazyPage(() => import("./pages/BackupPage"), "BackupPage");
 const DatasetPage = lazyPage(() => import("./pages/DatasetPage"), "DatasetPage");
 const HelpPage = lazyPage(() => import("./pages/HelpPage"), "HelpPage");
+const NewsPage = lazyPage(() => import("./pages/NewsPage"), "NewsPage");
+const SearchPage = lazyPage(() => import("./pages/SearchPage"), "SearchPage");
+const TodayPage = lazyPage(() => import("./pages/TodayPage"), "TodayPage");
 const PackagesPage = lazyPage(() => import("./pages/PackagesPage"), "PackagesPage");
 const ProjectPage = lazyPage(() => import("./pages/ProjectPage"), "ProjectPage");
 const SharePage = lazyPage(() => import("./pages/SharePage"), "SharePage");
@@ -31,6 +35,10 @@ const ToolsPage = lazyPage(() => import("./pages/ToolsPage"), "ToolsPage");
 const ToolsFilePage = lazyPage(() => import("./pages/ToolsPage"), "ToolsFilePage");
 const AdminPage = lazyPage(() => import("./pages/AdminPage"), "AdminPage");
 const BoardPage = lazyPage(() => import("./pages/BoardPage"), "BoardPage");
+const CablePage = lazyPage(() => import("./pages/CablePage"), "CablePage");
+const ChecksPage = lazyPage(() => import("./pages/ChecksPage"), "ChecksPage");
+const DefectsPage = lazyPage(() => import("./pages/DefectsPage"), "DefectsPage");
+const DrumsPage = lazyPage(() => import("./pages/DrumsPage"), "DrumsPage");
 const ExcelToolsPage = lazyPage(() => import("./pages/ExcelToolsPage"), "ExcelToolsPage");
 const SchedulePage = lazyPage(() => import("./pages/SchedulePage"), "SchedulePage");
 const ShopPage = lazyPage(() => import("./pages/ShopPage"), "ShopPage");
@@ -41,7 +49,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
   const { status } = useAuth();
   const location = useLocation();
   if (status === "loading") return <p className="muted pad">Lade …</p>;
-  if (status === "out") return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  if (status === "out") return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />;
   return <>{children}</>;
 }
 
@@ -148,6 +156,7 @@ function Shell({ children }: { children: ReactNode }) {
         </nav>
         <span className="spacer" />
         <PendingBadge />
+        <Link to="/suche" className="head-search" aria-label="Suche" title="Suche über alle Projekte"><Icon name="search" size={20} /></Link>
         {edition.edition === "light" && <span className="chip">Light</span>}
         <Menu label={<><span className="avatar" aria-hidden="true">{initials(user?.display_name || user?.username || "")}</span><span className="who-name">{user?.display_name}</span></>}
           className="user-menu" buttonClassName="ghost" title="Konto und Abmelden">
@@ -160,7 +169,7 @@ function Shell({ children }: { children: ReactNode }) {
       </header>
       {offline && <div className="banner warn">Offline-Modus: Der Server ist nicht erreichbar. Gespeicherte Daten und Pakete sind weiter nutzbar.</div>}
       {expired && !offline && <div className="banner warn">Die Sitzung ist abgelaufen. <Link to="/login">Neu anmelden</Link> - lokale Änderungen gehen nicht verloren.</div>}
-      <main><Suspense fallback={<p className="muted pad">Lade …</p>}>{children}</Suspense></main>
+      <main>{user && <Welcome key={user.id} userId={user.id} />}<Suspense fallback={<p className="muted pad">Lade …</p>}>{children}</Suspense></main>
       <nav className="tabbar" aria-label="Navigation">
         {tabs.map((t: NavItem) => (
           <NavLink key={t.to} to={t.to} end={t.to === "/"} className={isActive(t.to) ? "active" : ""}><Icon name={t.icon} /><span>{t.label}</span></NavLink>
@@ -205,6 +214,10 @@ export function App() {
       <Route path="/" element={<Page><ProjectsPage /></Page>} />
       <Route path="/projects/:id" element={<Page><ProjectLayout /></Page>}>
         <Route path="board" element={<Guarded feature="board"><BoardPage /></Guarded>} />
+        <Route path="maengel" element={<Guarded feature="defects"><DefectsPage /></Guarded>} />
+        <Route path="pruefungen" element={<Guarded feature="cables"><ChecksPage /></Guarded>} />
+        <Route path="trommeln" element={<Guarded feature="cables"><DrumsPage /></Guarded>} />
+        <Route path="kabel" element={<Guarded feature="cables"><CablePage /></Guarded>} />
         <Route path="shop" element={<Guarded feature="shop"><ShopPage /></Guarded>} />
         <Route path="schedule" element={<Guarded feature="schedule"><SchedulePage /></Guarded>} />
         <Route path="worklog" element={<Guarded feature="worklog"><WorklogPage /></Guarded>} />
@@ -223,6 +236,9 @@ export function App() {
       <Route path="/backup" element={<Page><BackupPage /></Page>} />
       <Route path="/more" element={<Page><More /></Page>} />
       <Route path="/help" element={<Page><HelpPage /></Page>} />
+      <Route path="/neu" element={<Page><NewsPage /></Page>} />
+      <Route path="/suche" element={<Page><SearchPage /></Page>} />
+      <Route path="/heute" element={<Page feature="today"><TodayPage /></Page>} />
       <Route path="/account" element={<Page><AccountPage /></Page>} />
       <Route path="/admin" element={<Page feature="admin"><AdminPage /></Page>} />
       <Route path="*" element={<Navigate to="/" replace />} />

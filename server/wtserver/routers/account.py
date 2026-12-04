@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from wtserver import audit
+from wtserver import audit, two_factor
 from wtserver.db import get_db
 from wtserver.models import ApiKey, AuditLog, User, utcnow
 from wtserver.security import current_user, hash_password, new_api_key, require_admin, username_taken
@@ -33,6 +33,7 @@ class UserPatch(BaseModel):
     role: str | None = Field(default=None, pattern="^(admin|user)$")
     is_active: bool | None = None
     password: str | None = Field(default=None, min_length=10)
+    reset_totp: bool = False  # Handy verloren: Zwei-Faktor-Anmeldung abschalten
 
 
 def _key_out(key: ApiKey) -> dict:
@@ -88,7 +89,7 @@ def lookup_users(q: str, user: User = Depends(current_user), db: Session = Depen
 @router.get("/admin/users")
 def admin_list_users(_: User = Depends(require_admin), db: Session = Depends(get_db)) -> list[dict]:
     return [{"id": u.id, "username": u.username, "email": u.email, "display_name": u.display_name,
-             "provider": u.provider, "role": u.role, "is_active": u.is_active, "last_login_at": u.last_login_at}
+             "provider": u.provider, "role": u.role, "is_active": u.is_active, "last_login_at": u.last_login_at, "totp": u.totp_enabled}
             for u in db.scalars(select(User).order_by(User.username))]
 
 
@@ -125,8 +126,11 @@ def admin_update_user(
         if user.provider != "local":
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "Passwort wird beim externen Anbieter verwaltet.")
         user.password_hash = hash_password(body.password)
+    if body.reset_totp:
+        two_factor.reset(user)
     audit.record(db, request, "user_updated", admin, f"user:{user.id}",
-                 {"role": body.role, "is_active": body.is_active, "password": bool(body.password)})
+                 {"role": body.role, "is_active": body.is_active, "password": bool(body.password),
+                  "reset_totp": body.reset_totp})
     db.commit()
     return {"id": user.id, "role": user.role, "is_active": user.is_active}
 

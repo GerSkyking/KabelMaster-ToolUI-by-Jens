@@ -230,6 +230,7 @@ details.card[open] > summary { margin-bottom: var(--s2); }
 .date-range input { min-width: 0; }
 .inline > h2 { margin: 0; }
 .inline-form textarea { flex: 1; min-width: 200px; }
+.inline-form input.people-input { min-width: 250px; } /* Platzhalter und Vorschläge bleiben lesbar */
 .card.inline-form { margin: 0; }
 * + .card.inline-form { margin-top: var(--s3); }
 .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s3); }
@@ -688,3 +689,76 @@ mark.mention { background: color-mix(in srgb, var(--accent) 22%, transparent); c
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 @media (prefers-reduced-transparency: reduce) { header.top, .tabbar { background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 @media print { * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+/* Baustelle und Hotel: große Knöpfe, die die Navigation starten */
+.place-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); margin: 0 0 var(--s3); }
+.place-bar .route { display: inline-flex; align-items: center; gap: var(--s2); height: auto; min-height: var(--h); padding: 6px 14px; max-width: 100%; text-align: left; white-space: normal; justify-content: flex-start; }
+.place-bar .route span { display: flex; flex-direction: column; min-width: 0; }
+.place-bar .route small { font-weight: 400; opacity: 0.85; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .place-bar .route { flex: 1 1 100%; } }
+
+/* Unterschriften: Zeichenfläche immer weiß wie das Papier */
+.signature-pad canvas { display: block; width: 100%; max-width: 600px; aspect-ratio: 3 / 1; background: var(--paper); border: 1px dashed var(--line); border-radius: var(--radius-s); touch-action: none; cursor: crosshair; }
+.signatures { display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+.signatures img { display: block; max-width: 100%; height: 70px; object-fit: contain; background: var(--paper); border-radius: var(--radius-xs); }
+.snippet-manage li { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.reminder-days { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.reminder-days > span { display: inline-flex; align-items: center; gap: 4px; }
+
+/* ---- Listen mit Aktionen rechts (Mängel, Prüfungen, Trommeln) ---- */
+ul.item-list, ul.pull-list, ul.photo-grid { list-style: none; margin: 0; padding: 0; }
+ul.item-list > li { padding: var(--s3) 0; border-bottom: 1px solid var(--line-soft); }
+ul.item-list > li:last-child { border-bottom: none; }
+ul.item-list > li.done { opacity: 0.7; }
+.item-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s3); }
+.item-main { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.item-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
+.pre-wrap { white-space: pre-wrap; }
+textarea.block { width: 100%; }
+.segmented button.result-ok { background: var(--done); color: var(--ok); }
+.segmented button.result-fehler { background: var(--error-bg); color: var(--error); }
+.segmented button.result-offen { background: var(--seg); }
+progress.drum-level { width: min(100%, 320px); height: 10px; accent-color: var(--accent); }
+ul.pull-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+/* ---- Fotos, QR, Kabelangaben ---- */
+ul.photo-grid { display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); margin-top: var(--s3); }
+ul.photo-grid img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-s); border: 1px solid var(--line); }
+.photo-meta { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.qr-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4); }
+:root { --qr-paper: #fff; } /* Kameras brauchen hellen Grund, auch im Dunkelmodus */
+img.qr { width: 160px; height: 160px; background: var(--qr-paper); border-radius: var(--radius-s); }
+dl.facts { display: grid; gap: var(--s2) var(--s4); grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); margin: 0 0 var(--s3); }
+dl.facts dt { font-size: var(--fs-sm); color: var(--muted); }
+dl.facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/* ---- Zeitstrahl (components/Timeline.tsx) ---- */
+.gantt { --gantt-label: 220px; position: relative; overflow: auto; max-height: min(68dvh, 800px); border: 1px solid var(--line); border-radius: var(--radius-s); }
+@media (max-width: 640px) { .gantt { --gantt-label: 130px; } }
+.gantt-row { display: flex; width: max-content; min-width: 100%; border-bottom: 1px solid var(--line-soft); }
+.gantt-label { position: sticky; left: 0; z-index: 2; flex: none; width: var(--gantt-label); display: flex; align-items: center; gap: 6px; padding: 0 var(--s2); background: var(--panel); border-right: 1px solid var(--line); min-height: 38px; font-size: var(--fs-sm); }
+.gantt-label button.link { min-width: 0; flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.15; color: var(--text); }
+.gantt-label button.link > * { display: block; max-width: calc(var(--gantt-label) - 48px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gantt-track { position: relative; flex: none; background-image: linear-gradient(to right, transparent 0 71.4286%, var(--hover) 71.4286% 100%); }
+.gantt-track.writable { cursor: crosshair; }
+.gantt-today { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--error); opacity: 0.55; pointer-events: none; }
+.gantt-bar { position: absolute; top: 7px; height: 24px; border-radius: 6px; background: var(--accent-bg); cursor: grab; }
+.gantt-bar.milestone { border-radius: 12px; }
+.gantt-bar.done { opacity: 0.45; }
+.gantt-bar.late { outline: 2px solid var(--error); outline-offset: 1px; }
+.gantt-bar.ghost { opacity: 0.5; pointer-events: none; }
+.gantt-bar .grip { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; }
+.gantt-bar .grip.from { left: -3px; } .gantt-bar .grip.to { right: -3px; }
+.gantt-axis { position: sticky; z-index: 3; background: var(--panel); }
+.gantt-axis.top { top: 0; border-bottom: 1px solid var(--line); }
+.gantt-axis.bottom { bottom: 0; border-top: 1px solid var(--line); border-bottom: none; }
+.gantt-axis .gantt-label { min-height: 0; z-index: 4; }
+.gantt-tier { position: relative; height: 20px; }
+.gantt-tier span { position: absolute; top: 0; bottom: 0; overflow: clip; border-left: 1px solid var(--line); font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
+.gantt-tier b { position: sticky; left: calc(var(--gantt-label) + 4px); padding-left: 3px; font-weight: 500; }
+.gantt-new .gantt-track { min-height: 38px; }
+
+/* ---- Suche im Kopf, Einführung, Zwei-Faktor ---- */
+.head-search { display: inline-flex; align-items: center; justify-content: center; width: var(--h); height: var(--h); border-radius: var(--radius-s); color: var(--muted); flex: none; }
+.head-search:hover { background: var(--hover); color: var(--text); }
+.welcome { margin-bottom: var(--s4); border: 2px solid var(--accent); }
+ul.recovery { columns: 2; list-style: none; padding: 0; }

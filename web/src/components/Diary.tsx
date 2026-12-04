@@ -2,6 +2,13 @@
  * steht in der Adresse (?bericht=neu | stamm | <Nummer in der Datenbank>), damit „Zurück“ und Neuladen funktionieren.
  * Ungespeicherte Eingaben bleiben auf dem Gerät, bis der Server sie angenommen hat. */
 import { FileButton, RemoveButton } from "./Controls";
+import { MissingReports } from "./Reminders";
+import { SignaturePad } from "./SignaturePad";
+import { Snippets } from "./Snippets";
+import { appendSnippet } from "../snippets";
+import { DirectoryWarnings, PeopleList } from "./PeopleList";
+import { pickedPerson, usePeople } from "../people";
+import { useAuth } from "../auth";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { OfflineError, api, download, errorText, upload } from "../api";
@@ -13,7 +20,8 @@ import {
 } from "../diary";
 import { addDays, deDay, deWhen, num, parseDay, qtyText, today } from "../planning";
 
-const EMPTY_CONFIG: Config = { order_no: "", site1: "", site2: "", default_hours: 8, persons: [] };
+const EMPTY_CONFIG: Config = { order_no: "", site1: "", site2: "", default_hours: 8, persons: [], weather_place: "", reminder: true };
+const SIGNERS = [["an", "Aufgestellt (Auftragnehmer)"], ["ag", "Erhalten (Auftraggeber)"]] as const;
 const weekday = (s: string) => parseDay(s).toLocaleDateString("de-DE", { weekday: "short" });
 const OFFLINE = "Keine Verbindung. Deine Eingaben bleiben auf diesem Gerät – später auf „Speichern“ tippen.";
 
@@ -32,6 +40,7 @@ export function Diary({ projectId, owner }: Props) {
     window.scrollTo({ top: 0 });
   }, [setParams]);
 
+  // „neu&2026-01-31“: neuer Bericht für einen bestimmten Tag (aus der Erinnerung)
   if (view === "stamm") return <Settings projectId={projectId} open={open} />;
   if (view) return <Editor key={`${projectId}:${view}`} projectId={projectId} owner={owner} view={view} open={open} />;
   return <ReportList projectId={projectId} open={open} />;
@@ -77,6 +86,7 @@ function ReportList({ projectId, open }: { projectId: string; open: Open }) {
         </span>
       </div>
       {error && <p className="warn">{error}</p>}
+      <MissingReports projectId={Number(projectId)} onWrite={(day) => open(`neu&${day}`)} />
       {reports === null && <p className="muted"><span className="spinner" /> Lade …</p>}
       {reports?.length === 0 && !error && <p className="muted">Noch kein Bericht. Trage zuerst unter <i>Stammdaten</i> Auftrag, Baustelle und Personen ein, dann <i>Neuer Bericht</i>.</p>}
       {[...weeks.entries()].map(([week, list]) => (
@@ -133,9 +143,12 @@ function writeDraft(key: string, draft: Draft | null): void {
   } catch { /* Speicher gesperrt oder voll: dann ohne Entwurf */ }
 }
 
-function Editor({ projectId, owner, view, open }: Props & { view: string; open: Open }) {
+function Editor({ projectId, owner, view: address, open }: Props & { view: string; open: Open }) {
+  const [view, wanted] = address.split("&"); // "neu" oder Berichtsnummer, dahinter wahlweise der Tag
+  const { user } = useAuth();
+  const [signing, setSigning] = useState<"an" | "ag" | null>(null);
   const base = `/api/diary/${projectId}`;
-  const key = draftKey(projectId, view);
+  const key = draftKey(projectId, address);
   const [report, setReport] = useState<Report | null>(null);
   const [form, setForm] = useState<Form | null>(null);
   const [config, setConfig] = useState<Config>(EMPTY_CONFIG);
@@ -144,6 +157,7 @@ function Editor({ projectId, owner, view, open }: Props & { view: string; open: 
   const [restored, setRestored] = useState(false);
   const [busy, setBusy] = useState(false);
   const [other, setOther] = useState("");
+  const suggestions = usePeople(projectId, other);
   const [caption, setCaption] = useState("");
   const saved = useRef(""); // zuletzt vom Server bestätigter Stand, zum Erkennen ungespeicherter Änderungen
   const version = useRef<number | null>(null);
@@ -164,7 +178,7 @@ function Editor({ projectId, owner, view, open }: Props & { view: string; open: 
     const useDraft = (d: Draft) => { version.current = d.version; setForm(d.form); setRestored(true); };
     try {
       if (view === "neu") {
-        const s = await api<Suggestion>(`${base}/suggest?day=${draft?.form.day ?? today()}`);
+        const s = await api<Suggestion>(`${base}/suggest?day=${draft?.form.day ?? wanted ?? today()}`);
         setHint(s); setConfig(s.config); void cacheSet(`diary.config:${projectId}`, s.config);
         if (draft) useDraft(draft);
         else {
@@ -184,10 +198,10 @@ function Editor({ projectId, owner, view, open }: Props & { view: string; open: 
       const cached = (await cacheGet<Config>(`diary.config:${projectId}`))?.value ?? EMPTY_CONFIG;
       setConfig(cached);
       if (draft) useDraft(draft);
-      else if (view === "neu") setForm(newForm(today(), 1, cached));
+      else if (view === "neu") setForm(newForm(wanted ?? today(), 1, cached));
       setError(draft || view === "neu" ? "Offline – du kannst schreiben; gespeichert wird, wenn wieder Verbindung besteht. Bitte die Bericht-Nr. prüfen." : "Offline – dieser Bericht kann gerade nicht geladen werden.");
     }
-  }, [base, key, projectId, show, view]);
+  }, [base, key, projectId, show, view, wanted]);
   useEffect(() => void load(), [load]);
 
   // anderer Tag: Tagesberichte und "wie zuletzt" dazu nachladen
@@ -302,6 +316,39 @@ function Editor({ projectId, owner, view, open }: Props & { view: string; open: 
     } catch (e) { fail(e); }
   };
 
+  const suggestWeather = async () => {
+    setBusy(true);
+    try {
+      const w = await api<{ weather: string[]; temp_from: number; temp_to: number }>(`${base}/weather?day=${form.day}`);
+      set({ weather: w.weather, temp_from: String(w.temp_from), temp_to: String(w.temp_to) });
+      setError("");
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+
+  const takeDefects = async () => {
+    try {
+      const open_ = await api<{ title: string; place: string; status: string }[]>(`/api/defects?project_id=${projectId}`);
+      const lines = open_.filter((d) => d.status !== "erledigt").map((d) => (d.place ? `${d.place}: ${d.title}` : d.title)).filter((l) => !form.defects.includes(l));
+      if (!lines.length) { void notify("Keine weiteren offenen Mängel."); return; }
+      set({ defects: lines.reduce(appendSnippet, form.defects) });
+    } catch (e) { fail(e); }
+  };
+
+  const sign = async (role: "an" | "ag", name: string, image: string) => {
+    const r = await current(); // unterschrieben wird der gespeicherte Stand
+    if (!r) return;
+    try {
+      show(await api<Report>(`${base}/reports/${r.id}/signatures`, { method: "POST", body: { role, name, image } }));
+      setSigning(null);
+      setError("");
+      settle(r);
+    } catch (e) { fail(e); }
+  };
+  const unsign = async (role: "an" | "ag") => {
+    if (!(await confirmDialog("Unterschrift entfernen?", { ok: "Entfernen", danger: true }))) return;
+    try { show(await api<Report>(`${base}/reports/${id}/signatures/${role}`, { method: "DELETE" })); } catch (e) { fail(e); }
+  };
+
   const discard = () => { writeDraft(key, null); setRestored(false); setError(""); setForm(null); void load(); };
 
   const free = config.persons.filter((p) => !form.persons.some((o) => samePerson(o, p)));
@@ -309,8 +356,12 @@ function Editor({ projectId, owner, view, open }: Props & { view: string; open: 
   const addOther = () => {
     const name = other.trim();
     if (!name) return;
+    const known = pickedPerson(suggestions.people, name, "name");
     const [last, first = ""] = name.split(",").map((s) => s.trim());
-    set({ persons: addPersons(form.persons, [{ first, last, function: "Leiharbeiter", hours: defaultHours }]) });
+    const person = known?.last
+      ? { first: known.first, last: known.last, function: "Facharbeiter", hours: defaultHours } // aus dem Verzeichnis
+      : { first, last, function: "Leiharbeiter", hours: defaultHours };
+    set({ persons: addPersons(form.persons, [person]) });
     setOther("");
   };
   const full = form.persons.length >= MAX_PERSONS;
@@ -369,6 +420,7 @@ function Editor({ projectId, owner, view, open }: Props & { view: string; open: 
               <label>von <input className="narrow" inputMode="text" placeholder="°C" aria-label="Temperatur von" value={form.temp_from} onChange={(e) => set({ temp_from: e.target.value })} /></label>
               <label>bis <input className="narrow" inputMode="text" placeholder="°C" aria-label="Temperatur bis" value={form.temp_to} onChange={(e) => set({ temp_to: e.target.value })} /></label>
             </span>
+            {!closed && <button type="button" disabled={busy || !form.day} onClick={() => void suggestWeather()}>Wetter vorschlagen</button>}
           </div>
         </section>
 
@@ -411,9 +463,10 @@ function Editor({ projectId, owner, view, open }: Props & { view: string; open: 
                   {free.map((p, i) => <option key={`${p.last}|${p.first}`} value={i}>{personName(p)} ({p.function})</option>)}
                 </select>
               )}
-              <input aria-label="Andere Person (Nachname)" placeholder="Anderer Name (Leiharbeiter)" maxLength={80} value={other}
+              <input className="people-input" aria-label="Andere Person (Nachname)" placeholder="Anderer Name (Leiharbeiter)" maxLength={80} value={other} list="diary-other-people" autoComplete="off"
                      onChange={(e) => setOther(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addOther(); } }} />
               <button type="button" onClick={addOther} disabled={!other.trim()}>Hinzufügen</button>
+              <PeopleList id="diary-other-people" people={suggestions.people} by="name" />
             </div>
           )}
           {!!totals.length && (
@@ -432,6 +485,7 @@ function Editor({ projectId, owner, view, open }: Props & { view: string; open: 
             )}
           </div>
           <textarea rows={7} maxLength={8000} aria-label="Beschreibung der Tagesleistung" value={form.work} onChange={(e) => set({ work: e.target.value })} />
+          {!closed && <Snippets onInsert={(text) => set({ work: appendSnippet(form.work, text) })} />}
           <label>Besondere Vorkommnisse <small className="muted">Störungen, Unfälle, Tagelohn, Zusatzleistungen, Besprechungen</small>
             <textarea rows={3} maxLength={3000} value={form.incidents} onChange={(e) => set({ incidents: e.target.value })} />
           </label>
@@ -442,6 +496,7 @@ function Editor({ projectId, owner, view, open }: Props & { view: string; open: 
             <summary>Behinderungen, Mängel, Material, Fremdfirmen</summary>
             <label>Behinderungen <textarea rows={2} maxLength={2000} value={form.hindrances} onChange={(e) => set({ hindrances: e.target.value })} /></label>
             <label>Mängel <textarea rows={2} maxLength={2000} value={form.defects} onChange={(e) => set({ defects: e.target.value })} /></label>
+            <button type="button" className="link" onClick={() => void takeDefects()}>Offene Mängel übernehmen</button>
             <label>Material <textarea rows={2} maxLength={2000} value={form.material} onChange={(e) => set({ material: e.target.value })} /></label>
             <label>Fremdfirmen <textarea rows={2} maxLength={2000} value={form.foreign_firms} onChange={(e) => set({ foreign_firms: e.target.value })} /></label>
           </details>
@@ -470,6 +525,32 @@ function Editor({ projectId, owner, view, open }: Props & { view: string; open: 
         {closed && !report?.photo_list.length && <p className="muted">Keine Fotos.</p>}
       </section>
 
+      <section className="card">
+        <h3>Unterschriften <small className="muted">erscheinen im PDF</small></h3>
+        <div className="signatures">
+          {SIGNERS.map(([role, label]) => {
+            const mark = report?.signatures?.[role];
+            if (signing === role) return (
+              <SignaturePad key={role} title={label} name={role === "an" ? user?.display_name || "" : ""}
+                onCancel={() => setSigning(null)} onSave={(name, image) => void sign(role, name, image)} />
+            );
+            return (
+              <div key={role}>
+                <h4>{label}</h4>
+                {mark ? (
+                  <>
+                    <img src={mark.image} alt={`Unterschrift ${mark.name}`} />
+                    <p className="muted">{mark.name}, {deDay(mark.day)}</p>
+                    {!closed && <button type="button" className="danger" onClick={() => void unsign(role)}>Entfernen</button>}
+                  </>
+                ) : <button type="button" onClick={() => setSigning(role)}>Unterschreiben</button>}
+              </div>
+            );
+          })}
+        </div>
+        {!closed && !!report && Object.keys(report.signatures ?? {}).length > 0 && <p className="muted">Wird der Bericht noch geändert, verfallen die Unterschriften.</p>}
+      </section>
+
       {!!report?.excel_cut.length && <p className="warn">In der Excel-Vorlage ist zu wenig Platz für: {report.excel_cut.join(", ")}. Im PDF steht alles.</p>}
 
       <div className="diary-actions">
@@ -492,6 +573,8 @@ function Settings({ projectId, open }: { projectId: string; open: Open }) {
   const [config, setConfig] = useState<Config | null>(null);
   const [hours, setHours] = useState("");
   const [template, setTemplate] = useState<Template | null>(null);
+  const [lookup, setLookup] = useState("");
+  const suggestions = usePeople(projectId, lookup);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -519,6 +602,15 @@ function Settings({ projectId, open }: { projectId: string; open: Open }) {
       void cacheSet(`diary.config:${projectId}`, stored);
       open(null);
     } catch (err) { setError(errorText(err)); }
+  };
+
+  const found = pickedPerson(suggestions.people, lookup, "name");
+  const addFound = () => {
+    if (!found) return;
+    const person = { first: found.first, last: found.last || found.username, function: "Facharbeiter" };
+    if (config.persons.some((p) => samePerson(p, person))) void notify(`${personName(person)} steht schon in der Liste.`);
+    else set({ persons: [...config.persons, person] });
+    setLookup("");
   };
 
   const importNames = async () => {
@@ -552,7 +644,10 @@ function Settings({ projectId, open }: { projectId: string; open: Open }) {
           <label>Baustelle <input value={config.site1} maxLength={200} onChange={(e) => set({ site1: e.target.value })} /></label>
           <label>Baustelle, 2. Zeile <input value={config.site2} maxLength={200} onChange={(e) => set({ site2: e.target.value })} /></label>
           <label>Standard-Arbeitsstunden <input inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} /></label>
+          <label>Ort für das Wetter <input value={config.weather_place ?? ""} maxLength={120} placeholder="PLZ Ort (sonst Adresse der Baustelle)" onChange={(e) => set({ weather_place: e.target.value })} /></label>
         </div>
+        <label className="check"><input type="checkbox" checked={config.reminder !== false} onChange={(e) => set({ reminder: e.target.checked })} />An fehlende Berichte erinnern (Montag bis Freitag)</label>
+        <p className="muted">„Wetter vorschlagen“ schickt Ort bzw. Adresse an OpenStreetMap und holt die Werte beim Deutschen Wetterdienst – nur auf Knopfdruck.</p>
       </section>
 
       <section className="card">
@@ -573,6 +668,13 @@ function Settings({ projectId, open }: { projectId: string; open: Open }) {
           ))}
         </ul>
         <button type="button" onClick={() => set({ persons: [...config.persons, { first: "", last: "", function: "Facharbeiter" }] })}>+ Person</button>
+        <div className="inline-form">
+          <input className="people-input" aria-label="Person aus dem Verzeichnis suchen" placeholder="Name im Verzeichnis suchen" list="diary-config-people" autoComplete="off" value={lookup}
+                 onChange={(e) => setLookup(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addFound(); } }} />
+          <button type="button" onClick={addFound} disabled={!found}>Übernehmen</button>
+          <PeopleList id="diary-config-people" people={suggestions.people} by="name" />
+        </div>
+        <DirectoryWarnings warnings={suggestions.warnings} />
       </section>
 
       <section className="card">

@@ -8,7 +8,11 @@ export const MAX_DEVICES = 5;
 
 export interface Person { first: string; last: string; function: string }
 export interface Present extends Person { hours: number | null }
-export interface Config { order_no: string; site1: string; site2: string; default_hours: number; persons: Person[] }
+export interface Config {
+  order_no: string; site1: string; site2: string; default_hours: number; persons: Person[];
+  weather_place?: string; reminder?: boolean;
+}
+export interface Signature { name: string; image: string; day: string }
 export interface ReportData {
   order_no: string; site1: string; site2: string; weather: string[]; temp_from: number | null; temp_to: number | null;
   persons: Present[]; devices: string[]; work: string; incidents: string; hindrances: string; defects: string;
@@ -20,6 +24,7 @@ export interface ReportSummary {
 }
 export interface Report extends Omit<ReportSummary, "persons" | "photos"> {
   data: ReportData; version: number; closed_at: string | null; photos: number;
+  signatures: Partial<Record<"an" | "ag", Signature>>;
   photo_list: { id: number; caption: string; url: string }[]; excel_cut: string[]; stored: boolean;
 }
 export interface Suggestion {

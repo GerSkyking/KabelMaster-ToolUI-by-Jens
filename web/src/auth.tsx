@@ -10,6 +10,7 @@ export interface User {
   email: string;
   role: "admin" | "user";
   provider: string;
+  totp?: boolean;
 }
 
 export interface AuthConfig {
@@ -25,7 +26,8 @@ interface AuthValue {
   config: AuthConfig | null;
   offline: boolean; // angemeldet aus dem lokalen Speicher, Server aktuell nicht erreichbar
   expired: boolean; // Server hat die Sitzung abgelehnt; lokal kann weitergearbeitet werden
-  login: (username: string, password: string) => Promise<void>;
+  /** false: das Passwort stimmt, es fehlt noch der Zwei-Faktor-Code. */
+  login: (username: string, password: string, code?: string) => Promise<boolean>;
   logout: () => Promise<void>;
 }
 
@@ -74,14 +76,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const login = useCallback(async (username: string, password: string) => {
+  const login = useCallback(async (username: string, password: string, code = "") => {
     try {
-      const me = await api<User>("/api/auth/login", { method: "POST", body: { username, password }, quiet401: true });
+      const me = await api<User & { totp_required?: boolean }>("/api/auth/login", { method: "POST", body: { username, password, code }, quiet401: true });
+      if (me.totp_required) return false;
       void kvSet("user", me);
       setUser(me);
       setOffline(false);
       setExpired(false);
       setStatus("in");
+      return true;
     } catch (e) {
       if (e instanceof ApiError || e instanceof OfflineError) throw e;
       throw new Error("Anmeldung fehlgeschlagen");

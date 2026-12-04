@@ -61,13 +61,7 @@ export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Pro
 }
 
 export async function download(path: string, filename: string): Promise<void> {
-  const blob = await (await raw(path)).blob();
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  saveBlob({ blob: await (await raw(path)).blob(), filename });
 }
 
 export interface Fetched {
@@ -95,7 +89,31 @@ export async function fetchGet(path: string, fallback = "datei"): Promise<Fetche
   return { blob: await response.blob(), filename: filenameFrom(response, fallback), headers: response.headers };
 }
 
+// ---- Tabellenformat dieses Geräts ----
+
+export type TableFormat = "xlsx" | "ods";
+const FORMAT_KEY = "uwkm.tableFormat";
+export const tableFormat = (): TableFormat => {
+  try { return localStorage.getItem(FORMAT_KEY) === "ods" ? "ods" : "xlsx"; } catch { return "xlsx"; }
+};
+export const setTableFormat = (format: TableFormat): void => {
+  try { localStorage.setItem(FORMAT_KEY, format); } catch { /* Speicher gesperrt: bleibt bei Excel */ }
+};
+/** Wird eine Datei vor dem Speichern nach .ods umgewandelt? Das Bautagebuch bleibt in der Firmenvorlage (.xlsx). */
+export const wantsOds = (filename: string, format = tableFormat()): boolean =>
+  format === "ods" && /\.xlsx$/i.test(filename) && !/^Bautagebuch_Nr/i.test(filename);
+
 export function saveBlob({ blob, filename }: Pick<Fetched, "blob" | "filename">): void {
+  if (!wantsOds(filename)) return store(blob, filename);
+  const form = new FormData();
+  form.append("file", blob, filename);
+  // ohne Verbindung oder bei Fehler: lieber die Excel-Datei als gar keine
+  void raw("/api/exceltools/to-ods", { method: "POST", form })
+    .then(async (r) => store(await r.blob(), filename.replace(/\.xlsx$/i, ".ods")))
+    .catch(() => store(blob, filename));
+}
+
+function store(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

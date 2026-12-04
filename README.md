@@ -80,8 +80,16 @@ Voraussetzung: Docker mit Compose.
 ```bash
 cp .env.example .env   # oder: powershell -File deploy\make_env.ps1 -BaseUrl https://dein.host  (erzeugt zufällige Geheimnisse)
 # In .env mindestens setzen: POSTGRES_PASSWORD, SECRET_KEY (openssl rand -hex 32), ADMIN_PASSWORD, BASE_URL
-docker compose up -d --build
+docker compose pull && docker compose up -d
 ```
+
+Das lädt das fertige Abbild `ghcr.io/gerskyking/kabelmaster-toolui-by-jens:latest` (die neueste veröffentlichte Version). Selbst aus dem Quelltext
+bauen: `docker compose up -d --build`. Eine bestimmte Version festhalten: `APP_IMAGE=ghcr.io/gerskyking/kabelmaster-toolui-by-jens:1.1.0` in `.env`.
+Solange das Paket bei GitHub privat ist, vorher `docker login ghcr.io`.
+
+**Version veröffentlichen:** `VERSION` in `server/wtserver/version.py` anheben, `web/src/changelog.ts` ergänzen, committen, dann den Tag `vX.Y.Z`
+pushen. Der Ablauf *Release* testet, baut das Abbild (`X.Y.Z` und `latest`) und legt das GitHub-Release an. Die Bibliotheksversionen sind in
+`server/constraints.txt` und `web/package-lock.json` festgehalten.
 
 Die App läuft dann auf `http://127.0.0.1:8000` (Port/Bind über `APP_PORT`/`APP_BIND`). Anmeldung mit `ADMIN_USERNAME` /
 `ADMIN_PASSWORD` (wird beim ersten Start angelegt). API-Dokumentation: `/api/docs`.
@@ -109,6 +117,41 @@ Alle Arten laufen gleichzeitig; das Login-Formular zeigt nur die aktivierten.
 | OAuth2 (generisch) | `OAUTH2_AUTHORIZE_URL`, `OAUTH2_TOKEN_URL`, `OAUTH2_USERINFO_URL`, … | z. B. GitHub/Gitea. Redirect-URI: `${BASE_URL}/api/auth/oauth2/callback`. |
 
 Externe Benutzer werden beim ersten Login automatisch angelegt (`AUTO_CREATE_USERS=true`) und danach Projekten zugewiesen.
+
+### Personenvorschläge aus dem Firmenverzeichnis
+
+Beim Hinzufügen von Projektmitgliedern und im Bautagebuch (Stammdaten, *Anderer Name*) schlägt die App beim Tippen
+Personen vor. Ohne weitere Angaben sind das die Konten, die es in der App schon gibt. OpenID Connect selbst kennt keine
+Benutzerliste, deshalb braucht es für mehr eine dieser Quellen:
+
+- **LDAP / Active Directory** (auch der LDAP-Provider von Authentik): es genügen die Angaben zur LDAP-Anmeldung oben.
+  Vorgeschlagen wird nur, wen `LDAP_USER_FILTER` zulässt.
+- **Authentik per API** (bei Anmeldung über OIDC): `AUTHENTIK_URL` und `AUTHENTIK_TOKEN` setzen. In Authentik ein
+  Dienstkonto anlegen, ihm über eine Rolle das Recht *Can view User* geben und dafür ein API-Token (ohne Ablauf oder
+  rechtzeitig erneuern) erstellen. `AUTHENTIK_GROUP` schränkt auf eine Gruppe ein. `AUTHENTIK_SUBJECT` muss zum
+  *Subject mode* des Providers passen (Standard: `hashed_user_id`), sonst entsteht bei der ersten Anmeldung ein zweites
+  Konto ohne die Projektrechte.
+
+Wird eine Person als Mitglied eingetragen, die sich noch nie angemeldet hat, legt die App ihr Konto vorab an (nur bei
+`AUTO_CREATE_USERS=true`); die erste Anmeldung übernimmt es. Suchen darf nur die Bauleitung bzw. der Besitzer eines
+Projekts; E-Mail-Adressen werden dabei nicht angezeigt. Die App liest nur aus dem Verzeichnis.
+
+**Zwei-Faktor-Anmeldung** (TOTP) schaltet jeder unter *Konto* ein (lokale und LDAP-Konten; bei OIDC/OAuth2 regelt das der Anbieter). Ein
+Administrator kann sie unter *Verwaltung* zurücksetzen. API-Keys sind davon nicht betroffen.
+
+## Auf der Baustelle
+
+- **Heute** (`/heute`) und **Suche** (`/suche`, Lupe im Kopf) über alle eigenen Projekte.
+- Im Projekt: **Prüfungen** (Kabel über die Nummer eintragen, Ergebnis abhaken), **Trommeln** (Verbrauch, Rest auf der Baustelle),
+  **Fotos & QR** (Fotos an Kabel/Schrank; QR-Etiketten, die diese Seite öffnen - Bibliothek `qrcode`, MIT), **Mängel**.
+- **Adressen** von Baustelle und Hotel in der Projektübersicht; der Knopf öffnet die Navigation in Google Maps.
+- **Zeitstrahl** (Kalender → *Zeitstrahl*): Balken, zoomen und scrollen, Termine aufziehen, verschieben, verlängern.
+- **Bautagebuch:** Wettervorschlag (nur auf Knopfdruck; Ort geht an OpenStreetMap, Koordinaten und Datum an Bright Sky/DWD), Textbausteine,
+  Erinnerung an Werktage ohne Bericht, einfache Unterschrift mit Finger oder Maus (keine qualifizierte elektronische Signatur; erscheint im PDF,
+  nicht in der Excel-Vorlage).
+- **Benachrichtigungen** (*Konto*): Web Push für Erwähnungen, zugewiesene Mängel und fehlende Berichte (`REMINDER_TIME`). Braucht HTTPS;
+  der Server muss die Push-Dienste der Browser-Hersteller erreichen.
+- **LibreOffice:** unter *Konto* wählen, ob Tabellen als `.xlsx` oder `.ods` geladen werden (Bautagebuch bleibt `.xlsx`).
 
 ## Projekte, Dateien, Rechte
 
@@ -147,8 +190,8 @@ Projektseite: Listen umbenennen, Name/Beschreibung ändern. Die Projektleiste (�
   - *Abschließen* sperrt das Blatt und trägt Name und Datum unter „Aufgestellt“ ein; wieder öffnen kann nur ein Besitzer.
   - *Ausgabe:* PDF (mit Unterschriftsfeldern und Fotoseiten), Excel in der eigenen Firmenvorlage, mehrere Tage als ZIP. Kopien liegen auf dem Server unter `projects/<projekt>/bautagebuch/<Jahr>/KW<ww>/`.
   - *Excel-Vorlage:* ein Administrator lädt `Bautagebuch_Vorlage.xlsx` einmal unter *Stammdaten* hoch (liegt in `DATA_DIR`, nicht im Repository). Erwartet werden die Blätter `Tagesbericht` und `Daten`; aus `Daten` lassen sich die Namen übernehmen. Passt ein langer Text nicht in die Vorlage, weist die App darauf hin (im PDF steht alles).
-  - Server-Sicherungen enthalten Stammdaten und Berichte, Fotos nur mit „Dateien mitsichern“, die Excel-Vorlage nicht. Beim Update läuft die Datenbank-Migration `0009`.
-  Darunter stehen die Tagesberichte aller Mitglieder nach Tagen, mit Namen und Stundensumme und Excel-Export. Ändern kann jeder nur eigene Einträge. Die Bauleitung kann auch für andere Mitglieder eintragen (mit Vermerk „eingetragen von“) und diese selbst angelegten Einträge ändern. `@Benutzername` erwähnt ein Mitglied; es sieht den Eintrag unter *An dich* (keine E-Mail oder Push-Nachricht). Die Rolle vergibt der Besitzer unter *Mitglieder*; ein Bauleiter darf sonst dasselbe wie *Bearbeiten*.
+  - Server-Sicherungen enthalten Stammdaten, Berichte und die Excel-Vorlage, Fotos nur mit „Dateien mitsichern“. Beim Update läuft die Datenbank-Migration `0009`.
+  Darunter stehen die Tagesberichte aller Mitglieder nach Tagen, mit Namen und Stundensumme und Excel-Export. Ändern kann jeder nur eigene Einträge. Die Bauleitung kann auch für andere Mitglieder eintragen (mit Vermerk „eingetragen von“) und diese selbst angelegten Einträge ändern. `@Benutzername` erwähnt ein Mitglied; es sieht den Eintrag unter *An dich* und bekommt, falls eingeschaltet, eine Push-Nachricht (keine E-Mail). Die Rolle vergibt der Besitzer unter *Mitglieder*; ein Bauleiter darf sonst dasselbe wie *Bearbeiten*.
 - **Vorlagen** (`/templates`): Inhalt aufklappen, kopieren (als eigene Vorlage) und direkt bearbeiten.
 - **Kabelzug:** Beim ersten Öffnen werden die Spalten anhand der Überschriften zugeordnet; fehlende Eingabespalten (Von, Bis, Gezogen, Datum) lassen sich mit einem Klick anlegen.
   Zeitzone der Auswertung: `TIMEZONE` (Standard Europe/Berlin). Neue Tabellen legt die Migration 0005 beim Start an.
@@ -253,12 +296,14 @@ Desktop-Projekt unter `wtsync/` – Änderungen am Client in beiden Ordnern nach
   optional mit Excel-Dateien). Eine Sicherung ist eine ZIP-Datei mit Projekten, Listen, Zeilen und Vorlagen in `/data/backups`;
   Download/Upload möglich. **Versionen vergleichen:** zwei Sicherungen oder Sicherung gegen aktuellen Stand (geänderte Zellen,
   neue/entfernte Zeilen und Spalten). **Wiederherstellen** je Projekt (vorher entsteht automatisch eine „vor Wiederherstellung“-Sicherung).
+  **Zweites Ziel:** unter *Sicherungen* einen Ordner (z. B. eingebundenes NAS) oder WebDAV (z. B. Nextcloud mit App-Passwort) eintragen;
+  neue Sicherungen werden dorthin kopiert.
   Zeilen werden dabei über die Zeilennummer zugeordnet. Zusätzlich bleibt `pg_dump` für ein komplettes DB-Backup sinnvoll:
   `docker compose exec db pg_dump -U wtlisten wtlisten > backup.sql`.
 * **Änderungsprotokoll:** jede Feldänderung (wer, wann, alt, neu) wird in `row_changes` festgehalten.
 * **Speicherort / Updates:** Alle Daten liegen im Host-Ordner `DATA_ROOT` (`.env`, Standard `./data`) mit den Unterordnern
   `postgres/` (Datenbank), `app/projects/<projekt>/files/` (Excel-Dateien), `app/backups/` und `app/logs/`. Die Konfiguration liegt in
-  der `.env`. Update: `git pull && docker compose up -d --build` – Daten und Konfiguration bleiben erhalten, Migrationen laufen beim Start
+  der `.env`. Update: `git pull && docker compose pull && docker compose up -d` – Daten und Konfiguration bleiben erhalten, Migrationen laufen beim Start
   automatisch. Umzug auf einen anderen Server: `docker compose down`, den `DATA_ROOT`-Ordner samt `.env` kopieren, dort `docker compose up -d --build`.
   Den Ordner nie bei laufender Datenbank kopieren (erst `docker compose stop`) oder besser die Sicherungen/`pg_dump` nutzen.
 * **Schema ändern:** `cd server && alembic revision --autogenerate -m "beschreibung"`.

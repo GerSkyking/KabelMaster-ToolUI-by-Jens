@@ -2,7 +2,7 @@
 FROM node:22-alpine AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json* ./
-RUN npm ci || npm install
+RUN npm ci
 COPY web/ ./
 # Nur bündeln (die Typprüfung läuft in der CI) und den Node-Speicher begrenzen, damit der Build auch auf kleinen Servern durchläuft
 RUN NODE_OPTIONS=--max-old-space-size=256 npx vite build
@@ -16,8 +16,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DATA_DIR=/data
 WORKDIR /srv
 
-COPY server/requirements.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir -r /tmp/requirements.txt
+COPY server/requirements.txt server/constraints.txt /tmp/
+RUN pip install --no-cache-dir -r /tmp/requirements.txt -c /tmp/constraints.txt
 
 COPY core/ /srv/core/
 COPY server/ /srv/server/

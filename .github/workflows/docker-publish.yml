@@ -1,20 +1,27 @@
-name: Docker-Image veröffentlichen
+name: Release
 
-# Baut das Image bei Versions-Tags (v1.2.3) und legt es in der GitHub Container Registry ab:
-#   ghcr.io/<owner>/<repo>:<version>
+# Ein Versions-Tag (v1.2.3) erzeugt ein Release: Tests, Image in der GitHub Container Registry
+#   ghcr.io/<owner>/<repo>:1.2.3  und  :latest
+# und ein GitHub-Release mit den Änderungen. Vorher VERSION in server/wtserver/version.py anheben.
 on:
   push:
     tags: ["v*"]
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+
   publish:
     runs-on: ubuntu-latest
+    needs: tests
     steps:
       - uses: actions/checkout@v4
+      - name: Tag passt zur Version im Quelltext
+        run: grep -qx "VERSION = \"${GITHUB_REF_NAME#v}\"" server/wtserver/version.py
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -25,9 +32,16 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
       - uses: docker/build-push-action@v6
         with:
           context: .
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+      - name: GitHub-Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag
