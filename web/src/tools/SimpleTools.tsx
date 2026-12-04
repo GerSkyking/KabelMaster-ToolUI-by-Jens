@@ -79,10 +79,13 @@ export function BatchTool(props: ToolProps) {
   const api = useToolApi(props.backend, props.datasetId, "batch");
   const { rows } = useLocalRows(props.backend);
   const [formats, setFormats] = useState(["xlsx"]);
-  const [picked, setPicked] = useState("");
+  const [chosen, setChosen] = useState("");
   const batch = config.batch;
   // Zähler, Vorschau und Export rechnen im Gerät (offline-fähig); online liefert der Server die Dateien
   const counts = useMemo(() => Object.fromEntries(batchCounts(rows, config).map((t) => [t.term, t.count])), [rows, config]);
+  const terms = useMemo(() => batchTerms(config), [config]);
+  // Wie bei der Farbmarkierung ist die Vorschau sofort da: ohne Auswahl der erste Begriff mit Treffern
+  const picked = terms.includes(chosen) ? chosen : (terms.find((t) => counts[t]) ?? terms[0] ?? "");
   const pickedPayload = useMemo(() => (picked ? batchPayload(rows, config, globals, props.name, picked) : null), [rows, config, globals, props.name, picked]);
   const table = useMemo<TablePayload | null>(() => (pickedPayload ? payloadToPreview(pickedPayload) : null), [pickedPayload]);
   const exportLocal = (terms: string[], zipName: string) => () =>
@@ -97,7 +100,7 @@ export function BatchTool(props: ToolProps) {
         <div>
           <section className="card">
             <h3>Suchbegriffe</h3>
-            <TermList terms={config.batch_search_terms} onChange={(t) => update({ batch_search_terms: t })} onPick={(t) => setPicked(t === picked ? "" : t)} picked={picked} counts={counts} />
+            <TermList terms={config.batch_search_terms} onChange={(t) => update({ batch_search_terms: t })} onPick={setChosen} picked={picked} counts={counts} />
             <div className="fields">
               <ExactToggle config={config} update={update} />
               <label className="check"><input type="checkbox" checked={batch.result_column_enabled}
@@ -106,7 +109,7 @@ export function BatchTool(props: ToolProps) {
               <label>Trennzeichen<input value={batch.separator} onChange={(e) => update({ batch: { ...batch, separator: e.target.value } })} /></label>
             </div>
           </section>
-          <ColumnPanel config={config} update={update} />
+          <ColumnPanel config={config} update={update} result />
           <OutputPanel config={config} update={update} />
         </div>
         <section className="card">
@@ -119,7 +122,18 @@ export function BatchTool(props: ToolProps) {
               onClick={() => void api.exportFile(requestBody(config, globals, { formats, term: picked }), picked, exportLocal([picked], picked))}>Nur „{picked}“</button>}
           </div>
           <Notice error={api.error} />
-          <PreviewPane payload={pickedPayload} resize={columnResize(config, update)} empty="Begriff anklicken, um die Treffer zu sehen." />
+          {terms.length > 0 && (
+            <div className="term-picker" role="group" aria-label="Vorschau für Suchbegriff">
+              {terms.map((t) => (
+                <button key={t} className={`${t === picked ? "active" : ""}${counts[t] ? "" : " empty"}`} aria-pressed={t === picked}
+                  title={`${counts[t] ?? 0} Treffer`} onClick={() => setChosen(t)}>
+                  <span className="term-text">{t}</span><span className="chip">{counts[t] ?? 0}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <PreviewPane payload={pickedPayload} resize={columnResize(config, update)}
+            empty={terms.length ? `Keine Treffer für „${picked}“.` : "Suchbegriffe hinzufügen, dann erscheint hier die Vorschau."} />
         </section>
       </div>
     </div>

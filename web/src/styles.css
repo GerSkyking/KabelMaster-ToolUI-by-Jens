@@ -292,6 +292,16 @@ ul.col-config input[type="number"] { width: 80px; }
 .tabs button:hover:not(:disabled), .segmented-control button:hover:not(:disabled) { color: var(--text); border: none; }
 .tabs button.active, .segmented-control button.active { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: var(--shadow-chip); }
 .sub-tabs { margin: 0; }
+/* Begriffswahl über der Vorschau der Stapelsuche */
+.term-picker { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--seg); border-radius: 12px; max-height: 120px; overflow: auto; margin-bottom: var(--s3); }
+.term-picker button { display: inline-flex; align-items: center; gap: var(--s2); max-width: 220px; height: 34px; min-height: 34px; padding: 0 6px 0 12px; border: none; border-radius: 9px; background: transparent; color: var(--muted); font-weight: 500; }
+.term-picker button:hover:not(:disabled) { color: var(--text); border: none; }
+.term-picker button.active { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: var(--shadow-chip); }
+.term-picker button.empty:not(.active) { opacity: .6; }
+.term-picker .term-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabs button .chip { margin-left: 4px; padding: 0 7px; }
+.tabs button.active .chip { background: var(--sel); color: var(--text); }
+.term-picker button.active .chip { background: var(--sel); color: var(--text); }
 .segmented { display: inline-flex; }
 .segmented button { border-radius: 0; margin-left: -1px; }
 .segmented button:first-child { border-radius: var(--radius-s) 0 0 var(--radius-s); margin-left: 0; }
@@ -578,7 +588,7 @@ mark.mention { background: color-mix(in srgb, var(--accent) 22%, transparent); c
 
 /* Antippen: am Handy und Tablet mindestens 44 px hoch */
 @media (pointer: coarse), (max-width: 760px) {
-  .tabs button, .segmented-control button, .segmented button, .multi-actions button { height: 44px; min-height: 44px; }
+  .tabs button, .segmented-control button, .segmented button, .multi-actions button, .term-picker button { height: 44px; min-height: 44px; }
   button.link, .column-table th button.link { min-height: 44px; }
   .brand, .crumbs a, .subnav a, ul.plain:not(.more-list) a:not(.button):not(.menu-item) { display: inline-flex; align-items: center; min-height: 44px; }
   .subnav a { height: 40px; }

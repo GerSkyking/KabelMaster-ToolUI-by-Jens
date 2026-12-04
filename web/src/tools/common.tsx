@@ -174,16 +174,30 @@ interface PanelRow { key: string; label: string; extra?: string; search?: boolea
 
 const EXTRA_KIND: Record<string, string> = { color: "Farbname", empty: "Zusatzspalte", len: "Autosumme", from: "Autosumme Von", to: "Autosumme Bis" };
 
-/** extras: auch die Zusatzspalten der Farbmarkierung (config.color_columns) zeigen - Ausgabe und Reihenfolge, keine Suche. */
-export function ColumnPanel({ config, update, search = true, extras = false }: { config: Config; update: (c: Config) => void; search?: boolean; extras?: boolean }) {
+const RESULT_KEY = "result:";
+
+/**
+ * extras: auch die Zusatzspalten der Farbmarkierung (config.color_columns) zeigen - Ausgabe und Reihenfolge, keine Suche.
+ * result: auch die Ergebnis-Spalte der Stapelsuche (config.batch) - Ausgabe schaltet sie an/aus, Position in result_column_order.
+ */
+export function ColumnPanel({ config, update, search = true, extras = false, result = false }: {
+  config: Config; update: (c: Config) => void; search?: boolean; extras?: boolean; result?: boolean;
+}) {
   const cols: ColumnCfg[] = config.columns;
   const ccols: Config[] = extras ? (config.color_columns ?? []) : [];
+  const batch: Config = config.batch ?? {};
+  const resultName = String(batch.result_column_name || "Ergebnis");
+  // Heißt eine Datenspalte schon so, nutzen beide Export-Wege diese Spalte und hängen keine neue an
+  const withResult = result && !cols.some((c) => c.name === resultName);
   // Zusatzspalten ohne eigene Position stehen hinter den Datenspalten (wie beim Export)
   const nextOrder = Math.max(-1, ...cols.filter((c) => c.output_enabled).map((c) => c.output_order)) + 1;
   const rows: PanelRow[] = [
     ...cols.map((c) => ({ key: c.name, label: c.name, search: c.search_enabled, output: c.output_enabled, order: c.output_order })),
     ...ccols.map((cc, i) => ({ key: `extra:${cc.id}`, label: cc.name, extra: EXTRA_KIND[cc.kind ?? "color"] ?? "Zusatzspalte",
       output: cc.output_enabled !== false, order: cc.output_order ?? nextOrder + i })),
+    ...(withResult ? [{ key: RESULT_KEY, label: resultName, extra: "Ergebnis-Spalte", output: !!batch.result_column_enabled,
+      // ohne eigene Position hinter allen Datenspalten (wie beim Export)
+      order: batch.result_column_order ?? Math.max(-1, ...cols.map((c) => c.output_order)) + 1 }] : []),
   ];
   const ordered = [...rows].sort((a, b) => a.order - b.order);
   const ccId = (key: string) => (key.startsWith("extra:") ? Number(key.slice(6)) : null);
@@ -200,6 +214,11 @@ export function ColumnPanel({ config, update, search = true, extras = false }: {
       const ch = change(rows.find((r) => ccId(r.key) === cc.id)!);
       return { ...cc, ...(ch.output !== undefined && { output_enabled: ch.output }), ...(ch.order !== undefined && { output_order: ch.order }) };
     });
+    if (withResult) {
+      const ch = change(rows.find((r) => r.key === RESULT_KEY)!);
+      if (ch.output !== undefined || ch.order !== undefined) next.batch = {
+        ...batch, ...(ch.output !== undefined && { result_column_enabled: ch.output }), ...(ch.order !== undefined && { result_column_order: ch.order }) };
+    }
     update(next);
   };
   const move = (key: string, dir: -1 | 1) => {

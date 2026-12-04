@@ -40,7 +40,7 @@ export function batchPayload(rows: Row[], config: Config, globals: GlobalsM | un
     const sep = String(batch.separator || "*");
     hits = hits.map((r) => ({ id: r.id, data: { ...r.data, [name]: matchedValues(r, cols, term, opts).join(sep) } }));
     if (!columns.some((c) => c.name === name)) {
-      columns.push({ name, output_enabled: true, output_order: Math.max(-1, ...columns.map((c) => c.output_order)) + 1, width_px: generatedWidth(config, name, 140) });
+      columns.push({ name, output_enabled: true, output_order: batch.result_column_order ?? Math.max(-1, ...columns.map((c) => c.output_order)) + 1, width_px: generatedWidth(config, name, 140) });
     }
   }
   return buildPayload(hits, columns, config, buildHeader(globals, term), buildStem(globals, original, term));

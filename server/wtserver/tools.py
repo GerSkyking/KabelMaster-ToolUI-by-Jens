@@ -129,6 +129,12 @@ def search_payload(frame: pd.DataFrame, config: dict[str, Any], globals_in: dict
                                         _header(globals_in, term or original), _stem(settings, original), )
 
 
+def _result_order(options: dict[str, Any], columns: list[ColumnConfig]) -> int:
+    """Position der Ergebnis-Spalte: gespeichert oder hinter allen Datenspalten."""
+    order = options.get("result_column_order")
+    return int(order) if order is not None else max((c.output_order for c in columns), default=-1) + 1
+
+
 def batch_payload(frame: pd.DataFrame, config: dict[str, Any], globals_in: dict | None, original: str,
                   term: str) -> ExportPayload:
     columns = column_configs(config, list(frame.columns))
@@ -149,7 +155,7 @@ def batch_payload(frame: pd.DataFrame, config: dict[str, Any], globals_in: dict 
         matched[name] = [separator_text.join(values.get(i, [])) for i in matched.index]
         if all(c.name != name for c in columns):
             columns.append(ColumnConfig(name=name, output_enabled=True,
-                                        output_order=max((c.output_order for c in columns), default=-1) + 1, width_px=generated_width(config, name, 140)))
+                                        output_order=_result_order(options, columns), width_px=generated_width(config, name, 140)))
     sort, separator, display = _sections(config)
     settings = GlobalSettings.from_dict(globals_in)
     return ExportPayloadBuilder().build(matched, None, columns, sort, separator, display,

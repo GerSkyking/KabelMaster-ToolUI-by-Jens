@@ -1,17 +1,20 @@
 // Alle sichtbaren Vorlagen im Überblick: Vorlagen/<Benutzer>/<Name>, mit Sichtbarkeit und Stand der Übertragung.
 import { confirmDialog } from "../dialog";
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { errorText } from "../api";
 import { TemplateEditor } from "../components/TemplateEditor";
 import { LocalTemplate, canEdit, copyTemplate, deleteTemplate, isOwnTemplate, scopeLabel, updateTemplate, visibleTemplates } from "../localTemplates";
 import { describeTemplate } from "../templateInfo";
 import { syncAndReport, useTemplates } from "../tools/TemplateBar";
 
+// Reihenfolge wie die Reiter einer Liste
 const TAB: Record<string, string> = {
-  single_search: "Einzelsuche", batch_search: "Stapelsuche", highlight: "Farbmarkierung", kmk: "KMK", cabinet: "Schrank-Erkennung",
-  cable: "Kabelzug", translate: "Übersetzer",
+  cable: "Kabelzug", single_search: "Einzelsuche", batch_search: "Stapelsuche", highlight: "Farbmarkierung", kmk: "KMK",
+  cabinet: "Schrank-Erkennung", translate: "Übersetzer",
 };
+const ORDER = Object.keys(TAB);
+const rank = (tab: string) => (ORDER.includes(tab) ? ORDER.indexOf(tab) : ORDER.length);
 const DEVICE = "Nur auf diesem Gerät";
 
 /** Aufklappbar: was steckt in der Vorlage? */
@@ -39,11 +42,17 @@ function Content({ template }: { template: LocalTemplate }) {
 
 export function TemplatesPage() {
   const all = useTemplates(visibleTemplates);
-  const [filter, setFilter] = useState("");
-  // Auswahl oben: nur Werkzeuge, zu denen es Vorlagen gibt; verschwindet die letzte, gilt wieder "Alle".
-  const used = Object.keys(TAB).filter((id) => all.some((t) => t.tab_id === id));
-  const tab = used.includes(filter) ? filter : "";
-  const items = tab ? all.filter((t) => t.tab_id === tab) : all;
+  const [params, setParams] = useSearchParams();
+  // Kategorien = Werkzeuge, zu denen es Vorlagen gibt; jede mit Anzahl
+  const counts = new Map<string, number>();
+  for (const t of all) counts.set(t.tab_id, (counts.get(t.tab_id) ?? 0) + 1);
+  const cats = [...counts.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  const cat = counts.has(params.get("kategorie") ?? "") ? params.get("kategorie")! : "";
+  const choose = (c: string) => setParams(c ? { kategorie: c } : {}, { replace: true });
+  const items = cat ? all.filter((t) => t.tab_id === cat) : all;
+  const bar = useRef<HTMLElement>(null);
+  // am Handy scrollt die Leiste: gewählte Kategorie sichtbar halten
+  useEffect(() => { bar.current?.querySelector(".active")?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [cat]);
   const [message, setMessage] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const group = (t: LocalTemplate) => (t.ownerId === undefined ? DEVICE : `Vorlagen/${t.owner}`);
@@ -68,14 +77,15 @@ export function TemplatesPage() {
         der Besitzer und bei Vorlagen für alle auch Administratoren. Gespeichert wird direkt im jeweiligen Reiter; die Vorlagen sind auch
         ohne Verbindung verfügbar.
       </p>
-      {used.length > 0 && (
-        <div className="tabs" role="group" aria-label="Nach Werkzeug filtern">
-          {["", ...used].map((id) => (
-            <button key={id || "all"} className={tab === id ? "active" : ""} aria-pressed={tab === id} onClick={() => setFilter(id)}>
-              {id ? TAB[id] : "Alle"} ({id ? all.filter((t) => t.tab_id === id).length : all.length})
+      {cats.length > 0 && (
+        <nav className="tabs" aria-label="Kategorien" ref={bar}>
+          <button className={cat ? "" : "active"} aria-pressed={!cat} onClick={() => choose("")}>Alle <span className="chip">{all.length}</span></button>
+          {cats.map((c) => (
+            <button key={c} className={cat === c ? "active" : ""} aria-pressed={cat === c} onClick={() => choose(c)}>
+              {TAB[c] ?? c} <span className="chip">{counts.get(c)}</span>
             </button>
           ))}
-        </div>
+        </nav>
       )}
       {message && <p className="muted">{message}</p>}
       {groups.map((g) => (
@@ -86,7 +96,7 @@ export function TemplatesPage() {
               <li key={t.id} className="pkg">
                 <div className="pkg-main">
                   <b>{t.name}</b>
-                  <span className="muted">{TAB[t.tab_id] ?? t.tab_id} · {scopeLabel(t)} · {new Date(t.updatedAt).toLocaleDateString("de-DE")}{t.pending ? " · wartet auf Übertragung" : ""}</span>
+                  <span className="muted">{!cat && <><span className="chip">{TAB[t.tab_id] ?? t.tab_id}</span> </>}{scopeLabel(t)} · {new Date(t.updatedAt).toLocaleDateString("de-DE")}{t.pending ? " · wartet auf Übertragung" : ""}</span>
                   {t.error && <span className="error">{t.error}</span>}
                 </div>
                 <div className="pkg-meta">
@@ -118,7 +128,7 @@ export function TemplatesPage() {
           </ul>
         </section>
       ))}
-      {!items.length && (
+      {!all.length && (
         <section className="card">
           <h3>Noch keine Vorlagen</h3>
           <p>So legst du die erste an: ein Werkzeug öffnen (z. B. Farbmarkierung), eine Datei wählen, alles einstellen und oben unter
