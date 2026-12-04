@@ -1,4 +1,6 @@
 fastapi>=0.115,<1.0
+# 1.46 verträgt sich nicht mit FastAPI 0.165 (TypeError in get_logger): jede Anfrage endet mit Fehler 500
+opentelemetry-api<1.46
 uvicorn[standard]>=0.30,<1.0
 sqlalchemy>=2.0,<2.2
 alembic>=1.13,<2.0
