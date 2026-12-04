@@ -21,6 +21,12 @@ describe("Vorlagen: Inhalt, Kopieren, Umbenennen", () => {
     expect(lines.find((l) => l.label === "Farben")!.colors).toEqual([{ hex: "#FFFF00", text: "Gelb: Res" }]);
   });
 
+  it("nennt die Ergebnis-Spalte der Stapelsuche nur, wenn sie an ist", () => {
+    const line = (batch: object) => describeTemplate("batch_search", { columns: [], batch }).find((l) => l.label === "Ergebnis-Spalte")?.text;
+    expect(line({ result_column_enabled: true, result_column_name: "Treffer", separator: "/" })).toBe("Treffer (Trennzeichen „/“)");
+    expect(line({ result_column_enabled: false })).toBeUndefined();
+  });
+
   it("kopiert unter neuem Namen und lehnt doppelte Namen beim Umbenennen ab", () => {
     const a = saveTemplate("kmk", "A", { x: 1 }, 1);
     expect(copyTemplate(a.id, 2).name).toBe("A (Kopie)");

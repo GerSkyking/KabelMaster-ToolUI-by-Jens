@@ -28,6 +28,9 @@ export function describeTemplate(tab: string, data: TemplateData): InfoLine[] {
     add("Durchsuchte Spalten", columns.filter((c) => c.search_enabled !== false).map((c) => c.name).join(", "));
   }
   if (tab === "batch_search" || tab === "kmk") add("Suchbegriffe", terms(list(data.batch_search_terms)));
+  if (tab === "batch_search" && data.batch?.result_column_enabled) {
+    add("Ergebnis-Spalte", `${data.batch.result_column_name || "Ergebnis"} (Trennzeichen „${data.batch.separator || "*"}“)`);
+  }
   if (tab === "highlight") {
     const found = list(data.color_search_terms);
     add("Farben", "", list(data.colors).map((c) => {

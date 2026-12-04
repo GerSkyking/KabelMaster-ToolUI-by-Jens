@@ -414,6 +414,20 @@ export function TermList({ terms, onChange, onPick, picked, counts }: {
   );
 }
 
+/** Ergebnis-Spalte der Stapelsuche: an/aus, Name, Trennzeichen (Werkzeug und Vorlagen-Editor). */
+export function ResultColumnFields({ config, update }: { config: Config; update: (c: Config) => void }) {
+  const batch: Config = config.batch ?? {};
+  const set = (change: Config) => update({ batch: { ...batch, ...change } });
+  return (
+    <>
+      <label className="check"><input type="checkbox" checked={!!batch.result_column_enabled}
+        onChange={(e) => set({ result_column_enabled: e.target.checked })} />Ergebnis-Spalte (tatsächlich getroffene Werte)</label>
+      <label>Spaltenname<input value={batch.result_column_name ?? "Ergebnis"} onChange={(e) => set({ result_column_name: e.target.value })} /></label>
+      <label>Trennzeichen<input value={batch.separator ?? "*"} onChange={(e) => set({ separator: e.target.value })} /></label>
+    </>
+  );
+}
+
 export const requestBody = (config: Config, globals: Globals, extra: object = {}) => ({ config, globals, ...extra });
 
 export function useRequestKey(...parts: unknown[]): string {

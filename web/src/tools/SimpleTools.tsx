@@ -9,7 +9,7 @@ import { HighlightPanels } from "./HighlightPanels";
 import { batchCounts, batchPayload, batchTerms, highlight, searchPayload } from "../localTools";
 import { useLocalRows } from "../useLocalRows";
 import {
-  ColumnPanel, Config, FormatChoice, GlobalFieldsPanel, Notice, OutputPanel, TablePayload, TemplateBar,
+  ColumnPanel, Config, FormatChoice, ResultColumnFields, GlobalFieldsPanel, Notice, OutputPanel, TablePayload, TemplateBar,
   TermList, columnResize, requestBody, useGlobals, useToolApi, useToolConfig,
 } from "./common";
 import type { ToolProps } from "./types";
@@ -80,7 +80,6 @@ export function BatchTool(props: ToolProps) {
   const { rows } = useLocalRows(props.backend);
   const [formats, setFormats] = useState(["xlsx"]);
   const [chosen, setChosen] = useState("");
-  const batch = config.batch;
   // Zähler, Vorschau und Export rechnen im Gerät (offline-fähig); online liefert der Server die Dateien
   const counts = useMemo(() => Object.fromEntries(batchCounts(rows, config).map((t) => [t.term, t.count])), [rows, config]);
   const terms = useMemo(() => batchTerms(config), [config]);
@@ -103,10 +102,7 @@ export function BatchTool(props: ToolProps) {
             <TermList terms={config.batch_search_terms} onChange={(t) => update({ batch_search_terms: t })} onPick={setChosen} picked={picked} counts={counts} />
             <div className="fields">
               <ExactToggle config={config} update={update} />
-              <label className="check"><input type="checkbox" checked={batch.result_column_enabled}
-                onChange={(e) => update({ batch: { ...batch, result_column_enabled: e.target.checked } })} />Ergebnis-Spalte (tatsächlich getroffene Werte)</label>
-              <label>Spaltenname<input value={batch.result_column_name} onChange={(e) => update({ batch: { ...batch, result_column_name: e.target.value } })} /></label>
-              <label>Trennzeichen<input value={batch.separator} onChange={(e) => update({ batch: { ...batch, separator: e.target.value } })} /></label>
+              <ResultColumnFields config={config} update={update} />
             </div>
           </section>
           <ColumnPanel config={config} update={update} result />

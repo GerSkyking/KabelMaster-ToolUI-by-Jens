@@ -1,7 +1,7 @@
 // Vorlage direkt bearbeiten (ohne Datei): dieselben Bedienfelder wie im Werkzeug.
 import { useState } from "react";
 import type { LocalTemplate } from "../localTemplates";
-import { ColumnPanel, Config, OutputPanel, TermList, defaults } from "../tools/common";
+import { ColumnPanel, Config, OutputPanel, ResultColumnFields, TermList, defaults } from "../tools/common";
 import { HighlightPanels } from "../tools/HighlightPanels";
 
 function initial(template: LocalTemplate): Config {
@@ -54,6 +54,7 @@ export function TemplateEditor({ template, onSave, onCancel }: {
         <section className="card">
           <h3>Suchbegriffe</h3>
           <TermList terms={config.batch_search_terms} onChange={(t) => update({ batch_search_terms: t })} />
+          {tab === "batch_search" && <div className="fields"><ResultColumnFields config={config} update={update} /></div>}
         </section>
       )}
       {["single_search", "batch_search", "kmk"].includes(tab) && (
@@ -77,7 +78,7 @@ export function TemplateEditor({ template, onSave, onCancel }: {
           ))}
         </section>
       )}
-      {hasColumns && <ColumnPanel config={config} update={update} search={tab !== "highlight"} extras={tab === "highlight"} />}
+      {hasColumns && <ColumnPanel config={config} update={update} search={tab !== "highlight"} extras={tab === "highlight"} result={tab === "batch_search"} />}
       {hasColumns && tab !== "kmk" && <OutputPanel config={config} update={update} />}
       <div className="control-row">
         <button className="primary" disabled={!name.trim()} onClick={() => onSave(name, config)}>Änderungen speichern</button>
