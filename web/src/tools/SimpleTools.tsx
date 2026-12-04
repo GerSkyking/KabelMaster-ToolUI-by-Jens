@@ -139,7 +139,7 @@ export function HighlightTool(props: ToolProps) {
       <div className="tool-grid">
         <div>
           <HighlightPanels config={config} update={update} />
-          <ColumnPanel config={config} update={update} />
+          <ColumnPanel config={config} update={update} extras />
           <OutputPanel config={config} update={update} />
         </div>
         <section className="card">

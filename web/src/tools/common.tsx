@@ -169,40 +169,69 @@ export function columnResize(config: Config, update: (c: Config) => void): Colum
 
 // ---- Spalten und Ausgabe ----
 
-export function ColumnPanel({ config, update, search = true }: { config: Config; update: (c: Config) => void; search?: boolean }) {
+/** Eine Zeile der Spaltentabelle: Datenspalte der Liste oder (Farbmarkierung) Zusatzspalte. */
+interface PanelRow { key: string; label: string; extra?: string; search?: boolean; output: boolean; order: number }
+
+const EXTRA_KIND: Record<string, string> = { color: "Farbname", empty: "Zusatzspalte", len: "Autosumme", from: "Autosumme Von", to: "Autosumme Bis" };
+
+/** extras: auch die Zusatzspalten der Farbmarkierung (config.color_columns) zeigen - Ausgabe und Reihenfolge, keine Suche. */
+export function ColumnPanel({ config, update, search = true, extras = false }: { config: Config; update: (c: Config) => void; search?: boolean; extras?: boolean }) {
   const cols: ColumnCfg[] = config.columns;
-  const set = (name: string, change: Partial<ColumnCfg>) =>
-    update({ columns: cols.map((c) => (c.name === name ? { ...c, ...change } : c)) });
-  const ordered = [...cols].sort((a, b) => a.output_order - b.output_order);
-  const move = (name: string, dir: -1 | 1) => {
-    const list = ordered.map((c) => c.name);
-    const i = list.indexOf(name);
-    const j = i + dir;
+  const ccols: Config[] = extras ? (config.color_columns ?? []) : [];
+  // Zusatzspalten ohne eigene Position stehen hinter den Datenspalten (wie beim Export)
+  const nextOrder = Math.max(-1, ...cols.filter((c) => c.output_enabled).map((c) => c.output_order)) + 1;
+  const rows: PanelRow[] = [
+    ...cols.map((c) => ({ key: c.name, label: c.name, search: c.search_enabled, output: c.output_enabled, order: c.output_order })),
+    ...ccols.map((cc, i) => ({ key: `extra:${cc.id}`, label: cc.name, extra: EXTRA_KIND[cc.kind ?? "color"] ?? "Zusatzspalte",
+      output: cc.output_enabled !== false, order: cc.output_order ?? nextOrder + i })),
+  ];
+  const ordered = [...rows].sort((a, b) => a.order - b.order);
+  const ccId = (key: string) => (key.startsWith("extra:") ? Number(key.slice(6)) : null);
+
+  /** Änderungen für Daten- und Zusatzspalten in einem Schritt übernehmen. */
+  const apply = (change: (r: PanelRow) => Partial<Pick<PanelRow, "search" | "output" | "order">>) => {
+    const next: Config = {
+      columns: cols.map((c) => {
+        const ch = change(rows.find((r) => r.key === c.name)!);
+        return { ...c, ...(ch.search !== undefined && { search_enabled: ch.search }), ...(ch.output !== undefined && { output_enabled: ch.output }), ...(ch.order !== undefined && { output_order: ch.order }) };
+      }),
+    };
+    if (ccols.length) next.color_columns = ccols.map((cc) => {
+      const ch = change(rows.find((r) => ccId(r.key) === cc.id)!);
+      return { ...cc, ...(ch.output !== undefined && { output_enabled: ch.output }), ...(ch.order !== undefined && { output_order: ch.order }) };
+    });
+    update(next);
+  };
+  const move = (key: string, dir: -1 | 1) => {
+    const list = ordered.map((r) => r.key);
+    const i = list.indexOf(key), j = i + dir;
     if (j < 0 || j >= list.length) return;
     [list[i], list[j]] = [list[j], list[i]];
-    update({ columns: cols.map((c) => ({ ...c, output_order: list.indexOf(c.name) })) });
+    apply((r) => ({ order: list.indexOf(r.key) }));
   };
-  const all = (field: "search_enabled" | "output_enabled", value: boolean) => update({ columns: cols.map((c) => ({ ...c, [field]: value })) });
+  const set = (key: string, change: Partial<Pick<PanelRow, "search" | "output">>) => apply((r) => (r.key === key ? change : {}));
+  const all = (field: "search" | "output", value: boolean) => apply((r) => (field === "search" && r.extra ? {} : { [field]: value }));
   return (
     <details className="card" open>
-      <summary>Spalten ({cols.filter((c) => c.output_enabled).length} von {cols.length} in der Ausgabe)</summary>
+      <summary>Spalten ({rows.filter((r) => r.output).length} von {rows.length} in der Ausgabe)</summary>
       <div className="table-wrap tall">
         <table className="column-table">
           <thead>
             <tr>
               <th>Spalte</th>
-              {search && <th>Suche<span className="head-links"><button className="link" onClick={() => all("search_enabled", true)}>alle</button><button className="link" onClick={() => all("search_enabled", false)}>keine</button></span></th>}
-              <th>Ausgabe<span className="head-links"><button className="link" onClick={() => all("output_enabled", true)}>alle</button><button className="link" onClick={() => all("output_enabled", false)}>keine</button></span></th>
+              {search && <th>Suche<span className="head-links"><button className="link" onClick={() => all("search", true)}>alle</button><button className="link" onClick={() => all("search", false)}>keine</button></span></th>}
+              <th>Ausgabe<span className="head-links"><button className="link" onClick={() => all("output", true)}>alle</button><button className="link" onClick={() => all("output", false)}>keine</button></span></th>
               <th>Reihenfolge</th>
             </tr>
           </thead>
           <tbody>
-            {ordered.map((c) => (
-              <tr key={c.name}>
-                <td>{c.name}</td>
-                {search && <td><input aria-label={`${c.name} durchsuchen`} type="checkbox" checked={c.search_enabled} onChange={(e) => set(c.name, { search_enabled: e.target.checked })} /></td>}
-                <td><input aria-label={`${c.name} ausgeben`} type="checkbox" checked={c.output_enabled} onChange={(e) => set(c.name, { output_enabled: e.target.checked })} /></td>
-                <td className="move"><button className="icon" aria-label={`${c.name} nach oben`} onClick={() => move(c.name, -1)}>↑</button><button className="icon" aria-label={`${c.name} nach unten`} onClick={() => move(c.name, 1)}>↓</button></td>
+            {ordered.map((r) => (
+              <tr key={r.key}>
+                <td>{r.label}{r.extra && <> <span className="chip">{r.extra}</span></>}</td>
+                {search && <td>{r.extra ? <span className="muted" aria-label="nicht durchsuchbar">–</span>
+                  : <input aria-label={`${r.label} durchsuchen`} type="checkbox" checked={!!r.search} onChange={(e) => set(r.key, { search: e.target.checked })} />}</td>}
+                <td><input aria-label={`${r.label} ausgeben`} type="checkbox" checked={r.output} onChange={(e) => set(r.key, { output: e.target.checked })} /></td>
+                <td className="move"><button className="icon" aria-label={`${r.label} nach oben`} onClick={() => move(r.key, -1)}>↑</button><button className="icon" aria-label={`${r.label} nach unten`} onClick={() => move(r.key, 1)}>↓</button></td>
               </tr>
             ))}
           </tbody>

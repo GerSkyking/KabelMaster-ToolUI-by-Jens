@@ -45,3 +45,12 @@ def test_autosum_empty_in_payload_formula_in_excel(tmp_path: Path):
     assert sheet["D2"].value == "=ABS(E2-F2)"
     assert sheet["D3"].value == "=ABS(E3-F3)"
     assert sheet["E2"].value in (None, "")
+
+
+def test_output_settings_survive_round_trip():
+    from core.models.color_models import ColorColumn
+    cc = ColorColumn.from_dict({"id": 3, "name": "Von", "kind": "from", "group": 1, "output_enabled": False, "output_order": 2})
+    data = cc.to_dict()
+    assert data["output_enabled"] is False and data["output_order"] == 2
+    assert ColorColumn.from_dict(data) == cc
+    assert "output_enabled" not in ColorColumn.from_dict({"id": 1, "name": "x"}).to_dict()

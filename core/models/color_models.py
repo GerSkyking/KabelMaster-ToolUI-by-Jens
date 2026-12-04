@@ -21,6 +21,8 @@ class ColorColumn:
     width_px: int = 100
     kind: str = "color"
     group: int | None = None  # verbindet "len", "from" und "to" einer Autosumme
+    output_enabled: bool = True
+    output_order: int | None = None  # None: hinter den Datenspalten
 
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {"id": self.id, "name": self.name, "width_px": self.width_px}
@@ -28,6 +30,10 @@ class ColorColumn:
             data["kind"] = self.kind
         if self.group is not None:
             data["group"] = self.group
+        if not self.output_enabled:
+            data["output_enabled"] = False
+        if self.output_order is not None:
+            data["output_order"] = self.output_order
         return data
 
     @classmethod
@@ -40,6 +46,8 @@ class ColorColumn:
             width_px=int(data.get("width_px", 100)),
             kind=kind if kind in COLUMN_KINDS else "color",
             group=int(group) if group is not None else None,
+            output_enabled=data.get("output_enabled", True) is not False,
+            output_order=int(data["output_order"]) if data.get("output_order") is not None else None,
         )
 
 

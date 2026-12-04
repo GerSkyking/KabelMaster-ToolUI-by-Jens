@@ -77,7 +77,7 @@ export function TemplateEditor({ template, onSave, onCancel }: {
           ))}
         </section>
       )}
-      {hasColumns && <ColumnPanel config={config} update={update} search={tab !== "highlight"} />}
+      {hasColumns && <ColumnPanel config={config} update={update} search={tab !== "highlight"} extras={tab === "highlight"} />}
       {hasColumns && tab !== "kmk" && <OutputPanel config={config} update={update} />}
       <div className="control-row">
         <button className="primary" disabled={!name.trim()} onClick={() => onSave(name, config)}>Änderungen speichern</button>

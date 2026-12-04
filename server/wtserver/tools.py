@@ -164,8 +164,9 @@ def highlight_payload(frame: pd.DataFrame, config: dict[str, Any], globals_in: d
     for i, raw in enumerate(config.get("color_columns") or []):
         cc = ColorColumn.from_dict(raw)
         key = f"\x00cc{cc.id}"
-        columns.append(ColumnConfig(name=key, display_name=cc.name, output_enabled=bool(raw.get("output_enabled", True)),
-                                    output_order=int(raw.get("output_order", next_order + i)), width_px=cc.width_px))
+        columns.append(ColumnConfig(name=key, display_name=cc.name, output_enabled=cc.output_enabled,
+                                    output_order=cc.output_order if cc.output_order is not None else next_order + i,
+                                    width_px=cc.width_px))
         cc_ids[key] = cc.id
     terms = [ColorSearchTerm.from_dict(t) for t in config.get("color_search_terms") or []]
     sort, separator, display = _sections(config)
