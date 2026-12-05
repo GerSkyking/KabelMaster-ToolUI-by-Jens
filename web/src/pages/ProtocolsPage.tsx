@@ -161,7 +161,7 @@ export function ProtocolsPage() {
         <summary><b>Vorlagen ({templates?.length ?? 0})</b></summary>
         <p className="muted">Excel-Dateien (.xlsx). Erkannt werden Beschriftungen mit freiem Feld daneben, eine Checkliste mit den Spalten
           „Arbeitsschritt“ und „Erledigt“, der Bereich „Bemerkungen“ und Platzhalter wie {"{{name}}"}. Für das Prüfprotokoll
-          (Seite „Prüfungen“) eine Zeile mit {"{{kabel}} {{ergebnis}} {{geprueft_von}} {{datum}} {{bemerkung}}"} anlegen.</p>
+          (Seite „Prüfungen“) eine Zeile mit {"{{kabel}} {{pruefung}} {{ergebnis}} {{geprueft_von}} {{datum}} {{bemerkung}}"} anlegen.</p>
         <ul className="item-list">
           {templates?.map((t) => (
             <li key={t.id}>

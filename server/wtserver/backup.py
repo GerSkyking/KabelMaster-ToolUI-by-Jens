@@ -23,7 +23,7 @@ from core.io.zip_limits import MAX_EXPANDED_BYTES, ZipTooLargeError, check_zip
 from wtserver import alerts, backup_target, daily_reminders
 from wtserver.config import Settings
 from wtserver.excel_styles import STYLE_KEY
-from wtserver.models import (Attachment, Backup, CableTest, Dataset, Defect, DiaryConfig, DiaryPhoto, DiaryReport, Drum,
+from wtserver.models import (DEFAULT_TEST, Attachment, Backup, CableTest, Dataset, Defect, DiaryConfig, DiaryPhoto, DiaryReport, Drum,
                              DrumPull, Note, Project, ProjectMember, ProtocolRecord, ProtocolTemplate, Row, RowChange,
                              Snippet, Template, User, utcnow)
 from wtserver.security import find_user_by_name
@@ -40,7 +40,7 @@ _DEFECT = ("title", "description", "place", "assignee", "status", "due", "create
 _ATTACHMENT = ("kind", "ref", "filename", "caption", "created_by")
 _DRUM = ("label", "cable_type", "length", "location", "note", "created_by", "kind", "start_mark")
 _PULL = ("cable_no", "length", "by", "start_mark", "end_mark", "from_cable")
-_TEST = ("cable_no", "result", "note", "tested_by", "tested_on", "created_by")
+_TEST = ("cable_no", "kind", "result", "note", "tested_by", "tested_on", "created_by")
 
 
 class BackupError(ValueError):
@@ -448,7 +448,8 @@ def _restore_extras(db: Session, settings: Settings, project: Project, saved: di
 
     for values in missing(Defect, _DEFECT, saved.get("defects", []), ("title", "place", "description")):
         db.add(Defect(project_id=project.id, **values))
-    for values in missing(CableTest, _TEST, saved.get("tests", []), ("cable_no",)):
+    tests = [{"kind": DEFAULT_TEST, **t} for t in saved.get("tests", [])]  # ältere Sicherungen ohne Prüfungsart
+    for values in missing(CableTest, _TEST, tests, ("cable_no", "kind")):
         db.add(CableTest(project_id=project.id, **values))
     have_drums = {d.label for d in _of(db, Drum, project.id)}
     for item in saved.get("drums", []):

@@ -8,9 +8,9 @@ export function HelpPage() {
 
       <section className="card">
         <h2>Der übliche Ablauf</h2>
-        <p>Im Projekt bleibt oben die <b>Projektleiste</b> stehen: Übersicht, Listen, Dateien, Notizen, Tagesbericht, Bautagebuch, Kalender, Einkauf, Whiteboard und Mitglieder. Darüber wechselst du das Projekt.</p>
+        <p>Im Projekt bleibt oben die <b>Projektleiste</b> stehen: Übersicht, Listen, Dateien, Notizen, Tagesbericht, Bautagebuch, Kalender, Einkauf, Whiteboard und Einstellungen (mit Adressen und Mitgliedern). Darüber wechselst du das Projekt.</p>
         <ol>
-          <li><b>Projekt anlegen</b> (Startseite) und Kolleginnen und Kollegen unter <i>Mitglieder</i> hinzufügen. Beim Tippen schlägt die App Personen vor – ist ein Firmenverzeichnis angebunden, auch solche, die sich noch nie angemeldet haben.</li>
+          <li><b>Projekt anlegen</b> (Startseite) und Kolleginnen und Kollegen unter <i>Einstellungen</i> bei <i>Mitglieder</i> hinzufügen. Beim Tippen schlägt die App Personen vor – ist ein Firmenverzeichnis angebunden, auch solche, die sich noch nie angemeldet haben.</li>
           <li><b>Excel-Datei hochladen</b> (Projekt → Dateien) – auch LibreOffice (<i>.ods</i>) oder CSV. Mehrere Dateien gehen auf einmal, auch per Drag &amp; Drop.</li>
           <li><b>Als Liste importieren.</b> Hat die Datei mehrere Blätter, wählst du: alle Blätter zu einer Liste, ein Blatt oder nur das erste.</li>
           <li><b>Spalten zuordnen</b> (Liste → Kabelzug → Spalten): Kabel-ID, Soll-Länge, Von, Bis, Ist-Länge, Datum …</li>
@@ -52,9 +52,9 @@ export function HelpPage() {
         <ul>
           <li><b>Heute</b> zeigt Termine der nächsten Tage, Überfälliges, Mängel, Erwähnungen, fehlende Berichte und die Navigation zu Baustelle und Hotel. Die <b>Lupe</b> im Kopf durchsucht alle deine Projekte.</li>
           <li><b>Adressen:</b> in der Projektübersicht Baustelle und Hotel eintragen; ein Tipp startet die Navigation.</li>
-          <li><b>Prüfungen:</b> Kabelnummer eintippen (oder mehrere), danach <i>OK</i> oder <i>Fehler</i> antippen. <i>Protokoll ausgeben</i> erzeugt Excel, PDF oder füllt eine eigene Vorlage.</li>
+          <li><b>Prüfungen:</b> bei <i>Prüfung</i> die Art wählen (Vorgabe <i>ISO-Prüfung</i>), Kabelnummer eintippen (oder mehrere), danach <i>OK</i> oder <i>Fehler</i> antippen. <i>Protokoll ausgeben</i> erzeugt Excel, PDF oder füllt eine eigene Vorlage.</li>
           <li><b>Protokolle:</b> Die Verwaltung lädt Excel-Vorlagen hoch; im Projekt Felder und Häkchen ausfüllen und als Excel herunterladen. Ändert sich ein Formular, einfach die neue Fassung hochladen.</li>
-          <li><b>Material:</b> Trommeln, Ringe und Restenden mit Länge und Anfangszahl anlegen (Kabel ohne Meterzahlen: 0000). Im Kabelzug bei <i>Abziehen von</i> auswählen, dann wird die gezogene Länge automatisch gebucht. Darunter steht, wie viele Meter je Querschnitt noch fehlen.</li>
+          <li><b>Material:</b> Trommeln, Ringe und Restenden mit Länge und Anfangszahl anlegen (Kabel ohne Meterzahlen: 0000). Im Kabelzug bei <i>Abziehen von</i> auswählen, dann wird die gezogene Länge automatisch gebucht. Der Standort kann auch <i>Resttrommel</i> oder <i>In Bestellung</i> sein. Darunter steht, wie viele Meter je Querschnitt noch fehlen. Unter <i>Fotos &amp; QR → Trommel</i> lassen sich Trommelnummer und Bestellschein fotografieren.</li>
           <li><b>Kabelzug:</b> <i>QR scannen</i> springt zum Kabel; <i>Display anlassen</i> verhindert, dass der Bildschirm ausgeht.</li>
           <li><b>Fotos &amp; QR:</b> Kabel oder Schrank öffnen, fotografieren, QR-Etiketten drucken. Wer den Code scannt, landet auf dieser Seite.</li>
           <li><b>Mängel:</b> erfassen (auch gleich mit Foto), jemandem zuweisen, Termin setzen, Fotos vorher/nachher ablegen und die Liste als PDF oder Excel ausgeben. Offene lassen sich ins Bautagebuch übernehmen.</li>

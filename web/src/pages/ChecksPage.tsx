@@ -7,10 +7,12 @@ import { confirmDialog, promptDialog } from "../dialog";
 import { deDay, useProjects } from "../planning";
 
 interface CableTest {
-  id: number; cable_no: string; result: "offen" | "ok" | "fehler"; note: string; tested_by: string; tested_on: string;
+  id: number; cable_no: string; kind: string; result: "offen" | "ok" | "fehler"; note: string; tested_by: string; tested_on: string;
   known: boolean; where: string;
 }
 type Filter = "alle" | CableTest["result"];
+
+const DEFAULT_KIND = "ISO-Prüfung"; // wie server/wtserver/models.py
 
 const RESULT: Record<CableTest["result"], string> = { offen: "Offen", ok: "In Ordnung", fehler: "Fehler" };
 
@@ -21,6 +23,7 @@ export function ChecksPage() {
   const base = `/api/cables/${projectId}/tests`;
   const [rows, setRows] = useState<CableTest[] | null>(null);
   const [numbers, setNumbers] = useState("");
+  const [kind, setKind] = useState(DEFAULT_KIND);
   const [filter, setFilter] = useState<Filter>("alle");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -43,7 +46,7 @@ export function ChecksPage() {
     e.preventDefault();
     if (!numbers.trim()) return;
     void act(async () => {
-      const r = await api<{ added: number; already: string[]; unknown: string[] }>(base, { method: "POST", body: { numbers } });
+      const r = await api<{ added: number; already: string[]; unknown: string[] }>(base, { method: "POST", body: { numbers, kind } });
       setNumbers("");
       setMessage([
         `${r.added} eingetragen.`,
@@ -54,15 +57,16 @@ export function ChecksPage() {
   };
   const patch = (t: CableTest, body: object) => act(() => api(`${base}/${t.id}`, { method: "PATCH", body }));
   const note = async (t: CableTest) => {
-    const text = await promptDialog(`Bemerkung zu ${t.cable_no}`, t.note);
+    const text = await promptDialog(`Bemerkung zu ${t.cable_no} (${t.kind})`, t.note);
     if (text !== null) await patch(t, { note: text });
   };
   const remove = async (t: CableTest) => {
-    if (await confirmDialog(`${t.cable_no} aus der Prüfliste nehmen?`, { ok: "Entfernen", danger: true })) await act(() => api(`${base}/${t.id}`, { method: "DELETE" }));
+    if (await confirmDialog(`${t.cable_no} (${t.kind}) aus der Prüfliste nehmen?`, { ok: "Entfernen", danger: true })) await act(() => api(`${base}/${t.id}`, { method: "DELETE" }));
   };
 
   const count = (f: Filter) => (rows ?? []).filter((t) => f === "alle" || t.result === f).length;
   const visible = (rows ?? []).filter((t) => filter === "alle" || t.result === filter);
+  const kinds = [...new Set([DEFAULT_KIND, ...(rows ?? []).map((t) => t.kind)])];
 
   return (
     <div>
@@ -72,6 +76,8 @@ export function ChecksPage() {
         <form className="card" onSubmit={add}>
           <h2>Kabel zur Prüfung eintragen</h2>
           <div className="inline-form">
+            <label>Prüfung<input required maxLength={60} list="test-kinds" autoComplete="off" value={kind} onChange={(e) => setKind(e.target.value)} /></label>
+            <datalist id="test-kinds">{kinds.map((k) => <option key={k} value={k} />)}</datalist>
             <textarea rows={2} aria-label="Kabelnummern" placeholder="Kabelnummer(n) – eine je Zeile oder mit Komma getrennt" value={numbers}
               onChange={(e) => setNumbers(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
@@ -107,13 +113,14 @@ export function ChecksPage() {
                 <div className="item-main">
                   <b><Link to={`/projects/${projectId}/kabel?no=${encodeURIComponent(t.cable_no)}`}>{t.cable_no}</Link></b>
                   <div className="stat-line">
+                    <span className="chip">{t.kind}</span>
                     {t.known ? <span className="chip">{t.where}</span> : <span className="chip warn">nicht in einer Liste</span>}
                     {t.tested_on && <span className="chip">{deDay(t.tested_on)} · {t.tested_by}</span>}
                   </div>
                   {t.note && <div className="muted">{t.note}</div>}
                 </div>
                 <div className="item-actions">
-                  <span className="segmented" role="group" aria-label={`Ergebnis für ${t.cable_no}`}>
+                  <span className="segmented" role="group" aria-label={`Ergebnis ${t.kind} für ${t.cable_no}`}>
                     {(["offen", "ok", "fehler"] as const).map((r) => (
                       <button key={r} type="button" disabled={!canWrite} aria-pressed={t.result === r} className={t.result === r ? `result-${r}` : ""}
                         onClick={() => void patch(t, { result: r })}>{r === "ok" ? "OK" : RESULT[r]}</button>

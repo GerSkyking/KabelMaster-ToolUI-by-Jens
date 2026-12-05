@@ -5,10 +5,11 @@ import { confirmDialog } from "../dialog";
 import { deWhen } from "../planning";
 import { FileButton, RemoveButton } from "./Controls";
 
-export interface Photo { id: number; kind: "kabel" | "schrank"; ref: string; caption: string; by: string; at: string; url: string }
+export type PhotoKind = "kabel" | "schrank" | "trommel" | "schein";
+export interface Photo { id: number; kind: PhotoKind; ref: string; caption: string; by: string; at: string; url: string }
 
-export function Photos({ projectId, kind, refName, canWrite, onChanged }: {
-  projectId: number; kind: "kabel" | "schrank"; refName: string; canWrite: boolean; onChanged?: () => void;
+export function Photos({ projectId, kind, refName, canWrite, onChanged, title = "Fotos" }: {
+  projectId: number; kind: PhotoKind; refName: string; canWrite: boolean; onChanged?: () => void; title?: string;
 }) {
   const [photos, setPhotos] = useState<Photo[] | null>(null);
   const [caption, setCaption] = useState("");
@@ -48,7 +49,7 @@ export function Photos({ projectId, kind, refName, canWrite, onChanged }: {
 
   return (
     <section className="card">
-      <h2>Fotos</h2>
+      <h2>{title}</h2>
       {error && <p className="error">{error}</p>}
       {canWrite && (
         <div className="inline-form">

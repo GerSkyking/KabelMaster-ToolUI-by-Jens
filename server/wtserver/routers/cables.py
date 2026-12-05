@@ -15,13 +15,16 @@ from sqlalchemy.orm import Session
 from wtserver import audit, photos
 from wtserver.config import Settings, get_settings
 from wtserver.db import get_db
-from wtserver.models import Attachment, CableTest, Drum, DrumPull, Project, Row, User, utcnow
+from wtserver.models import DEFAULT_TEST, Attachment, CableTest, Drum, DrumPull, Project, Row, User, utcnow
 from wtserver.scope import tzinfo, valid_day
 from wtserver.security import current_user, get_project
 
 router = APIRouter(prefix="/api/cables", tags=["cables"])
 
 MAX_PHOTOS_PER_REF = 20
+# Fotoart -> Bezeichnung; "trommel" zeigt die Trommelnummer, "schein" den Bestellschein dazu
+PHOTO_KINDS = {"kabel": "Kabel", "schrank": "Schrank", "trommel": "Trommel", "schein": "Bestellschein"}
+DRUM_PHOTOS = ("trommel", "schein")
 _CABLE_COLUMN = re.compile(r"^(w?nummer|kabel(nummer|nr|name|bezeichnung|id|kennzeichen|kennzeichnung)?)$")
 
 
@@ -80,6 +83,7 @@ def cable_numbers(project_id: int, user: User = Depends(current_user), db: Sessi
 
 class TestsIn(BaseModel):
     numbers: str = Field(min_length=1, max_length=8000)  # eine oder mehrere, getrennt durch Zeile, Komma oder Semikolon
+    kind: str = Field(default=DEFAULT_TEST, max_length=60)
 
 
 class TestPatch(BaseModel):
@@ -94,7 +98,7 @@ def split_numbers(text: str) -> list[str]:
 
 
 def _test_out(t: CableTest, matches: list[dict]) -> dict[str, Any]:
-    return {"id": t.id, "cable_no": t.cable_no, "result": t.result, "note": t.note, "tested_by": t.tested_by,
+    return {"id": t.id, "cable_no": t.cable_no, "kind": t.kind, "result": t.result, "note": t.note, "tested_by": t.tested_by,
             "tested_on": t.tested_on, "known": bool(matches),
             "where": ", ".join(dict.fromkeys(m["dataset"] for m in matches))}
 
@@ -113,10 +117,13 @@ def add_tests(project_id: int, body: TestsIn, user: User = Depends(current_user)
     numbers = split_numbers(body.numbers)
     if len(numbers) > 500:
         raise HTTPException(422, "Höchstens 500 Kabel auf einmal.")
-    have = {n.casefold() for n in db.scalars(select(CableTest.cable_no).where(CableTest.project_id == project.id))}
+    kind = body.kind.strip() or DEFAULT_TEST
+    # je Prüfungsart nur einmal; Vergleich in Python wegen der Umlaute
+    have = {t.cable_no.casefold() for t in db.scalars(select(CableTest).where(CableTest.project_id == project.id))
+            if t.kind.casefold() == kind.casefold()}
     found = find_rows(db, project, set(numbers))
     fresh = [n for n in numbers if n.casefold() not in have]
-    db.add_all(CableTest(project_id=project.id, cable_no=n, created_by=user.username) for n in fresh)
+    db.add_all(CableTest(project_id=project.id, cable_no=n, kind=kind, created_by=user.username) for n in fresh)
     db.commit()
     return {"added": len(fresh), "already": [n for n in numbers if n.casefold() in have],
             "unknown": [n for n in fresh if n.casefold() not in found]}
@@ -146,7 +153,7 @@ def update_test(project_id: int, test_id: int, body: TestPatch, request: Request
             test.tested_by = user.display_name or user.username
             test.tested_on = datetime.now(tzinfo(settings)).date().isoformat()
         audit.record(db, request, "cable_tested", user, f"project:{project_id}",
-                     {"cable": test.cable_no, "result": body.result})
+                     {"cable": test.cable_no, "kind": test.kind, "result": body.result})
     if body.tested_on:
         test.tested_on = valid_day(body.tested_on, "Prüfdatum")
     db.commit()
@@ -165,7 +172,7 @@ class DrumIn(BaseModel):
     label: str = Field(min_length=1, max_length=100)
     cable_type: str = Field(default="", max_length=150)
     length: float = Field(ge=0, le=100_000)
-    location: str = Field(default="baustelle", pattern="^(baustelle|lager|leer)$")
+    location: str = Field(default="baustelle", pattern="^(baustelle|lager|rest|bestellt|leer)$")
     note: str = Field(default="", max_length=500)
     kind: str = Field(default="trommel", pattern="^(trommel|ring|rest)$")
     start_mark: float = Field(default=0, ge=0, le=10_000_000)  # 0 = Kabel ohne Meterzahlen
@@ -234,9 +241,15 @@ def add_drum(project_id: int, body: DrumIn, user: User = Depends(current_user), 
 def update_drum(project_id: int, drum_id: int, body: DrumIn, user: User = Depends(current_user),
                 db: Session = Depends(get_db)) -> dict:
     drum = _drum(db, user, project_id, drum_id)
+    old = drum.label
     for key, value in body.model_dump().items():
         setattr(drum, key, value)
     drum.label = _unique_label(db, project_id, body.label, drum.id)
+    if drum.label != old:  # Fotos hängen an der Bezeichnung und ziehen mit um
+        for photo in db.scalars(select(Attachment).where(Attachment.project_id == project_id,
+                                                         Attachment.kind.in_(DRUM_PHOTOS))):
+            if photo.ref.casefold() == old.casefold():
+                photo.ref = drum.label
     db.commit()
     return _drum_out(db, drum)
 
@@ -333,7 +346,8 @@ def material_needs(project: Project, db: Session) -> tuple[dict[str, dict[str, f
 
 @router.get("/{project_id}/material")
 def material(project_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
-    """Benötigte Meter je Querschnitt gegen den Bestand (Trommeln, Ringe, Restenden auf Baustelle und im Lager)."""
+    """Benötigte Meter je Querschnitt gegen den Bestand (Trommeln, Ringe, Restenden auf Baustelle und im Lager)
+    und gegen das, was schon bestellt ist. Resttrommeln zählen zur Baustelle."""
     project = get_project(db, user, project_id)
     needs, unmapped = material_needs(project, db)
     stock = [_drum_out(db, d) for d in db.scalars(select(Drum).where(Drum.project_id == project.id,
@@ -341,11 +355,11 @@ def material(project_id: int, user: User = Depends(current_user), db: Session = 
     rows = []
     for section, need in sorted(needs.items(), key=lambda item: _norm_type(item[0])):
         fitting = [d for d in stock if type_matches(d["cable_type"], section)]
-        on_site = sum(max(d["rest"], 0) for d in fitting if d["location"] == "baustelle")
-        stored = sum(max(d["rest"], 0) for d in fitting if d["location"] == "lager")
+        on_site, stored, ordered = (sum(max(d["rest"], 0) for d in fitting if d["location"] in places)
+                                    for places in (("baustelle", "rest"), ("lager",), ("bestellt",)))
         rows.append({"section": section, "cables": int(need["cables"]), "needed": round(need["meters"], 2),
-                     "on_site": round(on_site, 2), "stored": round(stored, 2),
-                     "missing": round(max(need["meters"] - on_site - stored, 0), 2)})
+                     "on_site": round(on_site, 2), "stored": round(stored, 2), "ordered": round(ordered, 2),
+                     "missing": round(max(need["meters"] - on_site - stored - ordered, 0), 2)})
     return {"rows": rows, "unmapped": unmapped}
 
 
@@ -378,10 +392,10 @@ def add_photo(project_id: int, file: UploadFile = File(...), kind: str = Form(..
               settings: Settings = Depends(get_settings)) -> dict:
     project = get_project(db, user, project_id, "editor")
     ref = ref.strip()[:200]
-    if kind not in ("kabel", "schrank") or not ref:
-        raise HTTPException(422, "Bitte Kabel oder Schrank angeben.")
+    if kind not in PHOTO_KINDS or not ref:
+        raise HTTPException(422, "Bitte Kabel, Schrank oder Trommel angeben.")
     if len(list_photos(project_id, kind, ref, user, db)) >= MAX_PHOTOS_PER_REF:
-        raise HTTPException(422, f"Höchstens {MAX_PHOTOS_PER_REF} Fotos je {'Kabel' if kind == 'kabel' else 'Schrank'}.")
+        raise HTTPException(422, f"Höchstens {MAX_PHOTOS_PER_REF} Fotos je Eintrag ({PHOTO_KINDS[kind]}).")
     name = photos.store(file, _folder(settings, project))
     attachment = Attachment(project_id=project.id, kind=kind, ref=ref, filename=name, caption=caption.strip()[:200],
                             created_by=user.display_name or user.username)

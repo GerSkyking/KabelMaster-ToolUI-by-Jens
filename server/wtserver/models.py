@@ -453,7 +453,7 @@ class Attachment(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(Integer, index=True)
-    kind: Mapped[str] = mapped_column(String(10))  # kabel | schrank | vorher | nachher (Mangel)
+    kind: Mapped[str] = mapped_column(String(10))  # kabel | schrank | trommel | schein (Bestellschein) | vorher | nachher (Mangel)
     ref: Mapped[str] = mapped_column(String(200), index=True)
     filename: Mapped[str] = mapped_column(String(80))
     caption: Mapped[str] = mapped_column(String(200), default="")
@@ -470,7 +470,7 @@ class Drum(Base):
     label: Mapped[str] = mapped_column(String(100))
     cable_type: Mapped[str] = mapped_column(String(150), default="")
     length: Mapped[float] = mapped_column(Float, default=0)
-    location: Mapped[str] = mapped_column(String(10), default="baustelle")  # baustelle | lager | leer
+    location: Mapped[str] = mapped_column(String(10), default="baustelle")  # baustelle | lager | rest | bestellt | leer
     note: Mapped[str] = mapped_column(String(500), default="")
     created_by: Mapped[str] = mapped_column(String(150), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -495,6 +495,9 @@ class DrumPull(Base):
     from_cable: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
+DEFAULT_TEST = "ISO-Prüfung"
+
+
 class CableTest(Base):
     """Prüfliste: ein Kabel (nach Nummer), das geprüft werden soll bzw. wurde."""
     __tablename__ = "cable_tests"
@@ -502,6 +505,8 @@ class CableTest(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(Integer, index=True)
     cable_no: Mapped[str] = mapped_column(String(200), index=True)
+    # Art der Prüfung; dasselbe Kabel kann für verschiedene Prüfungen eingetragen sein
+    kind: Mapped[str] = mapped_column(String(60), default=DEFAULT_TEST, server_default=DEFAULT_TEST)
     result: Mapped[str] = mapped_column(String(10), default="offen")  # offen | ok | fehler
     note: Mapped[str] = mapped_column(String(500), default="")
     tested_by: Mapped[str] = mapped_column(String(150), default="")

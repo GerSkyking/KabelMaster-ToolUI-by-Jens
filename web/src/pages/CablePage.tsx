@@ -1,4 +1,4 @@
-// Kabel oder Schrank nachschlagen (auch per QR-Code): Angaben aus den Listen, Fotos, QR-Etiketten drucken.
+// Kabel, Schrank oder Trommel nachschlagen (auch per QR-Code): Angaben aus den Listen, Fotos, QR-Etiketten drucken.
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, errorText, saveBlob } from "../api";
@@ -13,6 +13,9 @@ import { splitNumbers } from "../cableNumbers";
 
 interface Match { dataset_id: number; dataset: string; row_id: number; column: string; data: Record<string, unknown> }
 interface NumberList { dataset_id: number; dataset: string; column: string; numbers: string[] }
+
+type PageKind = CableKind | "trommel";
+const PLACEHOLDER: Record<PageKind, string> = { kabel: "Kabelnummer", schrank: "Schrankbezeichnung", trommel: "Trommelnummer" };
 
 const show = (value: unknown) => (value === null || value === undefined ? "" : String(value));
 
@@ -76,11 +79,13 @@ export function CablePage() {
   const role = useProjects().find((p) => p.id === projectId)?.role ?? "";
   const canWrite = !!role && role !== "viewer";
   const [params, setParams] = useSearchParams();
-  const kind: CableKind = params.get("art") === "schrank" ? "schrank" : "kabel";
+  const art = params.get("art");
+  const kind: PageKind = art === "schrank" || art === "trommel" ? art : "kabel";
   const number = (params.get("no") ?? "").trim();
   const [text, setText] = useState(number);
   const [matches, setMatches] = useState<Match[] | null>(null);
   const [cabinets, setCabinets] = useState<string[]>([]);
+  const [drums, setDrums] = useState<string[]>([]);
   const [error, setError] = useState("");
 
   useEffect(() => setText(number), [number]);
@@ -96,8 +101,18 @@ export function CablePage() {
     .then((list) => setCabinets([...new Set(list.map((p) => p.ref))])).catch(() => undefined);
   useEffect(loadCabinets, [projectId]);
 
-  const open = (nextKind: CableKind, no: string) => {
-    setParams({ ...(nextKind === "schrank" ? { art: "schrank" } : {}), ...(no ? { no } : {}) });
+  // angelegte Trommeln und solche, zu denen es schon Fotos gibt
+  const loadDrums = () => void Promise.all([
+    api<{ label: string }[]>(`/api/cables/${projectId}/drums`),
+    api<{ kind: string; ref: string }[]>(`/api/cables/${projectId}/photos`),
+  ]).then(([stock, photos]) => setDrums([...new Set([
+    ...stock.map((d) => d.label), ...photos.filter((p) => p.kind === "trommel" || p.kind === "schein").map((p) => p.ref),
+  ])])).catch(() => undefined);
+  useEffect(loadDrums, [projectId]);
+  const known = kind === "schrank" ? cabinets : kind === "trommel" ? drums : [];
+
+  const open = (nextKind: PageKind, no: string) => {
+    setParams({ ...(nextKind === "kabel" ? {} : { art: nextKind }), ...(no ? { no } : {}) });
   };
   const submit = (e: FormEvent) => { e.preventDefault(); open(kind, text.trim()); };
   const navigate = useNavigate();
@@ -110,20 +125,21 @@ export function CablePage() {
 
   return (
     <div>
-      <h1 className="sr-only">Kabel und Schränke</h1>
+      <h1 className="sr-only">Kabel, Schränke und Trommeln</h1>
       <form className="card" onSubmit={submit}>
         <div className="inline-form">
           <span className="segmented" role="group" aria-label="Art">
             <button type="button" className={kind === "kabel" ? "active" : ""} onClick={() => open("kabel", "")}>Kabel</button>
             <button type="button" className={kind === "schrank" ? "active" : ""} onClick={() => open("schrank", "")}>Schrank</button>
+            <button type="button" className={kind === "trommel" ? "active" : ""} onClick={() => open("trommel", "")}>Trommel</button>
           </span>
-          <input type="search" className="wide" maxLength={200} aria-label={kind === "kabel" ? "Kabelnummer" : "Schrank"}
-            placeholder={kind === "kabel" ? "Kabelnummer" : "Schrankbezeichnung"} value={text} onChange={(e) => setText(e.target.value)} />
+          <input type="search" className="wide" maxLength={200} aria-label={PLACEHOLDER[kind]}
+            placeholder={PLACEHOLDER[kind]} value={text} onChange={(e) => setText(e.target.value)} />
           <button className="primary">Öffnen</button>
           <ScanButton onCode={scan} />
         </div>
-        {kind === "schrank" && cabinets.length > 0 && (
-          <div className="stat-line">{cabinets.map((c) => <button type="button" key={c} className="link" onClick={() => open("schrank", c)}>{c}</button>)}</div>
+        {known.length > 0 && (
+          <div className="stat-line">{known.map((c) => <button type="button" key={c} className="link" onClick={() => open(kind, c)}>{c}</button>)}</div>
         )}
       </form>
       {error && <p className="error">{error}</p>}
@@ -145,8 +161,17 @@ export function CablePage() {
 
       {number && (
         <>
-          <Photos projectId={projectId} kind={kind} refName={number} canWrite={canWrite} onChanged={loadCabinets} />
-          <QrCard projectId={projectId} kind={kind} refName={number} />
+          {kind === "trommel" ? (
+            <>
+              <Photos key={`trommel-${number}`} title="Foto Trommelnummer" projectId={projectId} kind="trommel" refName={number} canWrite={canWrite} onChanged={loadDrums} />
+              <Photos key={`schein-${number}`} title="Foto Bestellschein" projectId={projectId} kind="schein" refName={number} canWrite={canWrite} onChanged={loadDrums} />
+            </>
+          ) : (
+            <>
+              <Photos projectId={projectId} kind={kind} refName={number} canWrite={canWrite} onChanged={loadCabinets} />
+              <QrCard projectId={projectId} kind={kind} refName={number} />
+            </>
+          )}
         </>
       )}
       <Labels projectId={projectId} />

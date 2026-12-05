@@ -1,21 +1,19 @@
 // Trommeln, Ringe und Restenden: was ist wo, wie viel ist noch drauf, wofür wurde abgezogen - und reicht das Material?
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { api, errorText } from "../api";
 import { confirmDialog } from "../dialog";
 import { deWhen, num, qtyText, useProjects } from "../planning";
 import { RemoveButton } from "../components/Controls";
-import { Drum, KIND_LABEL, markText } from "../drums";
+import { Drum, KIND_LABEL, LOCATION, markText, onSite } from "../drums";
 
-interface Need { section: string; cables: number; needed: number; on_site: number; stored: number; missing: number }
+interface Need { section: string; cables: number; needed: number; on_site: number; stored: number; ordered: number; missing: number }
 interface Material { rows: Need[]; unmapped: string[] }
-
-const LOCATION: Record<Drum["location"], string> = { baustelle: "Auf der Baustelle", lager: "Im Lager", leer: "Leer / zurück" };
 
 /** Restmeter auf der Baustelle je Kabeltyp. */
 export function onSiteByType(drums: Drum[]): { type: string; drums: number; rest: number }[] {
   const map = new Map<string, { type: string; drums: number; rest: number }>();
-  for (const d of drums.filter((x) => x.location === "baustelle")) {
+  for (const d of drums.filter(onSite)) {
     const type = d.cable_type || "ohne Angabe";
     const entry = map.get(type) ?? { type, drums: 0, rest: 0 };
     entry.drums += 1;
@@ -119,12 +117,13 @@ export function DrumsPage() {
         <section className="card table-wrap">
           <h2>Materialbedarf der offenen Kabel</h2>
           <table className="analysis">
-            <thead><tr><th>Querschnitt</th><th>Kabel offen</th><th>Benötigt</th><th>Baustelle</th><th>Lager</th><th>Fehlt</th></tr></thead>
+            <thead><tr><th>Querschnitt</th><th>Kabel offen</th><th>Benötigt</th><th>Baustelle</th><th>Lager</th><th>Bestellt</th><th>Fehlt</th></tr></thead>
             <tbody>
               {material.rows.map((r) => (
                 <tr key={r.section}>
-                  <td>{r.section}</td><td>{r.cables}</td><td>{qtyText(r.needed)} m</td><td>{qtyText(r.on_site)} m</td><td>{qtyText(r.stored)} m</td>
-                  <td>{r.missing > 0 ? <span className="chip off">{qtyText(r.missing)} m</span> : <span className="chip ok">reicht</span>}</td>
+                  <td>{r.section}</td><td>{r.cables}</td><td>{qtyText(r.needed)} m</td><td>{qtyText(r.on_site)} m</td><td>{qtyText(r.stored)} m</td><td>{qtyText(r.ordered)} m</td>
+                  <td>{r.missing > 0 ? <span className="chip off">{qtyText(r.missing)} m</span>
+                    : r.needed > r.on_site + r.stored ? <span className="chip warn">bestellt</span> : <span className="chip ok">reicht</span>}</td>
                 </tr>
               ))}
             </tbody>
@@ -156,13 +155,14 @@ export function DrumsPage() {
                     <div className="stat-line">
                       <span className={`chip ${d.rest < 0 ? "off" : d.rest === 0 ? "warn" : "ok"}`}>Rest {qtyText(d.rest)} m</span>
                       <span className="chip">verbraucht {qtyText(d.used)} von {qtyText(d.length)} m</span>
-                      <span className="chip">{LOCATION[d.location]}</span>
+                      <span className={`chip ${d.location === "bestellt" ? "warn" : ""}`}>{LOCATION[d.location]}</span>
                       <span className="chip">Anfang {markText(d.start_mark)} · aktuell {markText(d.current_mark)}</span>
                     </div>
                     <progress className="drum-level" max={d.length || 1} value={Math.max(d.rest, 0)} aria-label={`Rest auf ${d.label}`} />
                     {d.rest < 0 && <div className="error small">Es wurde mehr abgezogen, als die angegebene Länge hergibt – bitte prüfen.</div>}
                     {d.note && <div className="muted">{d.note}</div>}
-                    {canWrite && <PullForm onAdd={(cable_no, length) => act(() => api(`${base}/${d.id}/pulls`, { method: "POST", body: { cable_no, length } }))} />}
+                    <div className="small"><Link to={`/projects/${projectId}/kabel?art=trommel&no=${encodeURIComponent(d.label)}`}>Fotos (Trommelnummer, Bestellschein)</Link></div>
+                    {canWrite && d.location !== "bestellt" && <PullForm onAdd={(cable_no, length) => act(() => api(`${base}/${d.id}/pulls`, { method: "POST", body: { cable_no, length } }))} />}
                     {d.pulls.length > 0 && (
                       <details>
                         <summary>Abzüge ({d.pulls.length})</summary>

@@ -214,13 +214,13 @@ def record_xlsx(project_id: int, record_id: int, user: User = Depends(current_us
 def test_rows(db: Session, project_id: int) -> list[dict[str, str]]:
     """Die Prüfliste: wer, wann, mit welchem Ergebnis."""
     tests = db.scalars(select(CableTest).where(CableTest.project_id == project_id).order_by(CableTest.id))
-    return [{"nr": str(n), "kabel": t.cable_no, "ergebnis": RESULT.get(t.result, t.result), "bemerkung": t.note,
+    return [{"nr": str(n), "kabel": t.cable_no, "pruefung": t.kind, "ergebnis": RESULT.get(t.result, t.result), "bemerkung": t.note,
              "geprueft_von": t.tested_by, "datum": ".".join(reversed(t.tested_on.split("-"))) if t.tested_on else ""}
             for n, t in enumerate(tests, 1)]
 
 
-TEST_HEADER = ["Nr.", "Kabel", "Ergebnis", "Bemerkung", "Geprüft von", "Datum"]
-TEST_WIDTHS = [6, 24, 14, 50, 24, 12]
+TEST_HEADER = ["Nr.", "Kabel", "Prüfung", "Ergebnis", "Bemerkung", "Geprüft von", "Datum"]
+TEST_WIDTHS = [6, 22, 16, 13, 40, 22, 12]
 
 
 @router.get("/{project_id}/tests-export")
@@ -239,7 +239,7 @@ def export_tests(project_id: int, format: str = "xlsx", template_id: int | None 
     table = [list(row.values()) for row in rows]
     if format == "pdf":
         done = sum(r["ergebnis"] != "offen" for r in rows)
-        content = reports.table_pdf(f"Prüfprotokoll – {project.name}", f"{done} von {len(rows)} Kabeln geprüft",
+        content = reports.table_pdf(f"Prüfprotokoll – {project.name}", f"{done} von {len(rows)} Prüfungen erledigt",
                                     TEST_HEADER, table, TEST_WIDTHS)
         return _file(content, f"{name}.pdf", "application/pdf")
     return _file(reports.table_xlsx("Prüfprotokoll", TEST_HEADER, table, TEST_WIDTHS), f"{name}.xlsx")

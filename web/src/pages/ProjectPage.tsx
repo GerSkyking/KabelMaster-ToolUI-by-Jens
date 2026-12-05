@@ -3,7 +3,7 @@ import { Icon } from "../components/Icon";
 import { Menu } from "../components/Menu";
 import { confirmDialog, promptDialog } from "../dialog";
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { OfflineError, api, download, errorText, upload } from "../api";
 import { cachedProject } from "../projectCache";
 import { hasFeature, useEdition } from "../edition";
@@ -14,7 +14,7 @@ import { StarButton, useFavorites } from "../components/Favorites";
 import { UpdateFromFile } from "../components/UpdateFromFile";
 import { datasetBackend, syncDataset } from "../sync";
 import { ProjectOverview } from "./ProjectOverview";
-import { PlaceBar } from "../components/PlaceBar";
+import { AddressCard, PlaceBar } from "../components/PlaceBar";
 import { DirectoryWarnings, PeopleList } from "../components/PeopleList";
 import { usePeople } from "../people";
 import { ROLE, type ProjectSummary } from "./ProjectsPage";
@@ -37,7 +37,7 @@ function ListUpdate({ listId, projectId, onClose }: { listId: number; projectId:
 
 export function ProjectPage() {
   const { id, section } = useParams();
-  const tab = ["listen", "dateien", "notizen", "mitglieder", "einstellungen"].includes(section ?? "") ? section! : "uebersicht";
+  const tab = ["listen", "dateien", "notizen", "einstellungen"].includes(section ?? "") ? section! : "uebersicht";
   const navigate = useNavigate();
   const edition = useEdition();
   const [project, setProject] = useState<ProjectSummary | null>(null);
@@ -198,6 +198,7 @@ export function ProjectPage() {
       </section>
     </div>
   );
+  if (section === "mitglieder") return <Navigate to={`/projects/${id}/einstellungen`} replace />; // alte Lesezeichen
   if (!project) return <p className="muted">{error || "Lade …"}</p>;
   const owner = project.role === "owner";
   const editor = owner || project.role === "bauleiter" || project.role === "editor";
@@ -311,7 +312,18 @@ export function ProjectPage() {
 
       {(notesOpened || tab === "notizen") && <div hidden={tab !== "notizen"}><Notes projectId={Number(id)} canEdit={editor} /></div>}
 
-      {tab === "mitglieder" && <section className="card">
+      {tab === "einstellungen" && owner && (
+        <section className="card">
+          <h2>Projekt-Einstellungen</h2>
+          <form onSubmit={saveProject} className="inline-form">
+            <label>Name<input className="wide" required maxLength={200} value={projectName} onChange={(e) => setProjectName(e.target.value)} /></label>
+            <label>Beschreibung<input className="wide" value={projectDescription} onChange={(e) => setProjectDescription(e.target.value)} /></label>
+            <button className="primary">Speichern</button>
+          </form>
+        </section>
+      )}
+      {tab === "einstellungen" && <AddressCard projectId={Number(id)} places={project} canEdit={editor} onSaved={() => void load()} />}
+      {tab === "einstellungen" && <section className="card">
         <h2>Mitglieder</h2>
         <ul className="plain item-list">
           {members.map((m) => (
@@ -333,18 +345,6 @@ export function ProjectPage() {
         )}
         {owner && <DirectoryWarnings warnings={suggestions.warnings} />}
       </section>}
-
-      {tab === "einstellungen" && !owner && <p className="muted">Einstellungen kann nur der Besitzer des Projekts ändern.</p>}
-      {tab === "einstellungen" && owner && (
-        <section className="card">
-          <h2>Projekt-Einstellungen</h2>
-          <form onSubmit={saveProject} className="inline-form">
-            <label>Name<input className="wide" required maxLength={200} value={projectName} onChange={(e) => setProjectName(e.target.value)} /></label>
-            <label>Beschreibung<input className="wide" value={projectDescription} onChange={(e) => setProjectDescription(e.target.value)} /></label>
-            <button className="primary">Speichern</button>
-          </form>
-        </section>
-      )}
       {tab === "einstellungen" && owner && <ProjectClose project={project} onChanged={() => void load()} />}
       {tab === "einstellungen" && owner && (
         <section className="card danger-zone">

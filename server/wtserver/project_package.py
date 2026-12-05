@@ -15,6 +15,9 @@ from wtserver.models import (Attachment, Drum, DrumPull, Project, ProtocolRecord
                              WorkLog)
 
 
+PHOTO_FOLDERS = {"kabel": "kabel", "schrank": "schrank", "trommel": "trommel", "schein": "bestellschein"}
+
+
 def _name(text: str, used: set[str]) -> str:
     base = re.sub(r"[^\w .()+-]+", "_", text).strip(" .")[:100] or "ohne Namen"
     name, number = base, 1
@@ -58,11 +61,11 @@ def build(db: Session, settings: Settings, user: User, project: Project, target:
             return
         used = set()
         for item in db.scalars(select(Attachment).where(Attachment.project_id == project.id,
-                                                        Attachment.kind.in_(("kabel", "schrank")))
+                                                        Attachment.kind.in_(tuple(PHOTO_FOLDERS)))
                                .order_by(Attachment.id)):
             file = folder / "anhaenge" / item.filename
             if file.is_file():
-                archive.write(file, f"fotos/{item.kind}/{_name(item.ref, used)}.jpg")
+                archive.write(file, f"fotos/{PHOTO_FOLDERS[item.kind]}/{_name(item.ref, used)}.jpg")
         for fmt in ("pdf", "xlsx"):  # Mängel samt erledigter, mit Fotos
             response = export_defects(project.id, fmt, True, user, db, settings)
             archive.writestr(f"maengel.{fmt}", response.body)

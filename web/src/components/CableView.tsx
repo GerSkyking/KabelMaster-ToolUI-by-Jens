@@ -760,7 +760,7 @@ th{background:#eee}thead{display:table-header-group}tr{page-break-inside:avoid}t
                     <label>Abziehen von
                       <select value={drum?.id ?? ""} onChange={(e) => chooseDrum(Number(e.target.value) || null)} data-skip-nav="1">
                         <option value="">– nicht buchen –</option>
-                        {drums.filter((d) => d.location !== "leer" || d.id === drumId).map((d) => (
+                        {drums.filter((d) => (d.location !== "leer" && d.location !== "bestellt") || d.id === drumId).map((d) => (
                           <option key={d.id} value={d.id}>{KIND_LABEL[d.kind]} {d.label} · {d.cable_type || "ohne Typ"} · Rest {formatNumber(d.rest)} m</option>
                         ))}
                       </select>

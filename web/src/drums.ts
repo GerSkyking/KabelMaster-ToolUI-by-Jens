@@ -5,9 +5,15 @@ import { OfflineError, api } from "./api";
 import { kvGet, kvSet } from "./db";
 
 export type DrumKind = "trommel" | "ring" | "rest";
+export type DrumLocation = "baustelle" | "lager" | "rest" | "bestellt" | "leer";
+export const LOCATION: Record<DrumLocation, string> = {
+  baustelle: "Auf der Baustelle", lager: "Im Lager", rest: "Resttrommel", bestellt: "In Bestellung", leer: "Leer / zurück",
+};
+/** Resttrommeln liegen auf der Baustelle und werden dort mitgezählt. */
+export const onSite = (drum: { location: DrumLocation }): boolean => drum.location === "baustelle" || drum.location === "rest";
 export interface Pull { id: number; cable_no: string; length: number; by: string; at: string; start_mark: number; end_mark: number; from_cable: boolean }
 export interface Drum {
-  id: number; label: string; cable_type: string; length: number; location: "baustelle" | "lager" | "leer"; note: string;
+  id: number; label: string; cable_type: string; length: number; location: DrumLocation; note: string;
   kind: DrumKind; start_mark: number; current_mark: number; used: number; rest: number; pulls: Pull[];
 }
 
@@ -26,12 +32,14 @@ export function typeMatches(cableType: string, section: string): boolean {
 
 const PRIORITY: Record<DrumKind, number> = { rest: 0, ring: 1, trommel: 2 };
 
-/** Was auf der Baustelle für dieses Kabel reicht: erst Restenden, dann Ringe, dann Trommeln - jeweils knapp zuerst. */
+/** Was auf der Baustelle für dieses Kabel reicht: erst Restenden und Resttrommeln, dann Ringe, dann Trommeln - jeweils knapp zuerst. */
 export function suggestDrums<T extends Pick<Drum, "cable_type" | "location" | "kind" | "rest">>(drums: T[], section: string, needed: number): T[] {
   return drums
-    .filter((d) => d.location === "baustelle" && d.rest >= needed && d.rest > 0 && typeMatches(d.cable_type, section))
-    .sort((a, b) => PRIORITY[a.kind] - PRIORITY[b.kind] || a.rest - b.rest);
+    .filter((d) => onSite(d) && d.rest >= needed && d.rest > 0 && typeMatches(d.cable_type, section))
+    .sort((a, b) => priority(a) - priority(b) || a.rest - b.rest);
 }
+
+const priority = (d: Pick<Drum, "kind" | "location">): number => (d.location === "rest" ? PRIORITY.rest : PRIORITY[d.kind]);
 
 export interface CablePull { cable_no: string; drum_id: number | null; length: number; start: number; end: number }
 

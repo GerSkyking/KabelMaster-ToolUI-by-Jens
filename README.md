@@ -142,9 +142,9 @@ Administrator kann sie unter *Verwaltung* zurücksetzen. API-Keys sind davon nic
 ## Auf der Baustelle
 
 - **Heute** (`/heute`) und **Suche** (`/suche`, Lupe im Kopf) über alle eigenen Projekte.
-- Im Projekt: **Prüfungen** (Kabel über die Nummer eintragen, Ergebnis abhaken), **Trommeln** (Verbrauch, Rest auf der Baustelle),
-  **Fotos & QR** (Fotos an Kabel/Schrank; QR-Etiketten, die diese Seite öffnen - Bibliothek `qrcode`, MIT), **Mängel**.
-- **Adressen** von Baustelle und Hotel in der Projektübersicht; der Knopf öffnet die Navigation in Google Maps.
+- Im Projekt: **Prüfungen** (Prüfungsart, Vorgabe *ISO-Prüfung*; Kabel über die Nummer eintragen, Ergebnis abhaken), **Material** (Trommeln: Verbrauch, Rest auf der Baustelle),
+  **Fotos & QR** (Fotos an Kabel/Schrank sowie von Trommelnummer und Bestellschein; QR-Etiketten, die diese Seite öffnen - Bibliothek `qrcode`, MIT), **Mängel**.
+- **Adressen** von Baustelle und Hotel unter *Einstellungen* (und in der Projektübersicht); der Knopf öffnet die Navigation in Google Maps.
 - **Zeitstrahl** (Kalender → *Zeitstrahl*): Balken, zoomen und scrollen, Termine aufziehen, verschieben, verlängern.
 - **Bautagebuch:** Wettervorschlag (nur auf Knopfdruck; Ort geht an OpenStreetMap, Koordinaten und Datum an Bright Sky/DWD), Textbausteine,
   Erinnerung an Werktage ohne Bericht, einfache Unterschrift mit Finger oder Maus (keine qualifizierte elektronische Signatur; erscheint im PDF,
@@ -153,7 +153,7 @@ Administrator kann sie unter *Verwaltung* zurücksetzen. API-Keys sind davon nic
   der Server muss die Push-Dienste der Browser-Hersteller erreichen.
 - **Kabelzug:** QR-Etikett in der App scannen (Kamera, braucht HTTPS), Display anlassen, gezogene Länge direkt von Trommel, Ring
   oder Restende abziehen (mit Anfangs- und aktueller Meterzahl; Kabel ohne Meterzahlen bleiben bei 0000).
-- **Material:** Bedarf der noch offenen Kabel je Querschnitt gegen den Bestand auf Baustelle und im Lager (braucht die Spaltenzuordnung
+- **Material:** Bedarf der noch offenen Kabel je Querschnitt gegen den Bestand auf Baustelle (samt Resttrommeln), im Lager und in Bestellung (braucht die Spaltenzuordnung
   Querschnitt und Soll-Länge der Liste).
 - **Mängel:** Foto beim Erfassen, Fotos vorher/nachher, Ausgabe als PDF oder Excel mit Fotos.
 - **Prüfprotokolle:** Die Prüfliste als Excel/PDF ausgeben. Unter *Protokolle* lädt die Verwaltung eigene `.xlsx`-Vorlagen hoch;
@@ -187,7 +187,7 @@ Kopfzeile/Dateiname (Datum, Ersteller, Firma, Projekt, Ort) stellst du je Reiter
 
 Der Reiter *Verlauf* zeigt alle Änderungen einer Liste (wer, wann, alt → neu). Einzelne Werte oder ein ganzer Übersetzer-Lauf lassen sich zurücksetzen;
 das geht nur, solange der Wert seither nicht erneut geändert wurde (sonst Hinweis, kein Überschreiben). Notizen im Projekt: Aufgaben-Häkchen sind in der Ansicht anklickbar.
-Projektseite: Listen umbenennen, Name/Beschreibung ändern. Die Projektleiste (Übersicht, Listen, Dateien, Notizen, Tagesbericht, Bautagebuch, Kalender, Einkauf, Whiteboard, Mitglieder, Einstellungen) bleibt auf allen Seiten des Projekts stehen und zeigt nur den gewählten Bereich. Unter *Hilfe* (Kopfzeile) steht eine Kurzanleitung. Die Datenbank-Migration 0004 läuft beim Start automatisch.
+Projektseite: Listen umbenennen, Name/Beschreibung ändern. Die Projektleiste (Übersicht, Listen, Dateien, Notizen, Tagesbericht, Bautagebuch, Kalender, Einkauf, Whiteboard, Einstellungen mit Adressen und Mitgliedern) bleibt auf allen Seiten des Projekts stehen und zeigt nur den gewählten Bereich. Unter *Hilfe* (Kopfzeile) steht eine Kurzanleitung. Die Datenbank-Migration 0004 läuft beim Start automatisch.
 
 ### Einkauf/Packliste, Whiteboard, Kalender, Tagesbericht
 - **Einkauf** (`/shop`): globaler Artikelkatalog (Name, Artikelnummer, Kategorie, Einheit, Bild bis 3 MB; PNG/JPEG/GIF/WebP, kein SVG, abgelegt unter `DATA_DIR/catalog`).
@@ -204,7 +204,7 @@ Projektseite: Listen umbenennen, Name/Beschreibung ändern. Die Projektleiste (�
   - *Ausgabe:* PDF (mit Unterschriftsfeldern und Fotoseiten), Excel in der eigenen Firmenvorlage, mehrere Tage als ZIP. Kopien liegen auf dem Server unter `projects/<projekt>/bautagebuch/<Jahr>/KW<ww>/`.
   - *Excel-Vorlage:* ein Administrator lädt `Bautagebuch_Vorlage.xlsx` einmal unter *Stammdaten* hoch (liegt in `DATA_DIR`, nicht im Repository). Erwartet werden die Blätter `Tagesbericht` und `Daten`; aus `Daten` lassen sich die Namen übernehmen. Passt ein langer Text nicht in die Vorlage, weist die App darauf hin (im PDF steht alles).
   - Server-Sicherungen enthalten Stammdaten, Berichte und die Excel-Vorlage, Fotos nur mit „Dateien mitsichern“. Beim Update läuft die Datenbank-Migration `0009`.
-  Darunter stehen die Tagesberichte aller Mitglieder nach Tagen, mit Namen und Stundensumme und Excel-Export. Ändern kann jeder nur eigene Einträge. Die Bauleitung kann auch für andere Mitglieder eintragen (mit Vermerk „eingetragen von“) und diese selbst angelegten Einträge ändern. `@Benutzername` erwähnt ein Mitglied; es sieht den Eintrag unter *An dich* und bekommt, falls eingeschaltet, eine Push-Nachricht (keine E-Mail). Die Rolle vergibt der Besitzer unter *Mitglieder*; ein Bauleiter darf sonst dasselbe wie *Bearbeiten*.
+  Darunter stehen die Tagesberichte aller Mitglieder nach Tagen, mit Namen und Stundensumme und Excel-Export. Ändern kann jeder nur eigene Einträge. Die Bauleitung kann auch für andere Mitglieder eintragen (mit Vermerk „eingetragen von“) und diese selbst angelegten Einträge ändern. `@Benutzername` erwähnt ein Mitglied; es sieht den Eintrag unter *An dich* und bekommt, falls eingeschaltet, eine Push-Nachricht (keine E-Mail). Die Rolle vergibt der Besitzer unter *Einstellungen* → *Mitglieder*; ein Bauleiter darf sonst dasselbe wie *Bearbeiten*.
 - **Vorlagen** (`/templates`): Inhalt aufklappen, kopieren (als eigene Vorlage) und direkt bearbeiten.
 - **Kabelzug:** Beim ersten Öffnen werden die Spalten anhand der Überschriften zugeordnet; fehlende Eingabespalten (Von, Bis, Gezogen, Datum) lassen sich mit einem Klick anlegen.
   Zeitzone der Auswertung: `TIMEZONE` (Standard Europe/Berlin). Neue Tabellen legt die Migration 0005 beim Start an.

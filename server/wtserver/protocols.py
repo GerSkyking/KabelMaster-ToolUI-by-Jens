@@ -29,7 +29,7 @@ _LABELS = re.compile(r"^(baustelle|auftrags?-?\s?nr\.?|auftrag|projekt|anlage|or
 _STEP_HEAD = re.compile(r"^(arbeitsschritt|prüfpunkt|prüfschritt|tätigkeit)$", re.IGNORECASE)
 _DONE_HEAD = re.compile(r"^(erledigt|ok|geprüft|i\.?o\.?)$", re.IGNORECASE)
 _PLACEHOLDER = re.compile(r"\{\{\s*([\wäöüÄÖÜß]+)\s*\}\}")
-LIST_FIELDS = ("nr", "kabel", "ergebnis", "bemerkung", "geprueft_von", "datum")  # je Zeile einer Prüfliste
+LIST_FIELDS = ("nr", "kabel", "pruefung", "ergebnis", "bemerkung", "geprueft_von", "datum")  # je Zeile einer Prüfliste
 MAX_ROWS, MAX_COLUMNS = 400, 30
 
 

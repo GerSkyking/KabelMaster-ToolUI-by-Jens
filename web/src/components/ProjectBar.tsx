@@ -27,8 +27,7 @@ const SECTIONS: Section[] = [
   { key: "kalender", label: "Kalender", path: "/schedule", feature: "schedule" },
   { key: "einkauf", label: "Einkauf", path: "/shop", feature: "shop" },
   { key: "whiteboard", label: "Whiteboard", path: "/board", feature: "board" },
-  { key: "mitglieder", label: "Mitglieder", path: "/mitglieder" },
-  { key: "einstellungen", label: "Einstellungen", path: "/einstellungen", roles: ["owner"] },
+  { key: "einstellungen", label: "Einstellungen", path: "/einstellungen" },
 ];
 
 function useProjectList(projectId: number): ProjectRef[] {
