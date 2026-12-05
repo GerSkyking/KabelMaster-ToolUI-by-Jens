@@ -98,7 +98,7 @@ def test_totp_rfc_vectors():
 def test_two_factor_login(admin, client):
     make_user(admin, "carla")
     carla = login("carla", "bob-password-1")
-    secret = carla.post("/api/auth/2fa/setup").json()["secret"]
+    secret = carla.post("/api/auth/2fa/setup", json={"password": "bob-password-1"}).json()["secret"]
     assert carla.post("/api/auth/2fa/enable", json={"code": "000000x"}).status_code == 400
     import time
     now = int(time.time() // 30)

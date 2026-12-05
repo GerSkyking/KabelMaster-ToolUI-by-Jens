@@ -24,7 +24,7 @@ const BatchTool = pick(() => import("../tools/SimpleTools"), "BatchTool");
 const HighlightTool = pick(() => import("../tools/SimpleTools"), "HighlightTool");
 const TranslateTool = pick(() => import("../tools/TranslateTool"), "TranslateTool");
 
-interface Share { id: number; label: string; mode: string; expires_at: string; revoked: boolean }
+interface Share { id: number; label: string; mode: string; expires_at: string; revoked: boolean; created_by: string; inactive: boolean }
 
 function SharePanel({ datasetId }: { datasetId: number }) {
   const [shares, setShares] = useState<Share[] | null>(null);
@@ -73,7 +73,8 @@ function SharePanel({ datasetId }: { datasetId: number }) {
       <ul className="plain">
         {shares?.map((s) => (
           <li key={s.id}>
-            {s.label || `Link ${s.id}`} · {s.mode === "edit" ? "bearbeiten" : "ansehen"} · bis {new Date(s.expires_at).toLocaleString("de-DE")}
+            {s.label || `Link ${s.id}`} · {s.mode === "edit" ? "bearbeiten" : "ansehen"} · bis {new Date(s.expires_at).toLocaleString("de-DE")}{s.created_by && ` · von ${s.created_by}`}
+            {s.inactive && !s.revoked && <span className="chip">ruht: Ersteller ist nicht mehr Besitzer</span>}
             {s.revoked ? <span className="chip">widerrufen</span> :
               <button className="danger" onClick={async () => { if (!(await confirmDialog("Diesen Link widerrufen? Er funktioniert danach nicht mehr.", { ok: "Widerrufen", danger: true }))) return; await api(`/api/datasets/${datasetId}/shares/${s.id}`, { method: "DELETE" }); await load(); }}>Widerrufen</button>}
           </li>

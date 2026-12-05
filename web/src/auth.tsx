@@ -2,6 +2,7 @@ import { ReactNode, createContext, useCallback, useContext, useEffect, useMemo, 
 import { ApiError, OfflineError, api, onUnauthorized } from "./api";
 import { getDb, kvGet, kvSet } from "./db";
 import { disablePush } from "./push";
+import { claimPending } from "./owner";
 import { setTemplateUser } from "./localTemplates";
 
 export interface User {
@@ -59,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await kvSet("logoutPending", false);
         }
         const me = await api<User>("/api/auth/me", { quiet401: true });
+        await claimPending(me.id); // vor dem ersten Abgleich
         void kvSet("user", me);
         if (alive) {
           setUser(me);
@@ -67,6 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch (e) {
         if (e instanceof OfflineError) {
           const cached = await kvGet<User>("user");
+          if (cached) await claimPending(cached.id);
           if (alive) {
             setUser(cached ?? null);
             setOffline(!!cached);
@@ -87,6 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const me = await api<User & { totp_required?: boolean }>("/api/auth/login", { method: "POST", body: { username, password, code }, quiet401: true });
       if (me.totp_required) return false;
       void kvSet("logoutPending", false);
+      await claimPending(me.id);
       void kvSet("user", me);
       setUser(me);
       setOffline(false);

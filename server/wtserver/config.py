@@ -58,6 +58,7 @@ class Settings(BaseSettings):
     # Anmeldearten (alle gleichzeitig nutzbar)
     local_login_enabled: bool = True
     auto_create_users: bool = True  # externe Benutzer beim ersten Login anlegen
+    auto_create_domains: str = ""  # OIDC/OAuth2: nur diese E-Mail-Domains neu anlegen (Komma-getrennt, leer = alle)
 
     # OpenID Connect (Discovery über Issuer)
     oidc_issuer: str = ""

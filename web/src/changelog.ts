@@ -3,6 +3,18 @@ export interface Release { version: string; date: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.3.0",
+    date: "2026-12-05",
+    items: [
+      "Fotos & QR: Bei Trommeln lassen sich Trommelnummer und Bestellschein fotografieren.",
+      "Material: neue Standorte „Resttrommel“ und „In Bestellung“; der Bedarf zeigt, was schon bestellt ist.",
+      "Prüfungen haben eine Art (Vorgabe ISO-Prüfung).",
+      "Adressen und Mitglieder stehen im Projekt unter „Einstellungen“.",
+      "Sicherheit: 2FA einrichten verlangt das Passwort, wartende Offline-Änderungen bleiben beim eigenen Konto, alte Sicherungen vor Wiederherstellungen werden aufgeräumt, Kalenderabrufe sind besser abgesichert.",
+      "Beim Update beachten: Freigabelinks ruhen, wenn ihr Ersteller nicht mehr Besitzer des Projekts ist. Mit AUTO_CREATE_DOMAINS lässt sich einschränken, für welche E-Mail-Domains neue OIDC/OAuth2-Konten entstehen.",
+    ],
+  },
+  {
     version: "1.2.0",
     date: "2026-12-05",
     items: [

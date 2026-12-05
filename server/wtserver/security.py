@@ -216,7 +216,17 @@ def share_from_token(db: Session, token: str) -> ShareLink:
     link = db.scalar(select(ShareLink).where(ShareLink.token_hash == sha256(token)))
     if link is None or link.revoked or _as_aware(link.expires_at) < utcnow():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Link ungültig oder abgelaufen.")
+    if not share_creator_entitled(db, link):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Link ungültig oder abgelaufen.")
     return link
+
+
+def share_creator_entitled(db: Session, link: ShareLink) -> bool:
+    """Wer den Link erstellt hat, muss noch aktiv und Besitzer des Projekts sein (Links ohne Angabe bleiben gültig)."""
+    if link.created_by is None:
+        return True
+    creator = db.get(User, link.created_by)
+    return creator is not None and creator.is_active and project_role(db, creator, link.dataset.project) == "owner"
 
 
 class LoginThrottle:

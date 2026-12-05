@@ -99,7 +99,7 @@ export async function restoreSnapshot(input: unknown): Promise<RestoreReport> {
   const have = new Set((await listActions()).map((a) => `${a.type}|${JSON.stringify(a.payload)}`));
   for (const a of s.actions) {
     if (!validAction(a) || have.has(`${a.type}|${JSON.stringify(a.payload)}`)) continue;
-    await db.add("actions", { dsKey: a.dsKey, type: a.type, title: a.title, payload: a.payload, ts: a.ts, status: "pending", attempts: 0 });
+    await db.add("actions", { dsKey: a.dsKey, type: a.type, title: a.title, payload: a.payload, ts: a.ts, by: a.by, status: "pending", attempts: 0 });
     rep.actions++;
   }
   const seen = new Set((await db.getAll("journal")).map((j) => `${j.dsKey}|${j.rowId}|${j.ts}`));

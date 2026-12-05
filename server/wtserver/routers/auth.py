@@ -7,6 +7,7 @@ from authlib.integrations.starlette_client import OAuth, OAuthError
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from wtserver import audit, ldap_auth, store, totp, two_factor
@@ -90,6 +91,10 @@ class LoginBody(BaseModel):
 
 class CodeBody(BaseModel):
     code: str
+
+
+class SetupBody(BaseModel):
+    password: str = ""
 
 
 class PasswordBody(BaseModel):
@@ -216,12 +221,26 @@ def _password_account(request: Request, user: User) -> None:
         raise HTTPException(400, "Die Zwei-Faktor-Anmeldung richtest du beim Anmeldedienst ein.")
 
 
+def _password_ok(user: User, password: str, settings: Settings) -> bool:
+    if user.provider == "local":
+        return verify_password(password, user.password_hash)
+    identity = ldap_auth.authenticate(settings, user.username, password)
+    return identity is not None and identity.dn == user.external_id
+
+
 @router.post("/2fa/setup")
-def totp_setup(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db),
-               settings: Settings = Depends(get_settings)) -> dict:
+def totp_setup(request: Request, body: SetupBody | None = None, user: User = Depends(current_user),
+               db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
     _password_account(request, user)
     if user.totp_enabled:
         raise HTTPException(409, "Die Zwei-Faktor-Anmeldung ist schon eingerichtet.")
+    # eine offene Sitzung allein reicht nicht, um das Konto an ein fremdes Handy zu binden
+    ip = audit.client_ip(request)
+    if throttle.blocked(ip, user.username):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Zu viele Fehlversuche. Bitte später erneut versuchen.")
+    if not _password_ok(user, body.password if body else "", settings):
+        throttle.fail(ip, user.username)
+        raise HTTPException(400, "Das Passwort ist falsch.")
     secret = totp.new_secret()
     user.totp_secret, user.totp_last = store.encrypt(settings, secret), 0
     db.commit()
@@ -262,6 +281,16 @@ def totp_disable(body: CodeBody, request: Request, user: User = Depends(current_
 
 # ---- OpenID Connect / OAuth2 ----
 
+def _may_create(db: Session, settings: Settings, provider: str, external_id: str, info: dict, email: str) -> bool:
+    """Mit AUTO_CREATE_DOMAINS entstehen neue Konten nur für diese E-Mail-Domains; vorhandene bleiben unberührt."""
+    allowed = {d.strip().lstrip("@").lower() for d in settings.auto_create_domains.split(",") if d.strip()}
+    if not allowed or db.scalar(select(User.id).where(User.provider == provider, User.external_id == external_id)):
+        return True
+    if info.get("email_verified") in (False, "false"):
+        return False
+    return "@" in email and email.rsplit("@", 1)[1].lower() in allowed
+
+
 def _group_names(claim: object) -> list[str]:
     """Gruppen aus dem Token als Liste, damit nur ganze Namen zählen (kein Teilstring-Treffer)."""
     if isinstance(claim, str):
@@ -296,7 +325,8 @@ async def external_callback(
         if provider == "oidc":
             info = token.get("userinfo") or await client.userinfo(token=token)
             groups = _group_names(info.get(settings.oidc_groups_claim))
-            user = provision_external(
+            allowed = _may_create(db, settings, "oidc", str(info["sub"]), info, info.get("email") or "")
+            user = None if not allowed else provision_external(
                 db, settings, "oidc", str(info["sub"]),
                 info.get("preferred_username") or info.get("email") or str(info["sub"]),
                 info.get("email", ""), info.get("name", ""),
@@ -306,7 +336,9 @@ async def external_callback(
             resp = await client.get(settings.oauth2_userinfo_url, token=token)
             resp.raise_for_status()
             info = resp.json()
-            user = provision_external(
+            allowed = _may_create(db, settings, "oauth2", str(info[settings.oauth2_id_field]), info,
+                                  info.get(settings.oauth2_email_field) or "")
+            user = None if not allowed else provision_external(
                 db, settings, "oauth2", str(info[settings.oauth2_id_field]),
                 str(info.get(settings.oauth2_username_field) or info[settings.oauth2_id_field]),
                 info.get(settings.oauth2_email_field) or "", info.get(settings.oauth2_name_field) or "",

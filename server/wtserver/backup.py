@@ -11,7 +11,7 @@ import logging
 import re
 import threading
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
@@ -184,6 +184,25 @@ def prune(db: Session, settings: Settings) -> int:
     for backup in old:
         (settings.backups_dir / backup.filename).unlink(missing_ok=True)
         backup_target.remove(settings, target, backup.filename)
+        db.delete(backup)
+    db.commit()
+    return len(old)
+
+
+PRE_RESTORE_DAYS, PRE_RESTORE_KEEP, PRE_RESTORE_MAX = 30, 10, 200
+
+
+def prune_pre_restore(db: Session, settings: Settings) -> int:
+    """Sicherungen vor Wiederherstellungen: die neuesten bleiben immer, ältere als 30 Tage fallen weg,
+    und mehr als 200 werden es nie."""
+    items = list(db.scalars(select(Backup).where(Backup.kind == "pre-restore")
+                            .order_by(Backup.created_at.desc(), Backup.id.desc())))
+    limit = utcnow() - timedelta(days=PRE_RESTORE_DAYS)
+    old = [b for i, b in enumerate(items) if i >= PRE_RESTORE_MAX
+           or (i >= PRE_RESTORE_KEEP and (b.created_at if b.created_at.tzinfo
+                                          else b.created_at.replace(tzinfo=timezone.utc)) < limit)]
+    for backup in old:
+        (settings.backups_dir / backup.filename).unlink(missing_ok=True)
         db.delete(backup)
     db.commit()
     return len(old)
@@ -618,6 +637,7 @@ class BackupScheduler(threading.Thread):
         while not self._halt.wait(60):
             try:
                 with self._factory() as db:
+                    prune_pre_restore(db, self._settings)
                     if due_for_auto(db, self._settings, datetime.now().astimezone()):
                         create_backup(db, self._settings, "auto", "system")
                         prune(db, self._settings)

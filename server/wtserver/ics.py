@@ -5,6 +5,7 @@ Unterstützt VEVENT mit DTSTART/DTEND (Datum oder Datum-Zeit), SUMMARY und einfa
 (BYSETPOS, Ausnahme-Instanzen mit RECURRENCE-ID ...) werden bewusst nicht ausgewertet."""
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import re
 import socket
@@ -45,6 +46,50 @@ def check_url(url: str, allow_private: bool) -> str:
     return url
 
 
+def _connect_checked(address, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, source_address=None):
+    """Namen einmal auflösen, prüfen und genau diese Adresse verbinden (kein Umlenken per DNS dazwischen)."""
+    host, port = address
+    infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    if any(_blocked(info[4][0]) for info in infos):
+        raise FeedError("Adressen im internen Netz sind nicht erlaubt (Einstellung CALENDAR_ALLOW_PRIVATE).")
+    error: OSError | None = None
+    for info in infos:
+        try:
+            return socket.create_connection((info[4][0], port), timeout, source_address)
+        except OSError as exc:
+            error = exc
+    raise error or OSError("Adresse nicht auflösbar.")
+
+
+class _PinnedHTTP(http.client.HTTPConnection):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = _connect_checked
+
+
+class _PinnedHTTPS(http.client.HTTPSConnection):  # Zertifikat wird weiter gegen den Namen geprüft
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = _connect_checked
+
+
+class _HTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(_PinnedHTTP, req)
+
+
+class _HTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_PinnedHTTPS, req, context=self._context)
+
+
+def _opener(allow_private: bool, redirects: type) -> urllib.request.OpenerDirector:
+    # mit eingestelltem Proxy löst dieser die Namen auf; dann bleibt es bei der Vorabprüfung
+    if allow_private or urllib.request.getproxies():
+        return urllib.request.build_opener(redirects)
+    return urllib.request.build_opener(redirects, _HTTPHandler, _HTTPSHandler)
+
+
 def fetch(url: str, allow_private: bool = False, timeout: float = 8.0, deadline_s: float = 20.0) -> str:
     class Redirects(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -52,7 +97,7 @@ def fetch(url: str, allow_private: bool = False, timeout: float = 8.0, deadline_
             return super().redirect_request(req, fp, code, msg, headers, newurl)
 
     url = check_url(url, allow_private)
-    opener = urllib.request.build_opener(Redirects)
+    opener = _opener(allow_private, Redirects)
     try:
         with opener.open(urllib.request.Request(url, headers={"User-Agent": "KabelMaster-Kalender"}), timeout=timeout) as resp:
             # stückweise lesen: ein tröpfelnder Server darf den Abruf nicht beliebig lange offen halten

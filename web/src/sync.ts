@@ -2,6 +2,7 @@
 import { api } from "./api";
 import { DatasetState, LocalRow, OutboxEntry, getDb, notifyLocalChange } from "./db";
 import { ackRows } from "./journal";
+import { isMine } from "./owner";
 
 export interface Backend {
   key: string;
@@ -85,8 +86,8 @@ export function backendForKey(key: string): Backend | null {
 export async function keysWithPendingChanges(): Promise<string[]> {
   const db = await getDb();
   const keys = new Set<string>();
-  for (const e of await db.getAll("outbox")) keys.add(e.dsKey);
-  for (const d of await db.getAll("datasets")) if (d.settingsDirty || d.pendingColumns.length) keys.add(d.key);
+  for (const e of await db.getAll("outbox")) if (e.dsKey.startsWith("share:") || isMine(e)) keys.add(e.dsKey);
+  for (const d of await db.getAll("datasets")) if ((d.settingsDirty || d.pendingColumns.length) && isMine(d)) keys.add(d.key);
   return [...keys].filter((k) => !isLocalKey(k));
 }
 
@@ -97,17 +98,18 @@ async function runSync(b: Backend): Promise<SyncReport> {
   let state = await db.get("datasets", b.key);
 
   // 1) lokal geänderte Einstellungen / neue Spalten übertragen (vor den Zeilen, die sie nutzen)
-  if (state && !b.share && (state.pendingColumns.length || state.settingsDirty)) {
+  if (state && !b.share && isMine(state) && (state.pendingColumns.length || state.settingsDirty)) {
     const meta = await api<{ columns: string[]; settings: DatasetState["settings"] }>(b.base, {
       method: "PATCH",
       body: { settings: state.settings, add_columns: state.pendingColumns },
     });
-    state = { ...state, columns: meta.columns, settings: meta.settings, pendingColumns: [], settingsDirty: false };
+    state = { ...state, columns: meta.columns, settings: meta.settings, pendingColumns: [], settingsDirty: false, by: undefined };
     await db.put("datasets", state);
   }
 
   // 2) Outbox senden
-  const entries = await db.getAllFromIndex("outbox", "byDataset", b.key);
+  // Freigabelinks hängen am Link, nicht an einem Konto
+  const entries = (await db.getAllFromIndex("outbox", "byDataset", b.key)).filter((e) => b.share || isMine(e));
   if (entries.length) {
     const sent = new Map<number, OutboxEntry>(entries.map((e) => [e.id, e]));
     const response = await api<{ results: PushResult[] }>(`${b.base}/sync`, {
@@ -171,6 +173,7 @@ async function runSync(b: Backend): Promise<SyncReport> {
     pendingColumns: current?.pendingColumns ?? [],
     settingsDirty: keepLocal ?? false,
     lastSync: Date.now(),
+    by: current?.settingsDirty || current?.pendingColumns.length ? current.by : undefined,
   });
   await tx.done;
   notifyLocalChange();

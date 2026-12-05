@@ -16,6 +16,7 @@ export interface DatasetState {
   pendingColumns: string[];
   settingsDirty: boolean;
   lastSync: number | null;
+  by?: number; // wartende Einstellungen eines anderen Kontos (siehe owner.ts)
 }
 
 export interface LocalRow {
@@ -34,6 +35,7 @@ export interface OutboxEntry {
   patch: Record<string, unknown>;
   ver: number; // zählt Änderungen, damit Edits während einer laufenden Synchronisation nicht verloren gehen
   error?: string; // vom Server abgelehnt: bleibt in der Warteschlange und wird angezeigt, statt still zu verschwinden
+  by?: number;
 }
 
 /** Sicherheitsjournal: jede lokale Eintragung zusätzlich und unabhängig von der Outbox. Wird erst nach bestätigtem Abgleich als
@@ -63,6 +65,7 @@ export interface QueuedAction {
   attempts: number;
   error?: string;
   doneAt?: number;
+  by?: number;
 }
 
 interface Schema extends DBSchema {

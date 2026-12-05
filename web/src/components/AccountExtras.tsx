@@ -11,6 +11,7 @@ export function TwoFactorCard() {
   const [setup, setSetup] = useState<{ secret: string; svg: string } | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
   const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => void api<{ totp: boolean }>("/api/auth/me").then((me) => setOn(me.totp)).catch(() => undefined), []);
@@ -20,10 +21,14 @@ export function TwoFactorCard() {
     setError("");
     try { await fn(); setCode(""); } catch (e) { setError(errorText(e)); }
   };
-  const start = () => run(async () => {
-    const r = await api<{ secret: string; uri: string }>("/api/auth/2fa/setup", { method: "POST" });
-    setSetup({ secret: r.secret, svg: await qrSvg(r.uri) });
-  });
+  const start = (e: FormEvent) => {
+    e.preventDefault();
+    void run(async () => {
+      const r = await api<{ secret: string; uri: string }>("/api/auth/2fa/setup", { method: "POST", body: { password } });
+      setPassword("");
+      setSetup({ secret: r.secret, svg: await qrSvg(r.uri) });
+    });
+  };
   const enable = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
@@ -62,7 +67,10 @@ export function TwoFactorCard() {
       {!on && !setup && (
         <>
           <p className="muted">Beim Anmelden wird zusätzlich ein Code aus einer Authenticator-App verlangt (z. B. Aegis, Google oder Microsoft Authenticator).</p>
-          <button type="button" className="primary" onClick={() => void start()}>Einrichten</button>
+          <form className="inline-form" onSubmit={start}>
+            <label>Passwort <input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+            <button className="primary">Einrichten</button>
+          </form>
         </>
       )}
       {!on && setup && (

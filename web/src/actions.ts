@@ -2,6 +2,7 @@
 // KMK-Lauf abhaken, Tagesbericht anlegen). Offline wird vorgemerkt; bei Verbindung wird der Reihe nach ausgeführt. Nichts geht still verloren:
 // Fehlgeschlagene Aktionen bleiben mit Fehlertext sichtbar und lassen sich wiederholen oder bewusst verwerfen.
 import { ApiError, OfflineError, api } from "./api";
+import { isMine } from "./owner";
 import { ActionType, QueuedAction, getDb, notifyLocalChange } from "./db";
 
 export interface ActionInput { dsKey: string; type: ActionType; title: string; payload: Record<string, unknown> }
@@ -65,7 +66,7 @@ export function flushActions(): Promise<FlushResult> {
 async function runFlush(): Promise<FlushResult> {
   const result: FlushResult = { done: 0, failed: 0, stopped: false };
   const db = await getDb();
-  for (const a of await pendingActions()) {
+  for (const a of (await pendingActions()).filter(isMine)) {
     try {
       const { path, body } = endpointFor(a);
       await api(path, { method: "POST", ...(body !== undefined ? { body } : {}) });

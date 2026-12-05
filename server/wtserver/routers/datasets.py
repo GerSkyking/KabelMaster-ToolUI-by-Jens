@@ -24,7 +24,7 @@ from wtserver.db import get_db
 from wtserver.excel_styles import STYLE_KEY
 from wtserver.models import Dataset, Project, Row, RowChange, ShareLink, User, purge_datasets, utcnow
 from wtserver.routers.projects import project_file
-from wtserver.security import current_user, get_dataset, get_project, new_share_token, project_role
+from wtserver.security import current_user, get_dataset, get_project, new_share_token, project_role, share_creator_entitled
 from wtserver.sync import SyncRequest, apply_ops, row_out, rows_since
 
 router = APIRouter(prefix="/api", tags=["datasets"])
@@ -461,8 +461,14 @@ def dataset_analysis(dataset_id: int, user: User = Depends(current_user), db: Se
 def list_shares(dataset_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> list[dict]:
     dataset = get_dataset(db, user, dataset_id, "owner")
     links = db.scalars(select(ShareLink).where(ShareLink.dataset_id == dataset.id).order_by(ShareLink.id.desc()))
-    return [{"id": s.id, "label": s.label, "mode": s.mode, "expires_at": s.expires_at,
-             "revoked": s.revoked, "created_at": s.created_at} for s in links]
+    result = []
+    for s in links:
+        creator = db.get(User, s.created_by) if s.created_by else None
+        result.append({"id": s.id, "label": s.label, "mode": s.mode, "expires_at": s.expires_at,
+                       "revoked": s.revoked, "created_at": s.created_at,
+                       "created_by": creator.username if creator else "",
+                       "inactive": not share_creator_entitled(db, s)})
+    return result
 
 
 @router.post("/datasets/{dataset_id}/shares", status_code=201)

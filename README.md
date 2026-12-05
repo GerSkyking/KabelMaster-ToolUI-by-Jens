@@ -117,6 +117,7 @@ Alle Arten laufen gleichzeitig; das Login-Formular zeigt nur die aktivierten.
 | OAuth2 (generisch) | `OAUTH2_AUTHORIZE_URL`, `OAUTH2_TOKEN_URL`, `OAUTH2_USERINFO_URL`, … | z. B. GitHub/Gitea. Redirect-URI: `${BASE_URL}/api/auth/oauth2/callback`. |
 
 Externe Benutzer werden beim ersten Login automatisch angelegt (`AUTO_CREATE_USERS=true`) und danach Projekten zugewiesen.
+Bei einem öffentlichen Anbieter (z. B. GitHub) `AUTO_CREATE_DOMAINS` setzen oder `AUTO_CREATE_USERS=false`.
 
 ### Personenvorschläge aus dem Firmenverzeichnis
 

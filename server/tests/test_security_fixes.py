@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import io
 import zipfile
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,9 +13,12 @@ from core.io.ods_reader import OdsError, ods_to_workbook
 from core.io.zip_limits import ZipTooLargeError, check_zip
 from wtserver import ics, push
 from wtserver.audit import client_ip
-from wtserver.config import Settings
+from wtserver.backup import prune_pre_restore
+from wtserver.config import Settings, get_settings
+from wtserver.db import SessionLocal
 from wtserver.main import app
-from wtserver.routers.auth import _group_names
+from wtserver.models import Backup, User, utcnow
+from wtserver.routers.auth import _group_names, _may_create
 from wtserver.security import LoginThrottle
 from wtserver.sync import clean_text
 from wtserver.tabular import to_xlsx_bytes
@@ -114,3 +117,45 @@ def test_api_key_cannot_manage_users(admin):
     response = TestClient(app).post("/api/admin/users", headers={"X-API-Key": secret},
                                     json={"username": "neu", "password": "passwort-12345", "role": "admin"})
     assert response.status_code == 403, response.text
+
+
+def test_two_factor_setup_needs_password(admin):
+    assert admin.post("/api/auth/2fa/setup", json={"password": "falsch"}).status_code == 400
+    assert admin.post("/api/auth/2fa/setup", json={"password": "admin-password-123"}).status_code == 200
+
+
+def test_new_external_accounts_limited_to_domains():
+    settings = Settings(auto_create_domains="firma.de")
+    with SessionLocal() as db:
+        assert _may_create(db, settings, "oidc", "1", {}, "a@firma.de")
+        assert not _may_create(db, settings, "oidc", "1", {}, "a@fremd.de")
+        assert not _may_create(db, settings, "oidc", "1", {"email_verified": False}, "a@firma.de")
+        assert _may_create(db, Settings(), "oidc", "1", {}, "a@fremd.de")
+
+
+def test_share_link_rests_when_creator_loses_ownership(admin, dataset):
+    created = admin.post(f"/api/datasets/{dataset['id']}/shares", json={"label": "x", "mode": "view", "hours": 1})
+    token = created.json()["url"].rsplit("/", 1)[1]
+    guest = TestClient(app)
+    assert guest.get(f"/api/share/{token}").status_code == 200
+    with SessionLocal() as db:
+        creator = db.query(User).filter(User.username == "admin").one()
+        creator.is_active = False
+        db.commit()
+    assert guest.get(f"/api/share/{token}").status_code == 404
+
+
+def test_old_pre_restore_backups_are_pruned():
+    settings = get_settings()
+    settings.backups_dir.mkdir(parents=True, exist_ok=True)
+    with SessionLocal() as db:
+        for i in range(15):
+            db.add(Backup(filename=f"alt-{i}.zip", kind="pre-restore", created_by="t", size=0, summary={},
+                          created_at=utcnow() - timedelta(days=60 + i)))
+        db.commit()
+        assert prune_pre_restore(db, settings) == 5
+
+
+def test_calendar_connect_refuses_internal_address():
+    with pytest.raises(ics.FeedError):
+        ics._connect_checked(("127.0.0.1", 80))
