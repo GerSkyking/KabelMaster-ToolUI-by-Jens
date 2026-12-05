@@ -85,6 +85,7 @@ export function BackupsPanel() {
   const [b, setB] = useState("current");
   const [diff, setDiff] = useState<Diff | null>(null);
   const [withFiles, setWithFiles] = useState(false);
+  const [choice, setChoice] = useState<{ backup: number; projects: { slug: string; name: string; exists: boolean }[] } | null>(null);
   const [slug, setSlug] = useState("");
   const [target, setTarget] = useState<Target | null>(null);
 
@@ -115,12 +116,21 @@ export function BackupsPanel() {
   const compare = () => run(async () => {
     setDiff(await api<Diff>("/api/admin/backups/compare", { method: "POST", body: { old: Number(a), new: b === "current" ? null : Number(b) } }));
   });
-  const restore = async (id: number) => {
-    if (!slug.trim()) return setError("Bitte das Projektkürzel (Slug) angeben, das wiederhergestellt werden soll.");
-    if (!(await confirmDialog(`Projekt „${slug}“ aus dieser Sicherung wiederherstellen? Der aktuelle Stand wird vorher automatisch gesichert.`, { ok: "Wiederherstellen" }))) return;
+  const choose = (id: number) => run(async () => {
+    setSlug("");
+    setChoice({ backup: id, projects: await api(`/api/admin/backups/${id}/projects`) });
+  });
+  const restore = async () => {
+    const project = choice?.projects.find((p) => p.slug === slug);
+    if (!choice || !project) return;
+    const question = project.exists
+      ? `Projekt „${project.name}“ aus dieser Sicherung wiederherstellen? Der aktuelle Stand wird vorher automatisch gesichert.`
+      : `Das gelöschte Projekt „${project.name}“ aus dieser Sicherung neu anlegen?`;
+    if (!(await confirmDialog(question, { ok: "Wiederherstellen" }))) return;
     void run(async () => {
-      const r = await api<{ rows: number }>(`/api/admin/backups/${id}/restore`, { method: "POST", body: { project: slug.trim() } });
-      setMessage(`${r.rows} Zeilen wiederhergestellt.`);
+      const r = await api<{ rows: number; created?: boolean }>(`/api/admin/backups/${choice.backup}/restore`, { method: "POST", body: { project: project.slug } });
+      setMessage(`${r.created ? "Projekt neu angelegt, " : ""}${r.rows} Zeilen wiederhergestellt.`);
+      setChoice(null);
     });
   };
   const upload = (file: File | undefined) => {
@@ -145,7 +155,6 @@ export function BackupsPanel() {
         <label className="check"><input type="checkbox" checked={withFiles} onChange={(e) => setWithFiles(e.target.checked)} />Excel-Dateien mitsichern</label>
         <button className="primary" onClick={() => void run(() => api("/api/admin/backups", { method: "POST", body: { include_files: withFiles } }), "Sicherung erstellt.")}>Jetzt sichern</button>
         <FileButton label="Sicherung hochladen" accept=".zip" onFiles={([f]) => upload(f)} />
-        <input aria-label="Projektkürzel für Wiederherstellung" placeholder="Projektkürzel für Wiederherstellung" value={slug} onChange={(e) => setSlug(e.target.value)} />
       </div>
       <div className="table-wrap tall">
         <table>
@@ -157,7 +166,7 @@ export function BackupsPanel() {
                 <td>{x.summary.projects} Projekte, {x.summary.datasets} Listen, {x.summary.rows} Zeilen</td><td>{kb(x.size)}</td>
                 <td className="actions">
                   <button onClick={() => void run(async () => saveBlob(await fetchGet(`/api/admin/backups/${x.id}/download`, x.filename)))}>Download</button>
-                  <button onClick={() => void restore(x.id)}>Wiederherstellen</button>
+                  <button onClick={() => void choose(x.id)}>Wiederherstellen</button>
                   <button title="Nur die Excel-Vorlage des Bautagebuchs zurückholen" onClick={() => void confirmDialog("Excel-Vorlage des Bautagebuchs aus dieser Sicherung zurückholen? Die vorhandene wird ersetzt.", { ok: "Vorlage zurückholen" }).then((yes): unknown => yes && run(() => api(`/api/admin/backups/${x.id}/restore-template`, { method: "POST" }), "Vorlage wiederhergestellt."))}>Vorlage</button>
                   <button className="danger" onClick={() => void confirmDialog("Sicherung löschen?", { ok: "Löschen", danger: true }).then((yes): unknown => yes && run(() => api(`/api/admin/backups/${x.id}`, { method: "DELETE" })))}>Löschen</button>
                 </td>
@@ -167,6 +176,19 @@ export function BackupsPanel() {
           </tbody>
         </table>
       </div>
+
+      {choice && (
+        <div className="inline-form">
+          <label className="field">Projekt aus der Sicherung vom {new Date(items.find((x) => x.id === choice.backup)?.created_at ?? "").toLocaleString("de-DE")}
+            <select value={slug} onChange={(e) => setSlug(e.target.value)}>
+              <option value="">Projekt wählen …</option>
+              {choice.projects.map((p) => <option key={p.slug} value={p.slug}>{p.name}{p.exists ? "" : " (gelöscht)"}</option>)}
+            </select>
+          </label>
+          <button className="primary" disabled={!slug} onClick={() => void restore()}>Wiederherstellen</button>
+          <button onClick={() => setChoice(null)}>Abbrechen</button>
+        </div>
+      )}
 
       {target && <SecondTarget target={target} latest={items[0]?.id} onSaved={load} />}
 

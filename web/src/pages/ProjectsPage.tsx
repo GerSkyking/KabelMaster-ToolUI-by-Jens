@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { OfflineError, api, errorText } from "../api";
 import { kvGet, kvSet } from "../db";
+import { StarButton, useFavorites } from "../components/Favorites";
 
 export interface ProjectSummary {
   id: number;
@@ -12,6 +13,7 @@ export interface ProjectSummary {
   hotel_name: string;
   hotel_address: string;
   datasets: { id: number; name: string }[];
+  archived?: boolean;
 }
 
 export const ROLE: Record<string, string> = { owner: "Besitzer", bauleiter: "Bauleiter", editor: "Bearbeiten", viewer: "Lesen" };
@@ -54,12 +56,17 @@ export function ProjectsPage() {
     }
   };
 
+  const favorites = useFavorites();
+  const [showClosed, setShowClosed] = useState(false);
+  const closed = (projects ?? []).filter((p) => p.archived).length;
+
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return projects ?? [];
-    return (projects ?? []).filter((p) =>
+    const list = (projects ?? []).filter((p) => showClosed || !p.archived);
+    if (!q) return list;
+    return list.filter((p) =>
       `${p.name} ${p.description} ${p.datasets.map((d) => d.name).join(" ")}`.toLowerCase().includes(q));
-  }, [projects, query]);
+  }, [projects, query, showClosed]);
 
   return (
     <div>
@@ -74,10 +81,11 @@ export function ProjectsPage() {
               <span className="muted">{shown.length} von {projects.length}</span>
             </div>
           )}
+          {closed > 0 && <label className="check"><input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> Abgeschlossene zeigen ({closed})</label>}
           <div className="cards">
             {shown.map((p) => (
               <div className="card" key={p.id}>
-                <h3><Link to={`/projects/${p.id}`}>{p.name}</Link></h3>
+                <h3><StarButton kind="project" id={p.id} name={p.name} favorites={favorites} /> <Link to={`/projects/${p.id}`}>{p.name}</Link></h3>
                 {p.description && <p className="muted">{p.description}</p>}
                 <ul className="plain">
                   {p.datasets.slice(0, MAX_LISTS).map((d) => <li key={d.id}><Link to={`/datasets/${d.id}`}>{d.name}</Link></li>)}
@@ -85,6 +93,7 @@ export function ProjectsPage() {
                   {!p.datasets.length && <li className="muted">Noch keine Listen – im Projekt eine Excel-Datei hochladen.</li>}
                 </ul>
                 <div className="stat-line">
+                  {p.archived && <span className="chip warn">abgeschlossen</span>}
                   <span className="chip">{ROLE[p.role] ?? p.role}</span>
                   <span className="chip">{p.datasets.length} {p.datasets.length === 1 ? "Liste" : "Listen"}</span>
                 </div>
@@ -92,7 +101,7 @@ export function ProjectsPage() {
             ))}
           </div>
           {!projects.length && <p className="muted">Noch keine Projekte. Lege unten dein erstes Projekt an, lade dann eine Excel-Datei hoch und importiere sie als Liste.</p>}
-          {!!projects.length && !shown.length && <p className="muted">Nichts gefunden.</p>}
+          {!!projects.length && !shown.length && <p className="muted">{query.trim() ? "Nichts gefunden." : "Keine offenen Projekte."}</p>}
         </>
       )}
       <form onSubmit={create} className="card inline-form">

@@ -144,6 +144,8 @@ class KmkGridXlsx:
             target = sheet.cell(
                 row=excel_row, column=cell.col + 1, value="\n".join(_text(line) for line in cell.lines)
             )
+            if isinstance(target.value, str) and target.value.startswith("="):
+                target.data_type = "s"  # Bezeichnungen wie "=E05" bleiben Text
             target.alignment = centered
             target.font = bold if cell.is_header else font
             if cell.is_header:

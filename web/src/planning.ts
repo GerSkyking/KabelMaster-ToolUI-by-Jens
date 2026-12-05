@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { kvGet, kvSet } from "./db";
 
-export interface ProjectRef { id: number; name: string; role: string }
+export interface ProjectRef { id: number; name: string; role: string; archived?: boolean }
 
 /** Eigene Projekte (für Auswahlfelder). */
 export function useProjects(): ProjectRef[] {

@@ -79,7 +79,7 @@ class XlsxExporter:
         font = Font(size=payload.header_font_size, bold=True)
         worksheet.row_dimensions[HEADER_ROW].height = px_to_points(payload.header_row_height_px)
         for col_index, column in enumerate(payload.columns, start=1):
-            cell = worksheet.cell(row=HEADER_ROW, column=col_index, value=column.name)
+            cell = worksheet.cell(row=HEADER_ROW, column=col_index, value=_mask_formula_like(column.name))
             cell.font = font
 
     def _write_rows(self, worksheet: Worksheet, payload: ExportPayload) -> None:

@@ -11,6 +11,8 @@ Protokoll
 """
 from __future__ import annotations
 
+import re
+
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -31,6 +33,14 @@ class SyncOp(BaseModel):
 
 class SyncRequest(BaseModel):
     ops: list[SyncOp] = Field(default_factory=list, max_length=5000)
+
+
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+def clean_text(value: Any) -> Any:
+    """Steuerzeichen entfernen, die in Excel-Dateien nicht vorkommen dürfen (Tab und Zeilenumbruch bleiben)."""
+    return _CONTROL.sub("", value) if isinstance(value, str) else value
 
 
 def row_out(row: Row) -> dict[str, Any]:
@@ -109,6 +119,10 @@ def apply_ops(
     for op in ops:
         result: dict[str, Any] = {"client_id": op.client_id, "id": op.id, "status": "ok", "conflicts": []}
         results.append(result)
+        if any(isinstance(v, (dict, list)) for v in op.patch.values()):
+            result.update(status="error", error="Zellen dürfen nur Text, Zahlen oder Ja/Nein enthalten.")
+            continue
+        op.patch = {f: clean_text(v) for f, v in op.patch.items()}
         unknown = [f for f in op.patch if f not in columns]
         if unknown:
             result.update(status="error", error=f"Unbekannte Spalten: {', '.join(unknown)}")

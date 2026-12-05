@@ -38,6 +38,8 @@ class User(Base):
     totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     totp_recovery: Mapped[list | None] = mapped_column(JsonType, nullable=True)
     totp_last: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))  # kein Code zweimal
+    # Sitzungen ohne Kennung (vor Einführung der Geräteliste) gelten nur, wenn sie danach ausgestellt wurden
+    sessions_valid_from: Mapped[float] = mapped_column(Float, default=0, server_default=text("0"))
 
 
 class Project(Base):
@@ -50,6 +52,7 @@ class Project(Base):
     site_address: Mapped[str] = mapped_column(String(300), default="", server_default="")  # für die Navigation
     hotel_name: Mapped[str] = mapped_column(String(200), default="", server_default="")
     hotel_address: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # abgeschlossen
     seq: Mapped[int] = mapped_column(Integer, default=0)  # Änderungs-Zähler für die Synchronisation
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -428,6 +431,8 @@ class Defect(Base):
     updated_by: Mapped[str] = mapped_column(String(150), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    # bleibende Kennung für die Fotos (die id ändert sich beim Wiederherstellen)
+    uid: Mapped[str] = mapped_column(String(32), default="", server_default="")
 
 
 class Snippet(Base):
@@ -442,12 +447,13 @@ class Snippet(Base):
 
 
 class Attachment(Base):
-    """Foto an einem Kabel oder Schrank. Zugeordnet über die Bezeichnung, damit es neue Importe überlebt."""
+    """Foto an einem Kabel, Schrank oder Mangel. Zugeordnet über die Bezeichnung bzw. Kennung, damit es neue
+    Importe und das Wiederherstellen überlebt."""
     __tablename__ = "attachments"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(Integer, index=True)
-    kind: Mapped[str] = mapped_column(String(10))  # kabel | schrank
+    kind: Mapped[str] = mapped_column(String(10))  # kabel | schrank | vorher | nachher (Mangel)
     ref: Mapped[str] = mapped_column(String(200), index=True)
     filename: Mapped[str] = mapped_column(String(80))
     caption: Mapped[str] = mapped_column(String(200), default="")
@@ -456,7 +462,7 @@ class Attachment(Base):
 
 
 class Drum(Base):
-    """Kabeltrommel: Anfangslänge, Standort; der Rest ergibt sich aus den Abzügen."""
+    """Trommel, Ring oder Restende: Anfangslänge, Standort; der Rest ergibt sich aus den Abzügen."""
     __tablename__ = "drums"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -468,6 +474,9 @@ class Drum(Base):
     note: Mapped[str] = mapped_column(String(500), default="")
     created_by: Mapped[str] = mapped_column(String(150), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    kind: Mapped[str] = mapped_column(String(10), default="trommel", server_default="trommel")  # trommel | ring | rest
+    # aufgedruckte Meterzahl am Anfang; 0 = Kabel ohne Meterzahlen ("0000")
+    start_mark: Mapped[float] = mapped_column(Float, default=0, server_default=text("0"))
 
 
 class DrumPull(Base):
@@ -480,6 +489,10 @@ class DrumPull(Base):
     length: Mapped[float] = mapped_column(Float, default=0)
     by: Mapped[str] = mapped_column(String(150), default="")
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    start_mark: Mapped[float] = mapped_column(Float, default=0, server_default=text("0"))  # Von aus dem Kabelzug
+    end_mark: Mapped[float] = mapped_column(Float, default=0, server_default=text("0"))  # Bis = aktuelle Zahl
+    # aus dem Kabelzug gebucht: je Kabel nur ein Abzug, spätere Korrekturen ersetzen ihn
+    from_cable: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class CableTest(Base):
@@ -507,3 +520,51 @@ class PushSubscription(Base):
     p256dh: Mapped[str] = mapped_column(String(200))
     auth: Mapped[str] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class UserSession(Base):
+    """Ein angemeldetes Gerät; ohne (oder mit widerrufenem) Eintrag gilt dessen Sitzung nicht mehr."""
+    __tablename__ = "user_sessions"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    user_agent: Mapped[str] = mapped_column(String(300), default="")
+    ip: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Favorite(Base):
+    """Angeheftetes Projekt oder angeheftete Liste je Benutzer."""
+    __tablename__ = "favorites"
+    __table_args__ = (UniqueConstraint("user_id", "kind", "ref_id", name="uq_favorite"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    kind: Mapped[str] = mapped_column(String(10))  # project | dataset
+    ref_id: Mapped[int] = mapped_column(Integer)
+
+
+class ProtocolTemplate(Base):
+    """Hochgeladene Excel-Vorlage für Protokolle (die Datei liegt in DATA_DIR/protokolle)."""
+    __tablename__ = "protocol_templates"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    filename: Mapped[str] = mapped_column(String(80))
+    uploaded_by: Mapped[str] = mapped_column(String(150), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ProtocolRecord(Base):
+    """Ein ausgefülltes Protokoll eines Projekts (Werte je Zelle des gewählten Blatts)."""
+    __tablename__ = "protocol_records"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(Integer, index=True)
+    template_id: Mapped[int] = mapped_column(Integer, index=True)
+    sheet: Mapped[str] = mapped_column(String(100))
+    title: Mapped[str] = mapped_column(String(200))
+    values: Mapped[Any] = mapped_column(JsonType, default=dict)
+    updated_by: Mapped[str] = mapped_column(String(150), default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

@@ -10,6 +10,7 @@ from typing import Any
 import pandas as pd
 
 from wtserver import excel_styles
+from core.export.safe_cells import as_text
 from core.io.excel_reader import (
     EmptyFileError, ExcelReader, ExcelReadError, _engine_for, _normalize_columns, source_for,
 )
@@ -156,12 +157,15 @@ def to_workbook_bytes(columns: list[str], rows: list[dict[str, Any]], name: str,
                 if c != sheet_column and c not in own
                 and any(row.get(c) is not None and str(row.get(c)).strip() != "" for row in grouped[sheet["name"]])
             ]
-            build_dataframe(own + extra, grouped[sheet["name"]]).to_excel(
-                writer, index=False, sheet_name=_sheet_title(sheet["name"], taken))
+            title = _sheet_title(sheet["name"], taken)
+            build_dataframe(own + extra, grouped[sheet["name"]]).to_excel(writer, index=False, sheet_name=title)
+            as_text(writer.sheets[title])
     return buffer.getvalue()
 
 
 def to_xlsx_bytes(columns: list[str], rows: list[dict[str, Any]], sheet: str = "Liste") -> bytes:
     buffer = BytesIO()
-    build_dataframe(columns, rows).to_excel(buffer, index=False, sheet_name=sheet[:31], engine="openpyxl")
+    with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+        build_dataframe(columns, rows).to_excel(writer, index=False, sheet_name=sheet[:31])
+        as_text(writer.sheets[sheet[:31]])
     return buffer.getvalue()

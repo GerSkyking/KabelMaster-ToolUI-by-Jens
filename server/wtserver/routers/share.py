@@ -12,6 +12,12 @@ from wtserver.sync import SyncRequest, apply_ops, row_out, rows_since
 router = APIRouter(prefix="/api/share", tags=["share"])
 
 
+def _shared_row(row) -> dict:
+    """Gelöschte Zeilen nur als Löschmarke: Gäste bekommen deren alten Inhalt nicht."""
+    out = row_out(row)
+    return {**out, "data": {}, "updated_by": ""} if row.deleted else out
+
+
 @router.get("/{token}")
 def open_share(token: str, request: Request, db: Session = Depends(get_db)) -> dict:
     link = share_from_token(db, token)
@@ -30,7 +36,7 @@ def open_share(token: str, request: Request, db: Session = Depends(get_db)) -> d
 def share_rows(token: str, since: int = 0, db: Session = Depends(get_db)) -> dict:
     link = share_from_token(db, token)
     return {"seq": link.dataset.project.seq, "columns": link.dataset.columns,
-            "rows": [row_out(r) for r in rows_since(db, link.dataset, since)]}
+            "rows": [_shared_row(r) for r in rows_since(db, link.dataset, since)]}
 
 
 @router.post("/{token}/sync")

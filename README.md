@@ -112,7 +112,7 @@ Alle Arten laufen gleichzeitig; das Login-Formular zeigt nur die aktivierten.
 | Art | Aktivierung (`.env`) | Hinweise |
 |---|---|---|
 | Lokale Benutzer | `LOCAL_LOGIN_ENABLED=true` | Argon2-Hashes, Sperre nach 8 Fehlversuchen / 5 min je IP+Name. Admin legt Benutzer unter *Verwaltung* an. |
-| LDAP / AD | `LDAP_SERVER_URI`, `LDAP_USER_BASE`, … | Dienstkonto sucht den Benutzer, danach Bind mit dessen Passwort. AD: `LDAP_USER_FILTER=(sAMAccountName={username})`. Mitglieder von `LDAP_ADMIN_GROUP_DN` werden Admin. |
+| LDAP / AD | `LDAP_SERVER_URI`, `LDAP_USER_BASE`, … | Dienstkonto sucht den Benutzer, danach Bind mit dessen Passwort. AD: `LDAP_USER_FILTER=(sAMAccountName={username})`. Mitglieder von `LDAP_ADMIN_GROUP_DN` werden Admin. Das Zertifikat wird geprüft; bei eigener Zertifizierungsstelle `LDAP_CA_FILE` setzen. |
 | OpenID Connect | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Redirect-URI beim Anbieter: `${BASE_URL}/api/auth/oidc/callback`. Optional Admin über `OIDC_ADMIN_GROUP` (Claim `OIDC_GROUPS_CLAIM`). |
 | OAuth2 (generisch) | `OAUTH2_AUTHORIZE_URL`, `OAUTH2_TOKEN_URL`, `OAUTH2_USERINFO_URL`, … | z. B. GitHub/Gitea. Redirect-URI: `${BASE_URL}/api/auth/oauth2/callback`. |
 
@@ -151,7 +151,20 @@ Administrator kann sie unter *Verwaltung* zurücksetzen. API-Keys sind davon nic
   nicht in der Excel-Vorlage).
 - **Benachrichtigungen** (*Konto*): Web Push für Erwähnungen, zugewiesene Mängel und fehlende Berichte (`REMINDER_TIME`). Braucht HTTPS;
   der Server muss die Push-Dienste der Browser-Hersteller erreichen.
+- **Kabelzug:** QR-Etikett in der App scannen (Kamera, braucht HTTPS), Display anlassen, gezogene Länge direkt von Trommel, Ring
+  oder Restende abziehen (mit Anfangs- und aktueller Meterzahl; Kabel ohne Meterzahlen bleiben bei 0000).
+- **Material:** Bedarf der noch offenen Kabel je Querschnitt gegen den Bestand auf Baustelle und im Lager (braucht die Spaltenzuordnung
+  Querschnitt und Soll-Länge der Liste).
+- **Mängel:** Foto beim Erfassen, Fotos vorher/nachher, Ausgabe als PDF oder Excel mit Fotos.
+- **Prüfprotokolle:** Die Prüfliste als Excel/PDF ausgeben. Unter *Protokolle* lädt die Verwaltung eigene `.xlsx`-Vorlagen hoch;
+  erkannt werden Kopffelder (Beschriftung mit „:“), eine Checkliste mit den Spalten *Arbeitsschritt*/*Erledigt*, der Bereich
+  *Bemerkungen* und Platzhalter wie `{{name}}`. Ein Blatt mit `{{kabel}}` ist eine Vorlage für die Prüfliste. Ausgefüllt wird nur Excel;
+  Formular-Kontrollkästchen werden zu ☒/☐.
+- **Projekt abschließen:** ausblenden, komplett als ZIP herunterladen oder Mitglieder und Bautagebuch-Stammdaten in ein neues Projekt kopieren.
+- **Angeheftet:** Projekte und Listen mit Stern oben auf *Heute*.
 - **LibreOffice:** unter *Konto* wählen, ob Tabellen als `.xlsx` oder `.ods` geladen werden (Bautagebuch bleibt `.xlsx`).
+
+Unter *Konto* stehen außerdem die **angemeldeten Geräte**; einzelne oder alle anderen lassen sich abmelden.
 
 ## Projekte, Dateien, Rechte
 
@@ -298,8 +311,16 @@ Desktop-Projekt unter `wtsync/` – Änderungen am Client in beiden Ordnern nach
   neue/entfernte Zeilen und Spalten). **Wiederherstellen** je Projekt (vorher entsteht automatisch eine „vor Wiederherstellung“-Sicherung).
   **Zweites Ziel:** unter *Sicherungen* einen Ordner (z. B. eingebundenes NAS) oder WebDAV (z. B. Nextcloud mit App-Passwort) eintragen;
   neue Sicherungen werden dorthin kopiert.
+  Auch ein **gelöschtes Projekt** lässt sich aus der Auswahl wiederherstellen (es wird unter seinem alten Kurznamen neu angelegt).
   Zeilen werden dabei über die Zeilennummer zugeordnet. Zusätzlich bleibt `pg_dump` für ein komplettes DB-Backup sinnvoll:
   `docker compose exec db pg_dump -U wtlisten wtlisten > backup.sql`.
+* **Wiederherstellungstest:** `sh deploy/restore_test.sh` (Windows: `deploy\restore_test.ps1`) startet eine Wegwerf-Datenbank und
+  einen zweiten Container, spielt die neueste Sicherung dort ein, vergleicht die Anzahlen und entfernt beide wieder. Die echten Daten
+  werden nur lesend eingebunden. Wöchentlich z. B. per cron: `0 3 * * 0 cd /pfad/zur/app && sh deploy/restore_test.sh` (unter Windows
+  über die Aufgabenplanung). Die App selbst hat bewusst keinen Zugriff auf Docker.
+* **Systemstatus (Verwaltung):** Version, verfügbares Update (`UPDATE_CHECK_URL`, leer = aus), Speicherplatz, letzte Sicherung und
+  Ergebnis des Wiederherstellungstests. Scheitert eine Sicherung oder der Test, bekommen Administratoren eine Push-Benachrichtigung
+  (vorher unter *Konto* aktivieren).
 * **Änderungsprotokoll:** jede Feldänderung (wer, wann, alt, neu) wird in `row_changes` festgehalten.
 * **Speicherort / Updates:** Alle Daten liegen im Host-Ordner `DATA_ROOT` (`.env`, Standard `./data`) mit den Unterordnern
   `postgres/` (Datenbank), `app/projects/<projekt>/files/` (Excel-Dateien), `app/backups/` und `app/logs/`. Die Konfiguration liegt in

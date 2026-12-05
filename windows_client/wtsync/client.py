@@ -98,7 +98,12 @@ class WtClient:
         columns: list[str] = data["columns"]
         rows = data["rows"]
         frame = pd.DataFrame([{c: r["data"].get(c) for c in columns} for r in rows], columns=columns)
-        frame.astype(object).where(frame.notna(), None).to_excel(excel_path, index=False)
+        with pd.ExcelWriter(excel_path, engine="openpyxl") as writer:
+            frame.astype(object).where(frame.notna(), None).to_excel(writer, index=False)
+            for row in writer.book.active.iter_rows():
+                for cell in row:
+                    if isinstance(cell.value, str) and cell.value.startswith("="):
+                        cell.data_type = "s"  # Eingaben anderer nie als Formel ausführen
         snapshot = {
             "dataset_id": dataset_id, "name": meta["name"], "seq": data["seq"], "columns": columns,
             "rows": [{"id": r["id"], "rev": r["rev"], "data": {c: r["data"].get(c) for c in columns}} for r in rows],

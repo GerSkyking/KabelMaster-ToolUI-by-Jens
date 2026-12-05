@@ -40,6 +40,8 @@ def unb64(text: str) -> bytes:
 
 
 def allowed_endpoint(url: str) -> bool:
+    if not url.isascii() or any(c <= " " or c == "\x7f" for c in url):
+        return False
     parts = urlsplit(url)
     host = (parts.hostname or "").lower()
     return parts.scheme == "https" and parts.port in (None, 443) and any(
@@ -109,7 +111,7 @@ def send(db: Session, settings: Settings, user_ids: list[int], title: str, body:
             try:
                 response = client.post(sub.endpoint, content=encrypt(payload, sub.p256dh, sub.auth),
                                        headers=_headers(sub.endpoint, private, public, settings))
-            except (httpx.HTTPError, ValueError) as exc:
+            except Exception as exc:  # noqa: BLE001 - ein defektes Abo darf die anderen nicht aufhalten
                 log.warning("Benachrichtigung nicht zugestellt: %s", exc)
                 continue
             if response.status_code in (404, 410):

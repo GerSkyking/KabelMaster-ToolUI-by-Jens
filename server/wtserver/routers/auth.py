@@ -13,14 +13,17 @@ from wtserver import audit, ldap_auth, store, totp, two_factor
 from wtserver.accounts import provision_external
 from wtserver.config import Settings, get_settings
 from wtserver.db import get_db
-from wtserver.models import User, utcnow
+from wtserver.models import User, UserSession, utcnow
 from wtserver.security import (
     COOKIE_NAME,
     create_session_token,
     current_user,
+    decode_session,
+    end_sessions,
     find_user_by_name,
     hash_password,
     sha256,
+    start_session,
     throttle,
     verify_password,
 )
@@ -67,10 +70,10 @@ def user_payload(user: User) -> dict:
     }
 
 
-def set_session_cookie(response: Response, user: User, settings: Settings) -> None:
+def set_session_cookie(response: Response, user: User, settings: Settings, session_id: str = "") -> None:
     response.set_cookie(
         COOKIE_NAME,
-        create_session_token(user, settings),
+        create_session_token(user, settings, session_id),
         max_age=settings.session_hours * 3600,
         httponly=True,
         secure=settings.cookie_secure,
@@ -150,21 +153,33 @@ def login(
     user.last_login_at = utcnow()
     audit.record(db, request, "login", user, detail={"provider": user.provider})
     db.commit()
-    set_session_cookie(response, user, settings)
+    set_session_cookie(response, user, settings, _new_device(db, request, user, settings))
     return user_payload(user)
 
 
+def _new_device(db: Session, request: Request, user: User, settings: Settings) -> str:
+    return start_session(db, user, settings, request.headers.get("user-agent", ""), audit.client_ip(request))
+
+
 @router.post("/logout")
-def logout(response: Response) -> dict:
+def logout(request: Request, response: Response, db: Session = Depends(get_db),
+           settings: Settings = Depends(get_settings)) -> dict:
+    session = decode_session(request.cookies.get(COOKIE_NAME, ""), settings)
+    entry = db.get(UserSession, session[2]) if session and session[2] else None
+    if entry is not None:
+        db.delete(entry)
+        db.commit()
     response.delete_cookie(COOKIE_NAME, path="/")
     return {"ok": True}
 
 
 @router.get("/me")
-def me(request: Request, response: Response, user: User = Depends(current_user),
+def me(request: Request, response: Response, user: User = Depends(current_user), db: Session = Depends(get_db),
        settings: Settings = Depends(get_settings)) -> dict:
     if getattr(request.state, "auth_method", "") == "session":
-        set_session_cookie(response, user, settings)  # beim App-Start immer frisch ausstellen
+        if not request.state.session_id:  # ältere Sitzung: ab jetzt in der Geräteliste
+            request.state.session_id = _new_device(db, request, user, settings)
+        set_session_cookie(response, user, settings, request.state.session_id)  # beim App-Start immer frisch ausstellen
         request.state.session_refreshed = True
     return user_payload(user)
 
@@ -183,6 +198,10 @@ def change_password(
     if len(body.new_password) < 10:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Das neue Passwort muss mindestens 10 Zeichen lang sein.")
     user.password_hash = hash_password(body.new_password)
+    if getattr(request.state, "auth_method", "") == "session":
+        end_sessions(db, user, keep=getattr(request.state, "session_id", ""))
+    else:
+        end_sessions(db, user)
     audit.record(db, request, "password_changed", user)
     db.commit()
     return {"ok": True}
@@ -243,6 +262,13 @@ def totp_disable(body: CodeBody, request: Request, user: User = Depends(current_
 
 # ---- OpenID Connect / OAuth2 ----
 
+def _group_names(claim: object) -> list[str]:
+    """Gruppen aus dem Token als Liste, damit nur ganze Namen zählen (kein Teilstring-Treffer)."""
+    if isinstance(claim, str):
+        return [claim]
+    return [str(g) for g in claim] if isinstance(claim, (list, tuple)) else []
+
+
 def _client(name: str, settings: Settings):
     register_oauth_clients(settings)
     enabled = settings.oidc_enabled if name == "oidc" else settings.oauth2_enabled
@@ -269,7 +295,7 @@ async def external_callback(
         token = await client.authorize_access_token(request)
         if provider == "oidc":
             info = token.get("userinfo") or await client.userinfo(token=token)
-            groups = info.get(settings.oidc_groups_claim) or []
+            groups = _group_names(info.get(settings.oidc_groups_claim))
             user = provision_external(
                 db, settings, "oidc", str(info["sub"]),
                 info.get("preferred_username") or info.get("email") or str(info["sub"]),
@@ -298,5 +324,5 @@ async def external_callback(
     audit.record(db, request, "login", user, detail={"provider": provider})
     db.commit()
     redirect = RedirectResponse("/", status_code=302)
-    set_session_cookie(redirect, user, settings)
+    set_session_cookie(redirect, user, settings, _new_device(db, request, user, settings))
     return redirect

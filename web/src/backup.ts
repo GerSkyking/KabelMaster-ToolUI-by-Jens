@@ -3,7 +3,7 @@
 // manuelle Download/Upload.
 import { JournalEntry, OutboxEntry, QueuedAction, getDb, notifyLocalChange, onLocalChange } from "./db";
 import { unackedJournal } from "./journal";
-import { listActions } from "./actions";
+import { listActions, validAction } from "./actions";
 import { LocalTemplate, allTemplates, importTemplates, pendingTemplates } from "./localTemplates";
 import type { DatasetState, LocalRow } from "./db";
 
@@ -98,7 +98,7 @@ export async function restoreSnapshot(input: unknown): Promise<RestoreReport> {
   }
   const have = new Set((await listActions()).map((a) => `${a.type}|${JSON.stringify(a.payload)}`));
   for (const a of s.actions) {
-    if (have.has(`${a.type}|${JSON.stringify(a.payload)}`)) continue;
+    if (!validAction(a) || have.has(`${a.type}|${JSON.stringify(a.payload)}`)) continue;
     await db.add("actions", { dsKey: a.dsKey, type: a.type, title: a.title, payload: a.payload, ts: a.ts, status: "pending", attempts: 0 });
     rep.actions++;
   }

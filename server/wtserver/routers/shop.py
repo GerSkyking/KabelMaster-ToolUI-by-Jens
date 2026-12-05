@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from core.export.safe_cells import as_text
 from wtserver import audit
 from wtserver.config import Settings, get_settings
 from wtserver.db import get_db
@@ -367,6 +368,7 @@ def export(
         ws.append([names.get(r.project_id, ""), r.title, r.article_no, r.qty, r.unit,
                    "prüfen" if r.kind == "pruefen" else "mitbringen", r.requested_by, fmt(r.created_at),
                    r.packed_by, fmt(r.packed_at), r.done_by, fmt(r.done_at), r.note])
+    as_text(ws)
     buf = io.BytesIO()
     wb.save(buf)
     return Response(buf.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

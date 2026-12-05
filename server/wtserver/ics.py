@@ -9,6 +9,7 @@ import ipaddress
 import re
 import socket
 import urllib.error
+import time
 import urllib.request
 from datetime import date, datetime, timedelta
 from urllib.parse import urlsplit
@@ -24,7 +25,7 @@ class FeedError(Exception):
 
 def _blocked(address: str) -> bool:
     ip = ipaddress.ip_address(address)
-    return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified
+    return not ip.is_global or ip.is_multicast or ip.is_reserved
 
 
 def check_url(url: str, allow_private: bool) -> str:
@@ -44,7 +45,7 @@ def check_url(url: str, allow_private: bool) -> str:
     return url
 
 
-def fetch(url: str, allow_private: bool = False, timeout: float = 8.0) -> str:
+def fetch(url: str, allow_private: bool = False, timeout: float = 8.0, deadline_s: float = 20.0) -> str:
     class Redirects(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, req, fp, code, msg, headers, newurl):
             check_url(newurl, allow_private)  # auch Weiterleitungen prüfen
@@ -54,7 +55,17 @@ def fetch(url: str, allow_private: bool = False, timeout: float = 8.0) -> str:
     opener = urllib.request.build_opener(Redirects)
     try:
         with opener.open(urllib.request.Request(url, headers={"User-Agent": "KabelMaster-Kalender"}), timeout=timeout) as resp:
-            data = resp.read(MAX_BYTES + 1)
+            # stückweise lesen: ein tröpfelnder Server darf den Abruf nicht beliebig lange offen halten
+            end, chunks, size = time.monotonic() + deadline_s, [], 0
+            while size <= MAX_BYTES:
+                chunk = resp.read1(65536)
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                size += len(chunk)
+                if time.monotonic() > end:
+                    raise FeedError("Der Kalender-Server antwortet zu langsam.")
+            data = b"".join(chunks)
     except FeedError:
         raise
     except urllib.error.HTTPError as e:
@@ -70,13 +81,13 @@ def fetch(url: str, allow_private: bool = False, timeout: float = 8.0) -> str:
 
 
 def _unfold(text: str) -> list[str]:
-    lines: list[str] = []
+    parts: list[list[str]] = []
     for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
-        if line[:1] in (" ", "\t") and lines:
-            lines[-1] += line[1:]
+        if line[:1] in (" ", "\t") and parts:
+            parts[-1].append(line[1:])
         else:
-            lines.append(line)
-    return lines
+            parts.append([line])
+    return ["".join(p) for p in parts]
 
 
 def _unescape(value: str) -> str:
@@ -108,7 +119,7 @@ def _expand(start: date, rule: dict[str, str], exdates: set[date], lo: date, hi:
     interval = max(1, int(rule.get("INTERVAL", "1") or 1))
     count = int(rule["COUNT"]) if rule.get("COUNT", "").isdigit() else None
     until = (_parse_date(rule["UNTIL"]) or (None,))[0] if "UNTIL" in rule else None
-    days = [d[-2:] for d in rule.get("BYDAY", "").split(",") if d[-2:] in _WEEKDAYS]
+    days = list(dict.fromkeys(d[-2:] for d in rule.get("BYDAY", "").split(",") if d[-2:] in _WEEKDAYS))
     out: list[date] = []
     produced = 0
     for step in range(0, 20000):
@@ -149,20 +160,27 @@ def _nth(start: date, freq: str, n: int) -> date | None:
         return None
 
 
+MAX_EVENTS = 5000
+MAX_PARSE_SECONDS = 5.0
+
+
 def parse(text: str, lo: date, hi: date) -> list[dict]:
     """Termine im Zeitraum [lo, hi] als {title, start, end, time, all_day}; Datumsangaben JJJJ-MM-TT, Ende einschließlich."""
     events: list[dict] = []
     block: list[str] | None = None
+    end = time.monotonic() + MAX_PARSE_SECONDS
     for line in _unfold(text):
         if line.upper() == "BEGIN:VEVENT":
             block = []
         elif line.upper() == "END:VEVENT" and block is not None:
             events.extend(_event(block, lo, hi))
             block = None
+            if len(events) >= MAX_EVENTS * 4 or time.monotonic() > end:
+                raise FeedError("Der Kalender ist zu umfangreich.")
         elif block is not None:
             block.append(line)
     events.sort(key=lambda e: (e["start"], e["time"], e["title"]))
-    return events[:5000]
+    return events[:MAX_EVENTS]
 
 
 def _event(lines: list[str], lo: date, hi: date) -> list[dict]:

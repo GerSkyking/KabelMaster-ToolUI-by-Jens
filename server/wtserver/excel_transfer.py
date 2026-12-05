@@ -20,6 +20,7 @@ from openpyxl import load_workbook
 from openpyxl.cell.cell import MergedCell
 from openpyxl.utils import column_index_from_string, get_column_letter
 
+from core.io.zip_limits import ZipTooLargeError, check_zip
 from core.io.ods_reader import OdsError, is_ods, ods_to_workbook
 
 MAX_LIST = 200  # so viele Einzelfälle werden höchstens aufgelistet
@@ -49,6 +50,10 @@ def _empty(value: Any) -> bool:
 
 
 def _open(data: bytes, *, values: bool, read_only: bool):
+    try:
+        check_zip(BytesIO(data))
+    except ZipTooLargeError as exc:
+        raise ExcelToolError(str(exc)) from exc
     if is_ods(data):
         if not values:  # Zieldatei: nicht still Formeln und Formate verlieren
             raise ExcelToolError("Als Zieldatei geht .ods nicht, weil dabei Formeln und Formate verloren gingen. "

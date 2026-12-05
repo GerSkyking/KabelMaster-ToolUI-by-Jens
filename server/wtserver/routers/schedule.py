@@ -2,6 +2,7 @@
 (iCal-Link, z. B. Urlaubskalender), die der Server abruft und zwischenspeichert."""
 from __future__ import annotations
 
+import logging
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -16,6 +17,7 @@ from wtserver.models import CalendarFeed, ScheduleEvent, User, utcnow
 from wtserver.scope import check_scope, member_project_ids, project_names, valid_day
 from wtserver.security import current_user
 
+log = logging.getLogger("wtserver.schedule")
 router = APIRouter(prefix="/api/schedule", tags=["schedule"])
 
 COLORS = "^(blue|green|red|orange|purple|gray)$"
@@ -74,6 +76,9 @@ def _refresh(feed: CalendarFeed, settings: Settings) -> None:
         feed.error = ""
     except ics.FeedError as e:
         feed.error = str(e)[:300]
+    except Exception:  # noqa: BLE001 - eine kaputte Datei darf nicht den ganzen Kalender lahmlegen
+        log.warning("Kalender %s nicht lesbar", feed.id, exc_info=True)
+        feed.error = "Der Kalender konnte nicht gelesen werden."
     feed.fetched_at = utcnow()
 
 

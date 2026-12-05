@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import ssl
 from dataclasses import dataclass
 from typing import Callable
 
@@ -43,8 +44,10 @@ def _first(value: object) -> str:
 
 
 def default_connection(settings: Settings, user_dn: str | None, password: str | None) -> Connection:
-    server = Server(settings.ldap_server_uri, get_info=ALL, tls=Tls() if settings.ldap_start_tls else None,
-                    connect_timeout=8)
+    encrypted = settings.ldap_start_tls or settings.ldap_server_uri.lower().startswith("ldaps:")
+    tls = Tls(validate=ssl.CERT_REQUIRED if settings.ldap_tls_verify else ssl.CERT_NONE,
+              ca_certs_file=settings.ldap_ca_file or None) if encrypted else None
+    server = Server(settings.ldap_server_uri, get_info=ALL, tls=tls, connect_timeout=8)
     connection = Connection(server, user=user_dn, password=password, raise_exceptions=False, receive_timeout=15)
     if settings.ldap_start_tls:
         connection.start_tls()

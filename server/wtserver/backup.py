@@ -19,23 +19,27 @@ from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from wtserver import backup_target, daily_reminders
+from core.io.zip_limits import MAX_EXPANDED_BYTES, ZipTooLargeError, check_zip
+from wtserver import alerts, backup_target, daily_reminders
 from wtserver.config import Settings
 from wtserver.excel_styles import STYLE_KEY
 from wtserver.models import (Attachment, Backup, CableTest, Dataset, Defect, DiaryConfig, DiaryPhoto, DiaryReport, Drum,
-                             DrumPull, Note, Project, ProjectMember, Row, RowChange, Snippet, Template, User, utcnow)
+                             DrumPull, Note, Project, ProjectMember, ProtocolRecord, ProtocolTemplate, Row, RowChange,
+                             Snippet, Template, User, utcnow)
+from wtserver.security import find_user_by_name
 
 log = logging.getLogger("wtserver.backup")
 FORMAT_VERSION = 1
 MAX_DIFF_ITEMS = 1000
 DIARY_TEMPLATE = "bautagebuch_vorlage.xlsx"  # in DATA_DIR und im Archiv
+PROTOCOL_DIR = "protokolle"  # Protokoll-Vorlagen, in DATA_DIR und im Archiv
 
 # Spalten der einfachen Projekttabellen, wie sie gesichert werden
 _PLACES = ("site_address", "hotel_name", "hotel_address")
-_DEFECT = ("title", "description", "place", "assignee", "status", "due", "created_by", "updated_by")
+_DEFECT = ("title", "description", "place", "assignee", "status", "due", "created_by", "updated_by", "uid")
 _ATTACHMENT = ("kind", "ref", "filename", "caption", "created_by")
-_DRUM = ("label", "cable_type", "length", "location", "note", "created_by")
-_PULL = ("cable_no", "length", "by")
+_DRUM = ("label", "cable_type", "length", "location", "note", "created_by", "kind", "start_mark")
+_PULL = ("cable_no", "length", "by", "start_mark", "end_mark", "from_cable")
 _TEST = ("cable_no", "result", "note", "tested_by", "tested_on", "created_by")
 
 
@@ -74,7 +78,18 @@ def _extras_snapshot(db: Session, project_id: int) -> dict[str, Any]:
         for d in _of(db, Drum, project_id)]
     return {"defects": [_values(d, _DEFECT) for d in _of(db, Defect, project_id)], "drums": drums,
             "tests": [_values(t, _TEST) for t in _of(db, CableTest, project_id)],
-            "attachments": [_values(a, _ATTACHMENT) for a in _of(db, Attachment, project_id)]}
+            "attachments": [_values(a, _ATTACHMENT) for a in _of(db, Attachment, project_id)],
+            "protocols": _protocol_snapshot(db, project_id)}
+
+
+def _protocol_snapshot(db: Session, project_id: int) -> list[dict[str, Any]]:
+    result = []
+    for record in _of(db, ProtocolRecord, project_id):
+        template = db.get(ProtocolTemplate, record.template_id)
+        if template is not None:
+            result.append({"template": template.filename, "template_name": template.name, "sheet": record.sheet,
+                           "title": record.title, "values": record.values, "by": record.updated_by})
+    return result
 
 
 def snapshot(db: Session, project_ids: list[int] | None = None) -> dict[str, Any]:
@@ -93,7 +108,7 @@ def snapshot(db: Session, project_ids: list[int] | None = None) -> dict[str, Any
                              "settings": dataset.settings,
                              "rows": [{"idx": r.idx, "data": r.data} for r in rows]})
         projects.append({"slug": project.slug, "name": project.name, "description": project.description,
-                         "places": _values(project, _PLACES),
+                         "places": _values(project, _PLACES), "archived": bool(project.archived),
                          "members": [{"username": u, "role": r} for u, r in members], "datasets": datasets,
                          "notes": [{"title": n.title, "body": n.body, "by": n.updated_by} for n in project.notes],
                          "diary": _diary_snapshot(db, project.id), "extras": _extras_snapshot(db, project.id)})
@@ -101,7 +116,10 @@ def snapshot(db: Session, project_ids: list[int] | None = None) -> dict[str, Any
                  for t in db.scalars(select(Template).order_by(Template.id))] if project_ids is None else []
     snippets = [{"owner": s.owner_name, "text": s.text, "shared": s.shared}
                 for s in db.scalars(select(Snippet).order_by(Snippet.id))] if project_ids is None else []
-    return {"projects": projects, "templates": templates, "snippets": snippets}
+    protocol_templates = [{"name": t.name, "file": t.filename, "by": t.uploaded_by}
+                          for t in db.scalars(select(ProtocolTemplate).order_by(ProtocolTemplate.id))]
+    return {"projects": projects, "templates": templates, "snippets": snippets,
+            "protocol_templates": protocol_templates}
 
 
 def summarize(data: dict[str, Any]) -> dict[str, Any]:
@@ -131,6 +149,10 @@ def create_backup(db: Session, settings: Settings, kind: str, actor: str, includ
         if (settings.data_dir / DIARY_TEMPLATE).is_file():  # immer: klein und sonst nirgends vorhanden
             archive.write(settings.data_dir / DIARY_TEMPLATE, DIARY_TEMPLATE)
         archive.writestr("data.json", json.dumps(data, ensure_ascii=False))
+        for item in data["protocol_templates"]:  # wie die Bautagebuch-Vorlage immer dabei
+            source = settings.data_dir / PROTOCOL_DIR / item["file"]
+            if source.is_file():
+                archive.write(source, f"{PROTOCOL_DIR}/{item['file']}")
         if include_files:
             for project in data["projects"]:
                 folder = settings.projects_dir / project["slug"] / "files"
@@ -174,11 +196,19 @@ def backup_path(settings: Settings, backup: Backup) -> Path:
     return path
 
 
+MAX_BACKUP_BYTES = 8 * 1024 * 1024 * 1024  # großzügig: Sicherungen mit Fotos und Dateien werden groß
+
+
 def load_archive(path: Path) -> dict[str, Any]:
     try:
+        check_zip(path, MAX_BACKUP_BYTES)
         with ZipFile(path) as archive:
+            if any(archive.getinfo(n).file_size > MAX_EXPANDED_BYTES for n in ("manifest.json", "data.json")):
+                raise ZipTooLargeError("Die Sicherung ist entpackt zu groß.")
             manifest = json.loads(archive.read("manifest.json"))
             data = json.loads(archive.read("data.json"))
+    except ZipTooLargeError as exc:
+        raise BackupError(str(exc)) from exc
     except (BadZipFile, KeyError, json.JSONDecodeError) as exc:
         raise BackupError("Keine gültige Sicherungsdatei.") from exc
     if manifest.get("format") != FORMAT_VERSION or "projects" not in data:
@@ -413,7 +443,8 @@ def _restore_extras(db: Session, settings: Settings, project: Project, saved: di
 
     def missing(model, fields: tuple[str, ...], items: list[dict], keys: tuple[str, ...]) -> list[dict]:
         have = {tuple(getattr(x, k) for k in keys) for x in _of(db, model, project.id)}
-        return [{f: i.get(f) for f in fields} for i in items if tuple(i.get(k) for k in keys) not in have]
+        # ältere Sicherungen kennen neue Felder nicht: dann gilt deren Standardwert
+        return [{f: i[f] for f in fields if f in i} for i in items if tuple(i.get(k) for k in keys) not in have]
 
     for values in missing(Defect, _DEFECT, saved.get("defects", []), ("title", "place", "description")):
         db.add(Defect(project_id=project.id, **values))
@@ -423,10 +454,10 @@ def _restore_extras(db: Session, settings: Settings, project: Project, saved: di
     for item in saved.get("drums", []):
         if item["label"] in have_drums:
             continue
-        drum = Drum(project_id=project.id, **{f: item.get(f) for f in _DRUM})
+        drum = Drum(project_id=project.id, **{f: item[f] for f in _DRUM if f in item})
         db.add(drum)
         db.flush()
-        db.add_all(DrumPull(drum_id=drum.id, at=datetime.fromisoformat(p["at"]), **{f: p.get(f) for f in _PULL})
+        db.add_all(DrumPull(drum_id=drum.id, at=datetime.fromisoformat(p["at"]), **{f: p[f] for f in _PULL if f in p})
                    for p in item["pulls"])
     fresh = missing(Attachment, _ATTACHMENT, saved.get("attachments", []), ("filename",))
     if not fresh or archive_path is None:
@@ -440,6 +471,56 @@ def _restore_extras(db: Session, settings: Settings, project: Project, saved: di
                 folder.mkdir(parents=True, exist_ok=True)
                 (folder / values["filename"]).write_bytes(archive.read(member))
                 db.add(Attachment(project_id=project.id, **values))
+
+
+def _restore_protocols(db: Session, settings: Settings, project: Project, saved: dict[str, Any] | None,
+                       archive_path: Path | None) -> None:
+    """Fehlende ausgefüllte Protokolle zurückholen, samt ihrer Vorlage, falls es sie nicht mehr gibt."""
+    items = (saved or {}).get("protocols") or []
+    if not items:
+        return
+    have = {(r.title, r.sheet) for r in _of(db, ProtocolRecord, project.id)}
+    for item in items:
+        if (item["title"], item["sheet"]) in have:
+            continue
+        filename = item["template"]
+        if not re.fullmatch(r"[0-9a-f]+\.xlsx", filename):
+            continue
+        template = db.scalar(select(ProtocolTemplate).where(ProtocolTemplate.filename == filename))
+        if template is None:
+            target = settings.data_dir / PROTOCOL_DIR / filename
+            if not target.is_file():
+                if archive_path is None:
+                    continue
+                with ZipFile(archive_path) as archive:
+                    if f"{PROTOCOL_DIR}/{filename}" not in archive.namelist():
+                        continue
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(archive.read(f"{PROTOCOL_DIR}/{filename}"))
+            template = ProtocolTemplate(name=item["template_name"], filename=filename, uploaded_by=item["by"])
+            db.add(template)
+            db.flush()
+        db.add(ProtocolRecord(project_id=project.id, template_id=template.id, sheet=item["sheet"],
+                              title=item["title"], values=item["values"], updated_by=item["by"]))
+
+
+def _recreate_project(db: Session, saved: dict[str, Any], actor: str) -> Project:
+    """Ein gelöschtes Projekt unter seinem alten Kurznamen neu anlegen - mit den Mitgliedern, die es noch gibt."""
+    project = Project(slug=saved["slug"], name=saved["name"], description=saved.get("description", ""),
+                      archived=bool(saved.get("archived")))
+    roles: dict[int, str] = {}
+    for member in saved.get("members", []):
+        user = find_user_by_name(db, member["username"])
+        if user is not None:
+            roles[user.id] = member["role"]
+    restorer = find_user_by_name(db, actor)
+    if restorer is not None and "owner" not in roles.values():
+        roles[restorer.id] = "owner"
+    project.members = [ProjectMember(user_id=uid, role=role) for uid, role in roles.items()]
+    db.add(project)
+    db.commit()
+    db.refresh(project)
+    return project
 
 
 def restore_diary_template(settings: Settings, archive_path: Path, overwrite: bool = False) -> bool:
@@ -463,9 +544,13 @@ def restore_project(db: Session, settings: Settings, data: dict[str, Any], slug:
     if saved is None:
         raise BackupError("Projekt ist in dieser Sicherung nicht enthalten.")
     project = db.scalar(select(Project).where(Project.slug == slug))
-    if project is None:
-        raise BackupError("Das Projekt existiert nicht mehr; bitte zuerst ein Projekt mit diesem Namen anlegen.")
-    create_backup(db, settings, "pre-restore", actor, project_ids=[project.id])
+    created = project is None
+    if created:  # gelöscht: unter demselben Kurznamen neu anlegen, damit Dateien und Fotos wieder passen
+        if not re.fullmatch(r"[a-z0-9-]{1,80}", slug):
+            raise BackupError("Ungültiger Kurzname in der Sicherung.")
+        project = _recreate_project(db, saved, actor)
+    else:
+        create_backup(db, settings, "pre-restore", actor, project_ids=[project.id])
     project = db.scalar(select(Project).where(Project.id == project.id).with_for_update())
     seq = project.seq + 1
     restored = 0
@@ -496,10 +581,11 @@ def restore_project(db: Session, settings: Settings, data: dict[str, Any], slug:
                     target.write_bytes(archive.read(name))
     _restore_diary(db, settings, project, saved.get("diary"), archive_path)
     _restore_extras(db, settings, project, saved.get("extras"), archive_path)
+    _restore_protocols(db, settings, project, saved.get("extras"), archive_path)
     if archive_path is not None:
         restore_diary_template(settings, archive_path)
     db.commit()
-    return {"project": slug, "rows": restored}
+    return {"project": slug, "rows": restored, "created": created}
 
 
 def current_snapshot(db: Session) -> dict[str, Any]:
@@ -534,8 +620,14 @@ class BackupScheduler(threading.Thread):
                     if due_for_auto(db, self._settings, datetime.now().astimezone()):
                         create_backup(db, self._settings, "auto", "system")
                         prune(db, self._settings)
-            except Exception:  # noqa: BLE001 - der Zeitplan darf nie den Server beenden
+            except Exception as exc:  # noqa: BLE001 - der Zeitplan darf nie den Server beenden
                 log.exception("Automatische Sicherung fehlgeschlagen")
+                alerts.backup_failed(self._factory, self._settings, str(exc))
+            try:
+                with self._factory() as db:
+                    alerts.check(db, self._settings)
+            except Exception:  # noqa: BLE001
+                log.exception("Prüfung der Sicherungen fehlgeschlagen")
             try:
                 with self._factory() as db:
                     daily_reminders.run(db, self._settings)

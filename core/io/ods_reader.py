@@ -177,12 +177,16 @@ def ods_to_workbook(source: bytes | str | Path) -> Workbook:
         row_number = 1
         for row in _rows(table):
             row_repeat = int(row.get(_q("table", "number-rows-repeated"), "1"))
+            if row_repeat < 1:
+                raise OdsError("Ungültige OpenDocument-Datei.")
             filled: list[tuple[int, int, Any, tuple[str, str] | None]] = []
             column = 1
             for cell in row:
                 if cell.tag not in (_q("table", "table-cell"), _q("table", "covered-table-cell")):
                     continue
                 repeat = int(cell.get(_q("table", "number-columns-repeated"), "1"))
+                if repeat < 1:
+                    raise OdsError("Ungültige OpenDocument-Datei.")
                 value = None if cell.tag == _q("table", "covered-table-cell") else _value(cell)
                 if value is not None:
                     name = cell.get(_q("table", "style-name")) or next(

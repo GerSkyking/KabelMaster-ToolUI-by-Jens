@@ -4,19 +4,23 @@ from __future__ import annotations
 import re
 import secrets
 import shutil
+import tempfile
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from wtserver import audit, directory, tabular
+from wtserver import audit, directory, project_package, tabular
 from wtserver.config import Settings, get_settings
 from wtserver.db import get_db
 from wtserver.models import (Attachment, BoardNote, CableTest, CalendarFeed, Dataset, Defect, DiaryConfig, DiaryPhoto,
-                             DiaryReport, Drum, DrumPull, Project, ProjectMember, ScheduleEvent, ShopRequest, User, WorkLog,
+                             DiaryReport, Drum, DrumPull, Favorite, Project, ProjectMember, ProtocolRecord, ScheduleEvent, ShopRequest, User,
+                             WorkLog,
                              purge_datasets)
 from wtserver.security import PROJECT_RANK, SITE_MANAGER_ROLES, current_user, find_user_by_name, get_project, project_role
 
@@ -34,6 +38,10 @@ class PlacesIn(BaseModel):
     site_address: str = Field(default="", max_length=300)
     hotel_name: str = Field(default="", max_length=200)
     hotel_address: str = Field(default="", max_length=300)
+
+
+class ArchiveIn(BaseModel):
+    archived: bool
 
 
 class MemberIn(BaseModel):
@@ -80,6 +88,7 @@ def project_out(db: Session, user: User, project: Project) -> dict:
         "site_address": project.site_address or "",
         "hotel_name": project.hotel_name or "",
         "hotel_address": project.hotel_address or "",
+        "archived": bool(project.archived),
         "role": project_role(db, user, project),
         "seq": project.seq,
         "created_at": project.created_at,
@@ -143,6 +152,58 @@ def update_project(
     return project_out(db, user, project)
 
 
+@router.post("/{project_id}/archive")
+def archive_project(project_id: int, body: ArchiveIn, request: Request, user: User = Depends(current_user),
+                    db: Session = Depends(get_db)) -> dict:
+    """Abschließen blendet das Projekt aus Projektliste und „Heute“ aus; nichts wird gelöscht."""
+    project = get_project(db, user, project_id, "owner")
+    project.archived = body.archived
+    audit.record(db, request, "project_archived" if body.archived else "project_reopened", user, f"project:{project.id}")
+    db.commit()
+    return project_out(db, user, project)
+
+
+@router.post("/{project_id}/copy", status_code=201)
+def copy_project(project_id: int, body: ProjectIn, request: Request, user: User = Depends(current_user),
+                 db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    """Neues Projekt mit denselben Mitgliedern und Bautagebuch-Stammdaten - ohne Listen, Dateien und Einträge."""
+    source = get_project(db, user, project_id, "owner")
+    roles = {m.user_id: m.role for m in source.members}
+    roles[user.id] = "owner"
+    project = Project(slug=_slug(db, settings, body.name), name=body.name.strip(), description=body.description,
+                      created_by=user.id, members=[ProjectMember(user_id=u, role=r) for u, r in roles.items()])
+    db.add(project)
+    db.flush()
+    config = db.get(DiaryConfig, source.id)
+    if config is not None:
+        db.add(DiaryConfig(project_id=project.id, order_no=config.order_no, site1=config.site1, site2=config.site2,
+                           default_hours=config.default_hours, persons=config.persons,
+                           weather_place=config.weather_place, reminder=config.reminder, skipped_days=[]))
+    project_dir(settings, project)
+    audit.record(db, request, "project_copied", user, f"project:{project.id}", {"from": source.id})
+    db.commit()
+    return project_out(db, user, project)
+
+
+@router.get("/{project_id}/package")
+def download_package(project_id: int, request: Request, user: User = Depends(current_user),
+                     db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> FileResponse:
+    """Alles aus dem Projekt als ZIP (nur Besitzer: enthält Bautagebuch und Tagesberichte)."""
+    project = get_project(db, user, project_id, "owner")
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".zip") as handle:
+        target = Path(handle.name)
+    try:
+        project_package.build(db, settings, user, project, target)
+    except Exception:
+        target.unlink(missing_ok=True)
+        raise
+    audit.record(db, request, "project_downloaded", user, f"project:{project.id}")
+    db.commit()
+    name = quote(f"{project.slug}.zip")
+    return FileResponse(target, media_type="application/zip", background=BackgroundTask(target.unlink, missing_ok=True),
+                        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{name}"})
+
+
 @router.delete("/{project_id}", status_code=204, response_model=None)
 def delete_project(
     project_id: int, request: Request,
@@ -156,8 +217,10 @@ def delete_project(
     db.execute(delete(DiaryPhoto).where(DiaryPhoto.report_id.in_(reports)))
     db.execute(delete(DrumPull).where(DrumPull.drum_id.in_(select(Drum.id).where(Drum.project_id == project.id))))
     for model in (ShopRequest, BoardNote, WorkLog, ScheduleEvent, CalendarFeed, DiaryReport, DiaryConfig, Defect,
-                  Attachment, Drum, CableTest):
+                  Attachment, Drum, CableTest, ProtocolRecord):
         db.execute(delete(model).where(model.project_id == project.id))
+    db.execute(delete(Favorite).where(Favorite.kind == "project", Favorite.ref_id == project.id))
+    db.execute(delete(Favorite).where(Favorite.kind == "dataset", Favorite.ref_id.in_([d.id for d in project.datasets])))
     db.delete(project)
     db.commit()
 

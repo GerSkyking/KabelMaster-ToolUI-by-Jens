@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from wtserver import audit, two_factor
 from wtserver.db import get_db
 from wtserver.models import ApiKey, AuditLog, User, utcnow
-from wtserver.security import current_user, hash_password, new_api_key, require_admin, username_taken
+from wtserver.security import current_user, end_sessions, hash_password, new_api_key, require_admin, username_taken
 
 router = APIRouter(prefix="/api", tags=["account"])
 
@@ -86,6 +86,11 @@ def lookup_users(q: str, user: User = Depends(current_user), db: Session = Depen
 
 # ---- Admin ----
 
+def _app_login_only(request: Request) -> None:
+    if getattr(request.state, "auth_method", "") != "session":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Benutzer lassen sich nur nach Anmeldung in der App ändern.")
+
+
 @router.get("/admin/users")
 def admin_list_users(_: User = Depends(require_admin), db: Session = Depends(get_db)) -> list[dict]:
     return [{"id": u.id, "username": u.username, "email": u.email, "display_name": u.display_name,
@@ -97,6 +102,7 @@ def admin_list_users(_: User = Depends(require_admin), db: Session = Depends(get
 def admin_create_user(
     body: UserIn, request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)
 ) -> dict:
+    _app_login_only(request)
     if username_taken(db, body.username):
         raise HTTPException(status.HTTP_409_CONFLICT, "Benutzername bereits vergeben.")
     user = User(username=body.username.strip(), email=body.email, display_name=body.display_name, role=body.role,
@@ -113,6 +119,7 @@ def admin_update_user(
     user_id: int, body: UserPatch, request: Request,
     admin: User = Depends(require_admin), db: Session = Depends(get_db),
 ) -> dict:
+    _app_login_only(request)
     user = db.get(User, user_id)
     if user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Benutzer nicht gefunden.")
@@ -126,6 +133,7 @@ def admin_update_user(
         if user.provider != "local":
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "Passwort wird beim externen Anbieter verwaltet.")
         user.password_hash = hash_password(body.password)
+        end_sessions(db, user, keep=getattr(request.state, "session_id", "") if user.id == admin.id else "")
     if body.reset_totp:
         two_factor.reset(user)
     audit.record(db, request, "user_updated", admin, f"user:{user.id}",

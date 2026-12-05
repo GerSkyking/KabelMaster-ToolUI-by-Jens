@@ -49,7 +49,7 @@ export interface JournalEntry {
   acked: 0 | 1;
 }
 
-export type ActionType = "resolve_conflict" | "undo_batch" | "revert_change" | "mark_run" | "worklog_create";
+export type ActionType = "resolve_conflict" | "undo_batch" | "revert_change" | "mark_run" | "worklog_create" | "cable_pull";
 /** Aktionen, die nur der Server ausführen kann (Konflikt entscheiden, Rückgängig, KMK-Lauf abhaken, offline geschriebener
  * Tagesbericht): dauerhaft vorgemerkt. */
 export interface QueuedAction {

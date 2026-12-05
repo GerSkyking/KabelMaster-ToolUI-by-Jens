@@ -16,7 +16,8 @@ const SECTIONS: Section[] = [
   { key: "uebersicht", label: "Übersicht", path: "" },
   { key: "listen", label: "Listen", path: "/listen" },
   { key: "pruefungen", label: "Prüfungen", path: "/pruefungen", feature: "cables" },
-  { key: "trommeln", label: "Trommeln", path: "/trommeln", feature: "cables" },
+  { key: "protokolle", label: "Protokolle", path: "/protokolle", feature: "protocols" },
+  { key: "trommeln", label: "Material", path: "/trommeln", feature: "cables" },
   { key: "kabel", label: "Fotos & QR", path: "/kabel", feature: "cables" },
   { key: "maengel", label: "Mängel", path: "/maengel", feature: "defects" },
   { key: "dateien", label: "Dateien", path: "/dateien" },
@@ -72,7 +73,7 @@ export function ProjectBar({ projectId, active }: { projectId: number; active: s
         <span aria-hidden="true">/</span>
         <select aria-label="Projekt wechseln" value={projectId} onChange={(e) => switchTo(e.target.value)}>
           {!projects.some((p) => p.id === projectId) && <option value={projectId}>Projekt</option>}
-          {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          {projects.filter((p) => !p.archived || p.id === projectId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       </div>
       <nav className="subnav project-nav" aria-label="Projektbereiche" ref={nav}>

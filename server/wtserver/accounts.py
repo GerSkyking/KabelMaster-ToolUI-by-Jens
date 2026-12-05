@@ -7,7 +7,7 @@ import re
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from wtserver.config import Settings
+from wtserver.config import Settings, is_placeholder
 from wtserver.models import User, utcnow
 from wtserver.security import hash_password
 
@@ -33,6 +33,9 @@ def ensure_bootstrap_admin(db: Session, settings: Settings) -> None:
         return
     if not settings.admin_password:
         log.warning("Kein Administrator vorhanden und ADMIN_PASSWORD nicht gesetzt - Anmeldung als Admin nicht möglich.")
+        return
+    if settings.environment == "production" and is_placeholder(settings.admin_password):
+        log.error("ADMIN_PASSWORD ist noch der Platzhalter aus .env.example - es wird kein Administrator angelegt.")
         return
     db.add(
         User(

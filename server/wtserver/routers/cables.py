@@ -1,4 +1,5 @@
-"""Rund ums Kabel: suchen nach Nummer (auch per QR-Code), Prüfliste, Kabeltrommeln und Fotos an Kabel oder Schrank."""
+"""Rund ums Kabel: suchen nach Nummer (auch per QR-Code), Prüfliste, Trommeln/Ringe/Restenden mit Materialübersicht
+und Fotos an Kabel oder Schrank."""
 from __future__ import annotations
 
 import re
@@ -166,6 +167,8 @@ class DrumIn(BaseModel):
     length: float = Field(ge=0, le=100_000)
     location: str = Field(default="baustelle", pattern="^(baustelle|lager|leer)$")
     note: str = Field(default="", max_length=500)
+    kind: str = Field(default="trommel", pattern="^(trommel|ring|rest)$")
+    start_mark: float = Field(default=0, ge=0, le=10_000_000)  # 0 = Kabel ohne Meterzahlen
 
 
 class PullIn(BaseModel):
@@ -173,12 +176,25 @@ class PullIn(BaseModel):
     length: float = Field(gt=0, le=100_000)
 
 
+class CablePullIn(BaseModel):
+    """Buchung aus dem Kabelzug. Ohne Trommel oder mit Länge 0 wird die frühere Buchung des Kabels entfernt."""
+    cable_no: str = Field(min_length=1, max_length=200)
+    drum_id: int | None = None
+    length: float = Field(default=0, ge=0, le=100_000)
+    start: float = Field(default=0, ge=0, le=10_000_000)
+    end: float = Field(default=0, ge=0, le=10_000_000)
+
+
 def _drum_out(db: Session, d: Drum) -> dict[str, Any]:
     pulls = list(db.scalars(select(DrumPull).where(DrumPull.drum_id == d.id).order_by(DrumPull.id.desc())))
     used = round(sum(p.length for p in pulls), 2)
+    # aktuelle Meterzahl: das "Bis" des letzten Abzugs aus dem Kabelzug; ohne Meterzahlen bleibt sie 0 ("0000")
+    current = next((p.end_mark for p in pulls if p.end_mark), d.start_mark) if d.start_mark else 0.0
     return {"id": d.id, "label": d.label, "cable_type": d.cable_type, "length": d.length, "location": d.location,
-            "note": d.note, "used": used, "rest": round(d.length - used, 2),
-            "pulls": [{"id": p.id, "cable_no": p.cable_no, "length": p.length, "by": p.by, "at": p.at} for p in pulls]}
+            "note": d.note, "kind": d.kind, "start_mark": d.start_mark, "current_mark": current,
+            "used": used, "rest": round(d.length - used, 2),
+            "pulls": [{"id": p.id, "cable_no": p.cable_no, "length": p.length, "by": p.by, "at": p.at,
+                       "start_mark": p.start_mark, "end_mark": p.end_mark, "from_cable": p.from_cable} for p in pulls]}
 
 
 def _drum(db: Session, user: User, project_id: int, drum_id: int) -> Drum:
@@ -200,7 +216,7 @@ def _unique_label(db: Session, project_id: int, label: str, own: int | None = No
     label = label.strip()
     other = db.scalar(select(Drum.id).where(Drum.project_id == project_id, func.lower(Drum.label) == label.lower()))
     if other is not None and other != own:
-        raise HTTPException(409, f"Die Trommel „{label}“ gibt es schon.")
+        raise HTTPException(409, f"„{label}“ gibt es schon.")
     return label
 
 
@@ -256,6 +272,81 @@ def delete_pull(project_id: int, drum_id: int, pull_id: int, user: User = Depend
     db.delete(pull)
     db.commit()
     return _drum_out(db, drum)
+
+
+@router.post("/{project_id}/cable-pull")
+def book_cable(project_id: int, body: CablePullIn, user: User = Depends(current_user),
+               db: Session = Depends(get_db)) -> dict:
+    """Je Kabel genau eine Buchung: Korrekturen im Kabelzug ersetzen sie (auch beim Wechsel der Trommel)."""
+    get_project(db, user, project_id, "editor")
+    number = body.cable_no.strip()
+    drum = _drum(db, user, project_id, body.drum_id) if body.drum_id is not None else None
+    own = select(Drum.id).where(Drum.project_id == project_id)
+    for pull in db.scalars(select(DrumPull).where(DrumPull.drum_id.in_(own), DrumPull.from_cable.is_(True))):
+        if pull.cable_no.casefold() == number.casefold():
+            db.delete(pull)
+    if drum is not None and body.length > 0:
+        db.add(DrumPull(drum_id=drum.id, cable_no=number, length=body.length, start_mark=body.start,
+                        end_mark=body.end, from_cable=True, by=user.display_name or user.username, at=utcnow()))
+    db.commit()
+    return {"drum": _drum_out(db, drum) if drum else None}
+
+
+def _norm_type(text: str) -> str:
+    return re.sub(r"\s+", "", text.lower().replace("×", "x").replace(",", "."))
+
+
+def type_matches(cable_type: str, section: str) -> bool:
+    """Passt der Kabeltyp einer Trommel zum Querschnitt? "3x1,5" steckt in "NYY 3x1,5", aber nicht in "13x1,5"."""
+    wanted = _norm_type(section)
+    return bool(wanted) and re.search(rf"(?<![\d.]){re.escape(wanted)}(?![\d]|\.\d)", _norm_type(cable_type)) is not None
+
+
+def _number(value: Any) -> float:
+    try:
+        return float(_plain(value).lower().removesuffix("m").strip().replace(",", ".") or 0)
+    except ValueError:
+        return 0.0
+
+
+def material_needs(project: Project, db: Session) -> tuple[dict[str, dict[str, float]], list[str]]:
+    """Offene Kabel (noch nicht gezogen) je Querschnitt: Anzahl und Soll-Meter. Dazu die Listen ohne Zuordnung."""
+    needs: dict[str, dict[str, float]] = {}
+    unmapped: list[str] = []
+    for dataset in project.datasets:
+        mapping = dataset.settings.get("mapping") or {}
+        section, target = mapping.get("cross_section"), mapping.get("target_length")
+        if section not in dataset.columns or target not in dataset.columns:
+            unmapped.append(dataset.name)
+            continue
+        pulled = mapping.get("pulled_length")
+        shortest = dataset.settings.get("min_length", 2) if dataset.settings.get("ignore_short") else 0
+        for row in db.scalars(select(Row).where(Row.dataset_id == dataset.id, Row.deleted.is_(False))):
+            meters = _number(row.data.get(target))
+            if meters <= 0 or meters < shortest or (pulled and _number(row.data.get(pulled)) > 0):
+                continue
+            entry = needs.setdefault(_plain(row.data.get(section)) or "ohne Angabe", {"cables": 0, "meters": 0.0})
+            entry["cables"] += 1
+            entry["meters"] += meters
+    return needs, unmapped
+
+
+@router.get("/{project_id}/material")
+def material(project_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    """Benötigte Meter je Querschnitt gegen den Bestand (Trommeln, Ringe, Restenden auf Baustelle und im Lager)."""
+    project = get_project(db, user, project_id)
+    needs, unmapped = material_needs(project, db)
+    stock = [_drum_out(db, d) for d in db.scalars(select(Drum).where(Drum.project_id == project.id,
+                                                                       Drum.location != "leer"))]
+    rows = []
+    for section, need in sorted(needs.items(), key=lambda item: _norm_type(item[0])):
+        fitting = [d for d in stock if type_matches(d["cable_type"], section)]
+        on_site = sum(max(d["rest"], 0) for d in fitting if d["location"] == "baustelle")
+        stored = sum(max(d["rest"], 0) for d in fitting if d["location"] == "lager")
+        rows.append({"section": section, "cables": int(need["cables"]), "needed": round(need["meters"], 2),
+                     "on_site": round(on_site, 2), "stored": round(stored, 2),
+                     "missing": round(max(need["meters"] - on_site - stored, 0), 2)})
+    return {"rows": rows, "unmapped": unmapped}
 
 
 # ---- Fotos an Kabel oder Schrank ----

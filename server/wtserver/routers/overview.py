@@ -16,6 +16,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from core.export.safe_cells import as_text
 from core.cable.cable_analysis import CableColumns, analyze, parse_number
 from core.cable.forecast import ROUTE_CABINET, ROUTE_MODES, ForecastResult, SectionForecast, forecast
 from core.cable.report import daily_report_text, day_totals
@@ -208,6 +209,7 @@ def _sheet(ws, header: list[str], rows: list[list[Any]], total_rows: set[int] | 
         if total_rows and i in total_rows:
             for cell in ws[i + 2]:
                 cell.font, cell.fill = _HEAD_FONT, _TOTAL_FILL
+    as_text(ws)
     ws.freeze_panes = "A2"
     ws.auto_filter.ref = ws.dimensions
     for index, name in enumerate(header):

@@ -17,6 +17,7 @@ from pathlib import Path
 import pandas as pd
 
 from core.io import ods_reader
+from core.io.zip_limits import check_zip
 from core.models.loaded_document import LoadedDocument
 
 XLS_MAX_ROWS = 65536
@@ -94,7 +95,11 @@ def _normalize_columns(raw_columns: list) -> list[str]:
 
 def source_for(path: Path):
     """Was pandas öffnen soll: die Datei selbst, bei .ods die im Speicher übertragene .xlsx."""
-    return ods_reader.as_xlsx(path) if path.suffix.lower() == ".ods" else path
+    if path.suffix.lower() == ".ods":
+        check_zip(path)
+        return ods_reader.as_xlsx(path)
+    check_zip(path)
+    return path
 
 
 class ExcelReader:

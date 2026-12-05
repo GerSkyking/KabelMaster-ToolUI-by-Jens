@@ -24,7 +24,7 @@
 }
 /* Bleibt in Hell und Dunkel gleich: Papier und Tabellenblatt sehen aus wie das Dokument, Zettel und Termine behalten ihre Farbe */
 :root {
-  --on-color: #fff; --danger-bg: #c9001a; --brand-gradient: linear-gradient(145deg, #3a9bff, #0058c8);
+  --on-color: #fff; --danger-bg: #c9001a; --star: #e0a100; --brand-gradient: linear-gradient(145deg, #3a9bff, #0058c8);
   --warn-bg: rgba(255, 159, 10, 0.16); --error-bg: rgba(255, 69, 58, 0.14);
   --paper: #fff; --paper-ink: #000; --sheet-ink: #111; --sheet-muted: #555; --sheet-line: #d4d4d4; --sheet-head: #f3f3f3; --sheet-stripe: #f0f0f0;
   --print-desk: #8a8a90; --scroll-thumb: rgba(128, 128, 136, 0.55); --grip: rgba(128, 128, 136, 0.45);
@@ -762,3 +762,21 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
 .head-search:hover { background: var(--hover); color: var(--text); }
 .welcome { margin-bottom: var(--s4); border: 2px solid var(--accent); }
 ul.recovery { columns: 2; list-style: none; padding: 0; }
+
+/* QR-Scanner (Kamera) */
+.scanner { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; background: var(--backdrop); padding: var(--s3); }
+.scanner-box { display: flex; flex-direction: column; gap: var(--s3); width: min(100%, 460px); background: var(--panel); padding: var(--s3); border-radius: var(--radius-s); }
+.scanner video { width: 100%; max-height: 65dvh; background: var(--paper-ink); border-radius: var(--radius-s); }
+
+/* Trommelwahl im Kabelzug */
+.drum-pick { margin: var(--s2) 0; }
+.drum-pick > label { display: flex; flex-direction: column; gap: 4px; }
+.drum-pick select { width: 100%; }
+.drum-pick button.link.active { font-weight: 700; }
+
+/* Mängelfotos und Favoriten */
+.defect-photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--s3); margin-top: var(--s2); }
+.defect-photos h4 { margin: 0 0 4px; }
+.defect-photos .photo-grid { margin: 0 0 var(--s2); }
+button.star { background: none; border: 0; padding: 2px 6px; font-size: 1.25rem; line-height: 1; color: var(--muted); }
+button.star[aria-pressed="true"] { color: var(--star); }

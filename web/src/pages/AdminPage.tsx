@@ -3,6 +3,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import { SystemStatus } from "../components/SystemStatus";
 import { BackupsPanel } from "./BackupsPanel";
 
 interface AdminUser { id: number; username: string; email: string; provider: string; role: string; is_active: boolean; last_login_at: string | null; totp?: boolean }
@@ -49,6 +50,7 @@ export function AdminPage() {
     <div>
       <h1>Verwaltung</h1>
       {error && <p className="error">{error}</p>}
+      <SystemStatus />
       <section className="card">
         <h2>Benutzer</h2>
         <div className="table-wrap">

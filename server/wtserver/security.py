@@ -10,12 +10,12 @@ import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 from fastapi import Depends, HTTPException, Request, status
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from wtserver.config import Settings, get_settings
 from wtserver.db import get_db
-from wtserver.models import ApiKey, Dataset, Project, ProjectMember, ShareLink, User, utcnow
+from wtserver.models import ApiKey, Dataset, Project, ProjectMember, ShareLink, User, UserSession, utcnow
 
 COOKIE_NAME = "wt_session"
 API_KEY_PREFIX = "wtk_"
@@ -45,21 +45,23 @@ def sha256(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
 
 
-def create_session_token(user: User, settings: Settings) -> str:
+def create_session_token(user: User, settings: Settings, session_id: str = "") -> str:
     now = datetime.now(timezone.utc)
     payload = {"sub": str(user.id), "iat": now, "exp": now + timedelta(hours=settings.session_hours)}
+    if session_id:
+        payload["sid"] = session_id
     return jwt.encode(payload, settings.secret_key, algorithm="HS256")
 
 
 def decode_session_token(token: str, settings: Settings) -> int | None:
-    return (decode_session(token, settings) or (None, 0))[0]
+    return (decode_session(token, settings) or (None, 0, ""))[0]
 
 
-def decode_session(token: str, settings: Settings) -> tuple[int, float] | None:
-    """(Benutzer-ID, Ausstellungszeitpunkt als Unix-Zeit) oder None, wenn ungültig/abgelaufen."""
+def decode_session(token: str, settings: Settings) -> tuple[int, float, str] | None:
+    """(Benutzer-ID, Ausstellungszeitpunkt, Gerätekennung) oder None, wenn ungültig/abgelaufen."""
     try:
         payload = jwt.decode(token, settings.secret_key, algorithms=["HS256"])
-        return int(payload["sub"]), float(payload.get("iat") or 0)
+        return int(payload["sub"]), float(payload.get("iat") or 0), str(payload.get("sid") or "")
     except (jwt.PyJWTError, KeyError, ValueError, TypeError):
         return None
 
@@ -117,6 +119,36 @@ def _user_from_api_key(db: Session, plain: str) -> User | None:
     return key.user if key.user.is_active else None
 
 
+def start_session(db: Session, user: User, settings: Settings, user_agent: str, ip: str) -> str:
+    """Neues Gerät merken (und abgelaufene Einträge des Benutzers aufräumen)."""
+    limit = utcnow() - timedelta(hours=settings.session_hours)
+    for old in db.scalars(select(UserSession).where(UserSession.user_id == user.id)):
+        if _as_aware(old.last_seen) < limit:
+            db.delete(old)
+    session_id = secrets.token_hex(16)
+    db.add(UserSession(id=session_id, user_id=user.id, user_agent=user_agent[:300], ip=ip[:64]))
+    db.commit()
+    return session_id
+
+
+def end_sessions(db: Session, user: User, keep: str = "") -> None:
+    """Alle Anmeldungen des Benutzers beenden (außer ``keep``), auch solche von vor der Geräteliste."""
+    db.execute(delete(UserSession).where(UserSession.user_id == user.id, UserSession.id != keep))
+    user.sessions_valid_from = time.time()
+
+
+def _session_valid(db: Session, user: User, issued: float, session_id: str) -> bool:
+    if not session_id:  # Sitzung von vor der Geräteliste: gilt, bis "andere abmelden" gewählt wird
+        return issued >= (user.sessions_valid_from or 0)
+    entry = db.get(UserSession, session_id)
+    if entry is None or entry.user_id != user.id:
+        return False
+    if utcnow() - _as_aware(entry.last_seen) > timedelta(minutes=10):
+        entry.last_seen = utcnow()
+        db.commit()
+    return True
+
+
 def current_user(
     request: Request, db: Session = Depends(get_db), settings: Settings = Depends(get_settings)
 ) -> User:
@@ -135,8 +167,11 @@ def current_user(
         token = bearer or request.cookies.get(COOKIE_NAME, "")
         session = decode_session(token, settings) if token else None
         user = db.get(User, session[0]) if session else None
+        if user is not None and not _session_valid(db, user, session[1], session[2]):
+            user = None
         request.state.auth_method = "session"
         request.state.session_iat = session[1] if session else 0
+        request.state.session_id = session[2] if session else ""
     if user is None or not user.is_active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Nicht angemeldet.")
     request.state.user = user
@@ -187,8 +222,8 @@ def share_from_token(db: Session, token: str) -> ShareLink:
 class LoginThrottle:
     """Einfacher Schutz gegen Passwort-Raten: zu viele Fehlversuche sperren (IP, Benutzername) kurz."""
 
-    def __init__(self, max_failures: int = 8, window_s: int = 300) -> None:
-        self.max_failures, self.window_s = max_failures, window_s
+    def __init__(self, max_failures: int = 8, window_s: int = 300, max_per_user: int = 40) -> None:
+        self.max_failures, self.window_s, self.max_per_user = max_failures, window_s, max_per_user
         self._failures: dict[tuple[str, str], list[float]] = {}
 
     def _recent(self, key: tuple[str, str]) -> list[float]:
@@ -198,10 +233,13 @@ class LoginThrottle:
         return recent
 
     def blocked(self, ip: str, username: str) -> bool:
-        return len(self._recent((ip, username.lower()))) >= self.max_failures
+        # zusätzlich je Konto, damit wechselnde Adressen das Raten nicht freigeben
+        return (len(self._recent((ip, username.lower()))) >= self.max_failures
+                or len(self._recent(("", username.lower()))) >= self.max_per_user)
 
     def fail(self, ip: str, username: str) -> None:
-        self._recent((ip, username.lower())).append(time.monotonic())
+        for key in {(ip, username.lower()), ("", username.lower())}:
+            self._recent(key).append(time.monotonic())
 
     def reset(self, ip: str, username: str) -> None:
         self._failures.pop((ip, username.lower()), None)

@@ -1,6 +1,7 @@
 import { ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { ApiError, OfflineError, api, onUnauthorized } from "./api";
-import { kvGet, kvSet } from "./db";
+import { getDb, kvGet, kvSet } from "./db";
+import { disablePush } from "./push";
 import { setTemplateUser } from "./localTemplates";
 
 export interface User {
@@ -52,6 +53,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (alive && cached) setConfig(cached);
       }
       try {
+        if (await kvGet<boolean>("logoutPending")) {
+          // offline abgemeldet: jetzt auch die Sitzung auf dem Server beenden
+          await api("/api/auth/logout", { method: "POST", quiet401: true });
+          await kvSet("logoutPending", false);
+        }
         const me = await api<User>("/api/auth/me", { quiet401: true });
         void kvSet("user", me);
         if (alive) {
@@ -80,6 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const me = await api<User & { totp_required?: boolean }>("/api/auth/login", { method: "POST", body: { username, password, code }, quiet401: true });
       if (me.totp_required) return false;
+      void kvSet("logoutPending", false);
       void kvSet("user", me);
       setUser(me);
       setOffline(false);
@@ -93,10 +100,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    // nicht abgeglichene Änderungen bleiben erhalten, nur die Anmeldung wird vergessen
+    await (await getDb()).delete("kv", "user");
+    await Promise.race([disablePush().catch(() => {}), new Promise((done) => setTimeout(done, 3000))]);
     try {
       await api("/api/auth/logout", { method: "POST", quiet401: true });
+      await kvSet("logoutPending", false);
     } catch {
-      /* offline: Cookie läuft von selbst ab */
+      await kvSet("logoutPending", true);
     }
     setUser(null);
     setStatus("out");

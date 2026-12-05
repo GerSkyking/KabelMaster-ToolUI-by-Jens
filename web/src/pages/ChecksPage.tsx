@@ -1,7 +1,8 @@
 // Prüfliste: Kabel nur über ihre Nummer eintragen und das Ergebnis abhaken.
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, errorText } from "../api";
+import { api, download, errorText } from "../api";
+import { Menu } from "../components/Menu";
 import { confirmDialog, promptDialog } from "../dialog";
 import { deDay, useProjects } from "../planning";
 
@@ -32,6 +33,11 @@ export function ChecksPage() {
   const act = async (fn: () => Promise<unknown>) => {
     try { await fn(); await load(); } catch (e) { setError(errorText(e)); }
   };
+  // Vorlagen mit einer {{kabel}}-Zeile eignen sich für das Prüfprotokoll
+  const [templates, setTemplates] = useState<{ id: number; name: string; sheets: { kind: string }[] }[]>([]);
+  useEffect(() => void api<typeof templates>("/api/protocols/templates")
+    .then((list) => setTemplates(list.filter((t) => t.sheets.some((s) => s.kind === "liste")))).catch(() => undefined), []);
+  const protocol = (query: string, extension: string) => act(() => download(`/api/protocols/${projectId}/tests-export?${query}`, `Pruefprotokoll.${extension}`));
 
   const add = (e: FormEvent) => {
     e.preventDefault();
@@ -76,6 +82,15 @@ export function ChecksPage() {
         </form>
       )}
       <section className="card">
+        {!!rows?.length && (
+          <div className="row-buttons">
+            <Menu label="Protokoll ausgeben" align="start">
+              {templates.map((t) => <button type="button" key={t.id} className="menu-item" onClick={() => void protocol(`template_id=${t.id}`, "xlsx")}>{t.name}<small>eigene Vorlage (Excel)</small></button>)}
+              <button type="button" className="menu-item" onClick={() => void protocol("format=pdf", "pdf")}>PDF<small>einfaches Protokoll</small></button>
+              <button type="button" className="menu-item" onClick={() => void protocol("format=xlsx", "xlsx")}>Excel<small>einfaches Protokoll</small></button>
+            </Menu>
+          </div>
+        )}
         <div className="tabs">
           {(["alle", "offen", "ok", "fehler"] as Filter[]).map((f) => (
             <button key={f} type="button" className={filter === f ? "active" : ""} onClick={() => setFilter(f)}>

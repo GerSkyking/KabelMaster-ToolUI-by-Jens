@@ -3,6 +3,19 @@ export interface Release { version: string; date: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.2.0",
+    date: "2026-12-05",
+    items: [
+      "Protokolle: eigene Excel-Vorlagen hochladen, je Projekt ausfüllen und herunterladen.",
+      "Trommeln, Ringe und Restenden mit Anfangs- und aktuellem Meterstand aus dem Kabelzug; QR-/Barcode mit der Kamera scannen.",
+      "Favoriten, angemeldete Geräte abmelden, Mängel mit Fotos und Export.",
+      "Projekte abschließen, kopieren und als Paket herunterladen.",
+      "Systemstatus für Administratoren, Wiederherstellungstest in eigenen Wegwerf-Containern, gelöschte Projekte zurückholen.",
+      "Sicherheit: Anmeldung, Sitzungen, Datei-Uploads, Exporte, externe Kalender und die Offline-Daten wurden gehärtet. Ein neues Passwort meldet andere Geräte ab.",
+      "Beim Update beachten: Platzhalter aus .env.example werden im Betrieb nicht mehr angenommen. LDAP-Zertifikate werden geprüft (eigene Stelle: LDAP_CA_FILE).",
+    ],
+  },
+  {
     version: "1.1.0",
     date: "2026-12-04",
     items: [

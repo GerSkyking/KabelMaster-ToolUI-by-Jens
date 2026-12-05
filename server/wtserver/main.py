@@ -20,7 +20,7 @@ from wtserver.logging_setup import request_id_var, setup_logging
 from wtserver.version import VERSION
 from wtserver import backup
 from wtserver.security import session_needs_refresh
-from wtserver.routers import account, auth, backups, board, cables, conflicts, datasets, defects, diary, edition, exceltools, history, home, notes, overview, projects, schedule, share, shop, templates, tools, translate, worklog
+from wtserver.routers import account, auth, backups, board, cables, conflicts, datasets, defects, diary, edition, exceltools, history, home, notes, overview, projects, protocols, schedule, share, shop, system, templates, tools, translate, worklog
 
 log = logging.getLogger("wtserver")
 settings = get_settings()
@@ -73,7 +73,7 @@ async def request_middleware(request: Request, call_next):
                                    "ms": elapsed, "user": user.username if user else "-"})
     # Gleitende Sitzung: wer die App benutzt, bleibt angemeldet (Cookie wird höchstens stündlich neu ausgestellt)
     if response.status_code < 400 and session_needs_refresh(request) and not getattr(request.state, "session_refreshed", False):
-        auth.set_session_cookie(response, request.state.user, settings)
+        auth.set_session_cookie(response, request.state.user, settings, getattr(request.state, "session_id", ""))
     response.headers["X-Request-ID"] = request_id
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
@@ -86,8 +86,8 @@ async def request_middleware(request: Request, call_next):
     return response
 
 
-_CORE_ROUTERS = (auth, projects, datasets, exceltools, history, notes, conflicts, tools, templates, overview, share, account, edition, home)
-_FULL_ONLY_ROUTERS = (translate, backups, shop, board, worklog, diary, schedule, defects, cables)  # fehlen in der abgespeckten Ausgabe (EDITION=light)
+_CORE_ROUTERS = (auth, projects, datasets, exceltools, history, notes, conflicts, tools, templates, overview, share, account, edition, home, system)
+_FULL_ONLY_ROUTERS = (translate, backups, shop, board, worklog, diary, schedule, defects, cables, protocols)  # fehlen in der abgespeckten Ausgabe (EDITION=light)
 for module in _CORE_ROUTERS + (() if settings.edition.strip().lower() == "light" else _FULL_ONLY_ROUTERS):
     app.include_router(module.router)
 

@@ -236,7 +236,9 @@ export function importTemplates(list: LocalTemplate[]): number {
   const have = allTemplates();
   const add = list.filter((t) => t && t.name && t.tab_id && t.pending !== "delete"
     && !have.some((h) => h.tab_id === t.tab_id && h.name === t.name && h.ownerId === t.ownerId))
-    .map((t) => (have.some((h) => h.id === t.id) ? { ...t, id: newId(Date.now()) } : t));
+    // Abgleich-Angaben aus der Datei nicht übernehmen: sie würden sonst Vorlagen auf dem Server ändern oder löschen
+    .map(({ serverId: _s, pending: _p, pendingBy: _b, ver: _v, error: _e, ...t }) =>
+      (have.some((h) => h.id === t.id) ? { ...t, id: newId(Date.now()) } : t));
   if (add.length) write([...have, ...add]);
   return add.length;
 }

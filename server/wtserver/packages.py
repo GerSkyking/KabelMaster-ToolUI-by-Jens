@@ -28,7 +28,7 @@ class Package:
 
 
 PACKAGES: tuple[Package, ...] = (
-    Package("cable", "Kabelzug", "Kabel eintragen, Fortschritt und Prognose – komplett offline.", "1.0.0", "full"),
+    Package("cable", "Kabelzug", "Kabel eintragen, Fortschritt und Prognose – komplett offline.", "1.1.0", "full"),
     Package("search", "Einzelsuche", "Liste durchsuchen; „Exakter Treffer“, Res/ResMS-Trennung. Vorschau sowie Excel/PDF im Gerät.", "1.3.0", "full"),
     Package("batch", "Stapelsuche", "Mehrere Begriffe auf einmal, Treffer je Begriff. Vorschau sowie Excel/PDF (ZIP) im Gerät.", "1.3.0", "full"),
     Package("highlight", "Farbmarkierung", "Treffer farbig markieren; Vorschau sowie Excel/PDF im Gerät.", "1.1.0", "full"),

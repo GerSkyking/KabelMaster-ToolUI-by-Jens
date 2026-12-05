@@ -39,6 +39,7 @@ const CablePage = lazyPage(() => import("./pages/CablePage"), "CablePage");
 const ChecksPage = lazyPage(() => import("./pages/ChecksPage"), "ChecksPage");
 const DefectsPage = lazyPage(() => import("./pages/DefectsPage"), "DefectsPage");
 const DrumsPage = lazyPage(() => import("./pages/DrumsPage"), "DrumsPage");
+const ProtocolsPage = lazyPage(() => import("./pages/ProtocolsPage"), "ProtocolsPage");
 const ExcelToolsPage = lazyPage(() => import("./pages/ExcelToolsPage"), "ExcelToolsPage");
 const SchedulePage = lazyPage(() => import("./pages/SchedulePage"), "SchedulePage");
 const ShopPage = lazyPage(() => import("./pages/ShopPage"), "ShopPage");
@@ -217,6 +218,7 @@ export function App() {
         <Route path="maengel" element={<Guarded feature="defects"><DefectsPage /></Guarded>} />
         <Route path="pruefungen" element={<Guarded feature="cables"><ChecksPage /></Guarded>} />
         <Route path="trommeln" element={<Guarded feature="cables"><DrumsPage /></Guarded>} />
+        <Route path="protokolle" element={<Guarded feature="protocols"><ProtocolsPage /></Guarded>} />
         <Route path="kabel" element={<Guarded feature="cables"><CablePage /></Guarded>} />
         <Route path="shop" element={<Guarded feature="shop"><ShopPage /></Guarded>} />
         <Route path="schedule" element={<Guarded feature="schedule"><SchedulePage /></Guarded>} />

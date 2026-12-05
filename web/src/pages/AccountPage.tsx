@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { FormatCard, PushCard, TwoFactorCard } from "../components/AccountExtras";
+import { DevicesCard } from "../components/Devices";
 import { APP_VERSION } from "../changelog";
 import { confirmDialog } from "../dialog";
 import { FormEvent, useEffect, useState } from "react";
@@ -58,6 +59,7 @@ export function AccountPage() {
       <PushCard />
       <FormatCard />
 
+      <DevicesCard />
       <section className="card">
         <h2>API-Keys (Windows-App / Skripte)</h2>
         <p className="muted">Ein Key gibt dieselben Rechte wie dein Konto. Senden als Header <code>X-API-Key</code>. Der Schlüssel wird nur einmal angezeigt.</p>

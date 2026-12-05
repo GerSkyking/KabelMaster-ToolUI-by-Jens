@@ -1,8 +1,11 @@
 // Kabel oder Schrank nachschlagen (auch per QR-Code): Angaben aus den Listen, Fotos, QR-Etiketten drucken.
 import { FormEvent, useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, errorText, saveBlob } from "../api";
 import { Photos } from "../components/Photos";
+import { ScanButton } from "../components/QrScanner";
+import { notify } from "../dialog";
+import { parseScan } from "../scan";
 import { pdfBlob } from "../pdf";
 import { useProjects } from "../planning";
 import { CableKind, cableUrl, qrLabelPdf, qrSvg } from "../qr";
@@ -97,6 +100,13 @@ export function CablePage() {
     setParams({ ...(nextKind === "schrank" ? { art: "schrank" } : {}), ...(no ? { no } : {}) });
   };
   const submit = (e: FormEvent) => { e.preventDefault(); open(kind, text.trim()); };
+  const navigate = useNavigate();
+  const scan = (value: string) => {
+    const found = parseScan(value);
+    if (!found) return void notify("Dieser QR-Code gehört nicht zu einem Kabel oder Schrank.");
+    if (found.projectId === null || found.projectId === projectId) return open(found.projectId === null ? kind : found.kind, found.number);
+    navigate(`/projects/${found.projectId}/kabel?${new URLSearchParams({ ...(found.kind === "schrank" ? { art: "schrank" } : {}), no: found.number })}`);
+  };
 
   return (
     <div>
@@ -110,6 +120,7 @@ export function CablePage() {
           <input type="search" className="wide" maxLength={200} aria-label={kind === "kabel" ? "Kabelnummer" : "Schrank"}
             placeholder={kind === "kabel" ? "Kabelnummer" : "Schrankbezeichnung"} value={text} onChange={(e) => setText(e.target.value)} />
           <button className="primary">Öffnen</button>
+          <ScanButton onCode={scan} />
         </div>
         {kind === "schrank" && cabinets.length > 0 && (
           <div className="stat-line">{cabinets.map((c) => <button type="button" key={c} className="link" onClick={() => open("schrank", c)}>{c}</button>)}</div>

@@ -60,6 +60,7 @@ services:
       DATA_DIR: /data
     volumes:
       - ${DATA_ROOT:-./data}/app:/data
+      - ${DATA_ROOT:-./data}/restoretest:/data/restoretest:ro
     ports:
       - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8000}:8000"
     logging:
@@ -67,6 +68,44 @@ services:
       options:
         max-size: "10m"
         max-file: "5"
+
+  # Wiederherstellungstest (README „Sicherungen“): eigene, flüchtige Datenbank und ein Wegwerf-Container.
+  # Starten mit deploy/restore_test.sh bzw. .ps1 - danach sind beide Container wieder weg.
+  restoretest-db:
+    profiles: ["restoretest"]
+    image: postgres:16-alpine
+    restart: "no"
+    environment:
+      POSTGRES_DB: restoretest
+      POSTGRES_USER: restoretest
+      POSTGRES_PASSWORD: restoretest   # nur im internen Netz und nur während des Tests erreichbar
+      PGDATA: /tmp/pgdata
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U restoretest -d restoretest"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  restoretest:
+    profiles: ["restoretest"]
+    image: ${APP_IMAGE:-ghcr.io/gerskyking/kabelmaster-toolui-by-jens:latest}
+    restart: "no"
+    user: root   # darf das Ergebnis in den Ordner schreiben, den die App liest
+    depends_on:
+      restoretest-db:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql+psycopg://restoretest:restoretest@restoretest-db:5432/restoretest
+      DATA_DIR: /tmp/restore-data
+      LOG_TO_FILE: "false"
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["cd /srv/server && alembic upgrade head && python -m wtserver.restore_test --backups /backups --result /result"]
+    volumes:
+      - ${DATA_ROOT:-./data}/app/backups:/backups:ro
+      - ${DATA_ROOT:-./data}/restoretest:/result
 
   proxy:
     profiles: ["proxy"]

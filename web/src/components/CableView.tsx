@@ -5,10 +5,14 @@ import {
   parseNumber, percent, plausibility, rowState, sectionLabel, shortDate, RowState,
 } from "../cable";
 import type { LocalRow } from "../db";
+import { KIND_LABEL, markText, suggestDrums, useDrums } from "../drums";
 import { ColorMode, cellColors, hasColors, styleOf, useDark } from "../excelColors";
+import { parseScan } from "../scan";
 import { Backend } from "../sync";
 import { useDataset } from "../useDataset";
+import { useWakeLock, wakeLockSupported } from "../wakeLock";
 import { Menu } from "./Menu";
+import { ScanButton } from "./QrScanner";
 import { SectionFilter } from "./SectionFilter";
 import { ROUTE_KEY, ROUTE_LABEL, TableLayoutPanel, useTableLayout } from "./TableLayout";
 
@@ -123,6 +127,26 @@ export function CableView({ backend, actions, exportItems }: { backend: Backend;
   const [dateText, setDateText] = useState("");
   const dirty = useRef(false);
   const [autoNote, setAutoNote] = useState("");
+  const [awake, setAwake] = useWakeLock();
+  // Trommeln gibt es nur in Projektlisten (nicht über Freigabelinks oder bei Dateien vom Gerät)
+  const projectId = backend.share || backend.local || !state?.canEdit ? undefined : state.projectId;
+  const { drums, book } = useDrums(projectId);
+  const drumKey = `cable-drum:${backend.key}`;
+  const [drumId, setDrumId] = useState<number | null>(() => { try { return Number(localStorage.getItem(drumKey)) || null; } catch { return null; } });
+  const drum = drums.find((d) => d.id === drumId) ?? null;
+  const chooseDrum = (id: number | null) => {
+    setDrumId(id);
+    try { localStorage.setItem(drumKey, id ? String(id) : ""); } catch { /* Speicher gesperrt */ }
+  };
+
+  /** Gezogene Länge auf die gewählte Trommel buchen; ohne Länge die Buchung des Kabels entfernen. */
+  const bookDrum = useCallback((cable: string, length: number | null, start: unknown, end: unknown) => {
+    if (!cable || !drums.length) return;
+    const meters = Math.max(length ?? 0, 0);
+    if (meters > 0 && !drum) return;
+    void book({ cable_no: cable, drum_id: meters > 0 ? drum!.id : null, length: meters, start: Math.max(parseNumber(start) ?? 0, 0), end: Math.max(parseNumber(end) ?? 0, 0) })
+      .catch(() => void notify(`Der Abzug für ${cable} konnte nicht gebucht werden.`));
+  }, [drums, drum, book]);
 
   // Noch nie zugeordnet: Spalten anhand der Überschriften vorbelegen (nur Zuordnung, keine Daten)
   const unmapped = !!state && canEdit && !backend.share && state.settings.mapping === undefined && rows.length > 0;
@@ -378,7 +402,8 @@ export function CableView({ backend, actions, exportItems }: { backend: Backend;
       try { localStorage.setItem(endKey, endText.trim()); } catch { /* Speicher gesperrt */ }
     }
     if (Object.keys(patch).length) await ds.edit(selected.id, patch);
-  }, [selected, canEdit, complete, mapping, startText, endText, dateText, autoDate, ds]);
+    if (start in patch || end in patch || pulled in patch) bookDrum(display(selected.data[mapping.cable_id!]).trim(), length, startText, endText);
+  }, [selected, canEdit, complete, mapping, startText, endText, dateText, autoDate, ds, bookDrum]);
 
   const select = useCallback(async (id: number) => {
     await commit();
@@ -462,11 +487,17 @@ export function CableView({ backend, actions, exportItems }: { backend: Backend;
     if (Object.keys(patch).length) {
       setUndo({ id: selected.id, patch: before });
       void ds.edit(selected.id, patch);
+      bookDrum(display(selected.data[mapping.cable_id!]).trim(), 0, 0, 0);
     }
   };
   const undoReset = () => {
     if (!undo) return;
     void ds.edit(undo.id, undo.patch);
+    const row = rows.find((r) => r.id === undo.id);
+    if (row && mapping.pulled_length) {
+      const before = { ...row.data, ...undo.patch };
+      bookDrum(display(row.data[mapping.cable_id!]).trim(), parseNumber(before[mapping.pulled_length]), before[mapping.start!], before[mapping.end!]);
+    }
     setUndo(null);
   };
 
@@ -720,6 +751,40 @@ th{background:#eee}thead{display:table-header-group}tr{page-break-inside:avoid}t
                 <span className={`chip st-${rowState(selected.data, mapping, opts)}`}>{STATE_LABEL[rowState(selected.data, mapping, opts)]}</span>
               </div>
               {hasRoute && <div className="focus-route">{routeOf(selected.data, mapping) || "Keine Ziele eingetragen"}</div>}
+              {drums.length > 0 && (() => {
+                const soll = parseNumber(selected.data[mapping.target_length!]) ?? 0;
+                const done = rowState(selected.data, mapping, opts) === "done";
+                const fitting = done ? [] : suggestDrums(drums, display(selected.data[mapping.cross_section!]), soll).slice(0, 3);
+                return (
+                  <div className="drum-pick">
+                    <label>Abziehen von
+                      <select value={drum?.id ?? ""} onChange={(e) => chooseDrum(Number(e.target.value) || null)} data-skip-nav="1">
+                        <option value="">– nicht buchen –</option>
+                        {drums.filter((d) => d.location !== "leer" || d.id === drumId).map((d) => (
+                          <option key={d.id} value={d.id}>{KIND_LABEL[d.kind]} {d.label} · {d.cable_type || "ohne Typ"} · Rest {formatNumber(d.rest)} m</option>
+                        ))}
+                      </select>
+                    </label>
+                    {drum && (
+                      <div className="stat-line">
+                        <span className="chip">gesamt {formatNumber(drum.length)} m</span>
+                        <span className="chip">Anfang {markText(drum.start_mark)}</span>
+                        <span className="chip">aktuell {markText(drum.current_mark)}</span>
+                        <span className={`chip ${drum.rest < soll && !done ? "off" : "ok"}`}>Rest {formatNumber(drum.rest)} m</span>
+                        <button type="button" disabled={!canEdit} onClick={() => { dirty.current = true; setStartText(markText(drum.current_mark)); setTimeout(() => endRef.current?.focus(), 0); }}>
+                          Von = {markText(drum.current_mark)}
+                        </button>
+                      </div>
+                    )}
+                    {fitting.length > 0 && (
+                      <div className="stat-line">
+                        <span className="muted small">Passt:</span>
+                        {fitting.map((d) => <button type="button" key={d.id} className={`link${d.id === drum?.id ? " active" : ""}`} onClick={() => chooseDrum(d.id)}>{KIND_LABEL[d.kind]} {d.label} ({formatNumber(d.rest)} m)</button>)}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
               <div className="inputs">
                 <label>Von (m)
                   <input ref={startRef} inputMode="decimal" value={startText} disabled={!canEdit} placeholder="Von"
@@ -806,6 +871,19 @@ th{background:#eee}thead{display:table-header-group}tr{page-break-inside:avoid}t
                 <select value={colorMode} onChange={(e) => setColorMode(e.target.value as ColorMode)}>
                   <option value="adapted">Angepasst</option><option value="original">Original</option><option value="off">Aus</option>
                 </select>
+              </label>
+            )}
+            <ScanButton onCode={(text) => {
+              const scanned = parseScan(text);
+              if (!scanned) return void notify("Dieser QR-Code gehört nicht zu einem Kabel.");
+              const hit = rows.find((r) => display(r.data[mapping.cable_id ?? ""]).trim().toLowerCase() === scanned.number.toLowerCase());
+              if (!hit) return void notify(`${scanned.number} steht nicht in dieser Liste.`);
+              resetFilters();
+              void select(hit.id);
+            }} />
+            {wakeLockSupported() && (
+              <label className="check" title="Der Bildschirm geht nicht aus, solange der Kabelzug offen ist">
+                <input type="checkbox" checked={awake} onChange={(e) => setAwake(e.target.checked)} /> Display anlassen
               </label>
             )}
             <span className="muted">{visible.length} Zeilen</span>

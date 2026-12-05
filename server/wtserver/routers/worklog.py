@@ -169,6 +169,8 @@ def _mine(db: Session, user: User, log_id: int) -> WorkLog:
     # fremde Einträge verraten wir nicht; _out prüft mit, ob die Bauleitung ihren Eintrag für andere ändern darf
     if entry is None or (entry.user_id != user.id and not (entry.entered_by == user.id and _out(db, user, [entry])[0]["editable"])):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Eintrag nicht gefunden.")
+    if entry.project_id is not None:
+        get_project(db, user, entry.project_id)  # wer aus dem Projekt raus ist, ändert dort nichts mehr
     return entry
 
 

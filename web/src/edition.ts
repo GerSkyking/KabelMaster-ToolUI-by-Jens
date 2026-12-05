@@ -6,7 +6,7 @@ export type EditionName = "full" | "light";
 export interface Edition { edition: EditionName; features: string[] }
 
 const KEY = "uwkm:edition";
-export const FULL_FEATURES = ["projects", "tools", "shop", "board", "schedule", "worklog", "templates", "backups", "admin", "share", "defects", "cables", "today"];
+export const FULL_FEATURES = ["projects", "tools", "shop", "board", "schedule", "worklog", "templates", "backups", "admin", "share", "defects", "cables", "today", "protocols"];
 const FULL: Edition = { edition: "full", features: FULL_FEATURES };
 
 function read(): Edition {

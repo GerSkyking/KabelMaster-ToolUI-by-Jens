@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, errorText } from "../api";
+import { FavoritesCard } from "../components/Favorites";
 import { Missing, MissingList } from "../components/Reminders";
 import { RouteLink } from "../components/PlaceBar";
 import { deDay, parseDay, today } from "../planning";
@@ -47,7 +48,7 @@ export function TodayPage() {
   useEffect(() => void load(), [load]);
   useEffect(() => void api<ProjectSummary[]>("/api/projects").then(setProjects).catch(() => undefined), []);
 
-  const places = projects.filter((p) => p.site_address || p.hotel_address);
+  const places = projects.filter((p) => !p.archived && (p.site_address || p.hotel_address));
   const quiet = home && !home.events.length && !home.overdue.length && !home.mentions.length && !home.defects.length && !home.missing_reports.length;
 
   return (
@@ -63,6 +64,7 @@ export function TodayPage() {
           </div>
           {quiet && <p className="card pad muted">Nichts Dringendes. Termine der nächsten sieben Tage, Mängel mit Termin und fehlende Berichte erscheinen hier.</p>}
           <div className="cards">
+            <FavoritesCard />
             {home.missing_reports.map((m) => (
               <section className="card" key={m.project_id}>
                 <h2>Bautagebuch fehlt</h2>

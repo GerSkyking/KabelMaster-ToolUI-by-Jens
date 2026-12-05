@@ -10,6 +10,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 _DEFAULT_SECRET = "change-me-in-production"
 
 
+def is_placeholder(value: str) -> bool:
+    """Unveränderter Platzhalter aus .env.example (dort beginnen alle mit BITTE)."""
+    return value.strip().upper().startswith("BITTE")
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -38,6 +43,9 @@ class Settings(BaseSettings):
     backup_time: str = "02:00"  # HH:MM
     backup_keep: int = 14  # Anzahl automatischer Sicherungen
     backup_include_files: bool = False  # Excel-Dateien aus den Projektordnern mitsichern
+
+    # "Update verfügbar?" im Systemstatus: nur auf Knopfdruck abgefragt, leer = abgeschaltet
+    update_check_url: str = "https://api.github.com/repos/gerskyking/kabelmaster-toolui-by-jens/releases/latest"
 
     # Erinnerung per Benachrichtigung (werktags ab dieser Uhrzeit, Zeitzone TIMEZONE)
     reminder_time: str = "07:30"
@@ -82,6 +90,8 @@ class Settings(BaseSettings):
     # LDAP / Active Directory
     ldap_server_uri: str = ""  # z. B. ldaps://ldap.example.org
     ldap_start_tls: bool = False
+    ldap_tls_verify: bool = True  # Zertifikat des Verzeichnisses prüfen (ldaps und StartTLS)
+    ldap_ca_file: str = ""  # eigene Zertifizierungsstelle (PEM), leer = die des Systems
     ldap_bind_dn: str = ""  # Dienstkonto für die Benutzersuche
     ldap_bind_password: str = ""
     ldap_user_base: str = ""  # z. B. ou=people,dc=example,dc=org
@@ -121,8 +131,10 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _check_secret(self) -> "Settings":
-        if self.environment == "production" and (self.secret_key == _DEFAULT_SECRET or len(self.secret_key) < 32):
-            raise ValueError("SECRET_KEY muss in Produktion gesetzt sein (mindestens 32 Zeichen).")
+        if self.environment == "production" and (
+                self.secret_key == _DEFAULT_SECRET or is_placeholder(self.secret_key) or len(self.secret_key) < 32):
+            raise ValueError("SECRET_KEY muss in Produktion ein eigener Wert sein (mindestens 32 Zeichen, "
+                             "nicht der Platzhalter aus .env.example).")
         return self
 
 

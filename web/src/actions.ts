@@ -22,14 +22,34 @@ export async function pendingActions(dsKey?: string): Promise<QueuedAction[]> {
   return dsKey ? all.filter((a) => a.dsKey === dsKey) : all;
 }
 
+/** IDs und Kennungen landen im Pfad der Anfrage. Die Warteschlange kann aus einer Sicherungsdatei stammen,
+ * deshalb nur ganze Zahlen bzw. Kennungen, die den Pfad nicht verändern können. */
+const PATH_FIELDS: Record<ActionType, string[]> = {
+  resolve_conflict: ["conflictId"], undo_batch: ["datasetId"], revert_change: ["datasetId", "changeId"],
+  mark_run: ["runId"], worklog_create: [], cable_pull: ["projectId"],
+};
+
+export function validAction(a: { type?: unknown; payload?: unknown }): boolean {
+  const fields = PATH_FIELDS[a.type as ActionType];
+  const p = a.payload as Record<string, unknown> | undefined;
+  if (!fields || !p || typeof p !== "object") return false;
+  if (!fields.every((f) => /^[1-9]\d*$/.test(String(p[f])))) return false;
+  return a.type !== "undo_batch" || (typeof p.batch === "string" && !/^\.{0,2}$/.test(p.batch));
+}
+
 export function endpointFor(a: QueuedAction): { path: string; body?: unknown } {
   const p = a.payload as Record<string, unknown>;
+  if (!validAction(a)) throw new Error("Ungültige vorgemerkte Aktion.");
   switch (a.type) {
     case "resolve_conflict": return { path: `/api/conflicts/${p.conflictId}/resolve`, body: { choice: p.choice } };
     case "undo_batch": return { path: `/api/datasets/${p.datasetId}/history/batches/${encodeURIComponent(String(p.batch))}/undo` };
     case "revert_change": return { path: `/api/datasets/${p.datasetId}/history/changes/${p.changeId}/revert` };
     case "mark_run": return { path: `/api/kmk/runs/${p.runId}/mark`, body: { targets: p.targets, unmark: !!p.unmark } };
     case "worklog_create": return { path: "/api/worklog", body: { ...p, once: true } };
+    case "cable_pull": {
+      const { projectId, ...body } = p;
+      return { path: `/api/cables/${projectId}/cable-pull`, body };
+    }
   }
 }
 
@@ -46,8 +66,8 @@ async function runFlush(): Promise<FlushResult> {
   const result: FlushResult = { done: 0, failed: 0, stopped: false };
   const db = await getDb();
   for (const a of await pendingActions()) {
-    const { path, body } = endpointFor(a);
     try {
+      const { path, body } = endpointFor(a);
       await api(path, { method: "POST", ...(body !== undefined ? { body } : {}) });
       await db.put("actions", { ...a, status: "done", doneAt: Date.now(), attempts: a.attempts + 1, error: undefined });
       result.done++;

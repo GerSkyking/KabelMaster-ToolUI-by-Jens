@@ -108,7 +108,11 @@ export function batchPreview(rows: Row[], config: Config, picked: string): Batch
 
 /** CSV (Semikolon, UTF-8 mit BOM) – öffnet in Excel direkt richtig und funktioniert ohne Server. */
 export function tableToCsv(table: TablePayload): string {
-  const esc = (v: string) => (/[;"\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  // Werte, die Excel als Formel mit Aufruf ausführen würde, bekommen ein Hochkomma; Zahlen und Kennzeichen wie -X1 nicht.
+  const esc = (raw: string) => {
+    const v = /^[=@\t\r]|^[+-].*[(|!]/.test(raw) ? `'${raw}` : raw;
+    return /[;"\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  };
   const lines = [table.columns.map((c) => esc(c.name)).join(";")];
   for (const r of table.rows) lines.push(r.values.map((v) => esc(v)).join(";"));
   return "﻿" + lines.join("\r\n");

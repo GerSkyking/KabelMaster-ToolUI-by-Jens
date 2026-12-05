@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -45,7 +46,8 @@ def _events(db: Session, ids: list[int], names: dict[int, str], today: str, unti
 def home(user: User = Depends(current_user), db: Session = Depends(get_db),
          settings: Settings = Depends(get_settings)) -> dict[str, Any]:
     today = datetime.now(tzinfo(settings)).date()
-    ids = member_project_ids(db, user)
+    closed = set(db.scalars(select(Project.id).where(Project.archived.is_(True))))
+    ids = [i for i in member_project_ids(db, user) if i not in closed]
     names = project_names(db, ids)
     soon, overdue = _events(db, ids, names, today.isoformat(), (today + timedelta(days=7)).isoformat())
     defects = list(db.scalars(select(Defect).where(Defect.project_id.in_(ids), Defect.status != "erledigt")))
@@ -116,7 +118,7 @@ def search(q: str, user: User = Depends(current_user), db: Session = Depends(get
         if not any(needle in v.casefold() for v in values):  # Treffer nur in Spaltennamen oder Farben
             continue
         add("Zeile", f"{dataset.name}, Zeile {row.idx + 1}", " | ".join(values)[:160],
-            f"/datasets/{dataset.id}?q={q}", dataset.project_id)
+            f"/datasets/{dataset.id}?q={quote(q, safe='')}", dataset.project_id)
         found += 1
         if found >= LIMIT:
             break

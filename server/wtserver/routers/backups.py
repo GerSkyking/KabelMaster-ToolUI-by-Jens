@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from wtserver import audit, backup as engine, backup_target, store
 from wtserver.config import Settings, get_settings
 from wtserver.db import get_db
-from wtserver.models import Backup, User
+from wtserver.models import Backup, Project, User
 from wtserver.security import require_admin
 
 router = APIRouter(prefix="/api/admin/backups", tags=["backups"])
@@ -182,6 +182,18 @@ def delete(backup_id: int, request: Request, user: User = Depends(require_admin)
 def compare(body: CompareIn, _: User = Depends(require_admin), db: Session = Depends(get_db),
             settings: Settings = Depends(get_settings)) -> dict:
     return engine.compare(_data(db, settings, body.old), _data(db, settings, body.new))
+
+
+@router.get("/{backup_id}/projects")
+def backup_projects(backup_id: int, _: User = Depends(require_admin), db: Session = Depends(get_db),
+                    settings: Settings = Depends(get_settings)) -> list[dict]:
+    """Welche Projekte die Sicherung enthält; auch inzwischen gelöschte (zur Auswahl beim Wiederherstellen)."""
+    try:
+        data = engine.load_archive(engine.backup_path(settings, _get(db, backup_id)))
+    except engine.BackupError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    existing = set(db.scalars(select(Project.slug)))
+    return [{"slug": p["slug"], "name": p.get("name") or p["slug"], "exists": p["slug"] in existing} for p in data["projects"]]
 
 
 @router.post("/{backup_id}/restore")

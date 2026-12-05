@@ -9,6 +9,8 @@ import { cachedProject } from "../projectCache";
 import { hasFeature, useEdition } from "../edition";
 import { Notes } from "../components/Notes";
 import { PROJECTS_CHANGED } from "../components/ProjectBar";
+import { ProjectClose } from "../components/ProjectClose";
+import { StarButton, useFavorites } from "../components/Favorites";
 import { UpdateFromFile } from "../components/UpdateFromFile";
 import { datasetBackend, syncDataset } from "../sync";
 import { ProjectOverview } from "./ProjectOverview";
@@ -46,6 +48,7 @@ export function ProjectPage() {
   const [memberName, setMemberName] = useState("");
   const [memberRole, setMemberRole] = useState("editor");
   const suggestions = usePeople(id ?? "", memberName);
+  const favorites = useFavorites();
   const [busy, setBusy] = useState("");
   const [projectName, setProjectName] = useState("");
   const [projectDescription, setProjectDescription] = useState("");
@@ -223,6 +226,7 @@ export function ProjectPage() {
         <ul className="plain item-list">
           {project.datasets.map((d) => (
             <li key={d.id} className="item-row">
+              <StarButton kind="dataset" id={d.id} name={d.name} favorites={favorites} />
               <Link className="item-title" to={`/datasets/${d.id}`}>{d.name}</Link>
               <span className="item-actions">
                 <button onClick={() => void run(() => syncDataset(datasetBackend(d.id)), `${d.name} für Offline-Nutzung geladen.`)}>Offline bereithalten</button>
@@ -341,6 +345,7 @@ export function ProjectPage() {
           </form>
         </section>
       )}
+      {tab === "einstellungen" && owner && <ProjectClose project={project} onChanged={() => void load()} />}
       {tab === "einstellungen" && owner && (
         <section className="card danger-zone">
           <h2>Projekt löschen</h2>
